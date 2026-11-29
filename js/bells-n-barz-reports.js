@@ -282,7 +282,37 @@
     root.innerHTML =
       revenueSectionHtml(invoices, payments) +
       attendanceSectionHtml(checkins, bookings, sessions, ptBookings, slots) +
-      retentionSectionHtml(members, checkins);
+      retentionSectionHtml(members, checkins) +
+      '<div id="nudge-results"></div>';
+    renderNudgeResults();
+  }
+
+  /* ---------------- REMINDERS THAT WORK (sql/119) ---------------- */
+  // Per kind of reminder, last 30 days: sent, opened, and trained within a day
+  // (a logged session or a check-in the same day or the next).
+  async function renderNudgeResults(){
+    const box = document.getElementById('nudge-results');
+    if (!box) return;
+    const { data, error } = await bnbClient.rpc('nudge_results', { p_days: 30 });
+    if (error){
+      box.innerHTML = /not find the function|does not exist/i.test(error.message || '') ? '' : '<div class="empty-msg">' + esc(error.message) + '</div>';
+      return;
+    }
+    const rows = data || [];
+    box.innerHTML = `
+      <div class="weight-history" style="margin-top:var(--stack-gap);">
+        <h3 style="font-family:'Oswald',sans-serif;text-transform:uppercase;letter-spacing:0.03em;font-size:15px;color:var(--text);margin-bottom:4px;">Reminders — last 30 days</h3>
+        <div style="color:var(--muted);font-size:13px;margin-bottom:12px;">Trained = a logged session or a check-in the same day or the next. Buddy alerts count the buddies who got them.</div>
+        ${rows.length ? rows.map(r => {
+          const pct = r.sent ? Math.round(r.trained * 100 / r.sent) : 0;
+          return `<div style="margin:10px 0;">
+            <div style="display:flex;justify-content:space-between;gap:10px;"><strong>${esc(r.label)}</strong><span class="mono">${pct}% trained</span></div>
+            <div style="height:8px;background:var(--surface-2);border-radius:4px;margin:5px 0;" role="img" aria-label="${pct}% trained">
+              <div style="height:8px;width:${pct}%;background:var(--accent);border-radius:4px;"></div></div>
+            <div style="color:var(--muted);font-size:13px;">${r.sent} sent · ${r.opened} opened · ${r.trained} trained</div>
+          </div>`;
+        }).join('') : '<div class="empty-msg">Nothing sent yet.</div>'}
+      </div>`;
   }
 
   window.bnbReportsOnTabShown = render;

@@ -1173,6 +1173,8 @@ async function loadNotificationList(){
       const id = el.getAttribute('data-id');
       const link = el.getAttribute('data-link');
       await bnbClient.from('notifications').update({ read: true }).eq('id', id);
+      // A tap counts as "opened" for Admin > Reports (sql/119); before that SQL it just fails quietly.
+      bnbClient.rpc('mark_nudge_opened', { p_notification_id: id }).then(() => {}, () => {});
       notifBell.classList.remove('open');
       notifBellBtn.setAttribute('aria-expanded', 'false');
       await refreshUnreadCount();
