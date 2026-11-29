@@ -459,6 +459,7 @@ let previousLocation = null;
     session: document.getElementById('coach-section-session'),
     workouts: document.getElementById('coach-section-workouts'),
     messages: document.getElementById('coach-section-messages'),
+    scheduled: document.getElementById('coach-section-scheduled'),
     mealplans: document.getElementById('coach-section-mealplans'),
     assessguide: document.getElementById('coach-section-assessguide')
   };
@@ -493,6 +494,15 @@ let previousLocation = null;
       if (key === 'mealplans' && typeof bnbLoadModule === 'function'){
         bnbLoadModule('mealplan').then(() => {
           if (typeof window.bnbMealPlanCoachOnShown === 'function') window.bnbMealPlanCoachOnShown();
+        }).catch(err => {
+          console.error(err);
+          const t = document.getElementById('t-toast');
+          if (t){ t.textContent = 'Failed to load this section — check your connection and try again.'; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'), 3000); }
+        });
+      }
+      if (key === 'scheduled' && typeof bnbLoadModule === 'function'){
+        bnbLoadModule('scheduled').then(() => {
+          if (typeof window.bnbScheduledOnShown === 'function') window.bnbScheduledOnShown();
         }).catch(err => {
           console.error(err);
           const t = document.getElementById('t-toast');

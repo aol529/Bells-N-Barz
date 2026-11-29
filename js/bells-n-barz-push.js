@@ -84,6 +84,31 @@
       toggle.disabled = false;
     });
   }
+  // ---- Account switches (sql/117): Sunday fresh week, buddy alerts ----
+  const recapBox = document.getElementById('notif-pref-recap');
+  const shareBox = document.getElementById('notif-pref-share');
+  async function loadPrefs(){
+    if (!recapBox || !shareBox || typeof bnbClient === 'undefined') return;
+    const { data, error } = await bnbClient.rpc('my_prefs');
+    const row = !error && data && data[0];
+    document.querySelectorAll('.notif-pref').forEach(l => { l.hidden = !row; });
+    if (!row) return;
+    recapBox.checked = !!row.weekly_recap;
+    shareBox.checked = !!row.share_absence;
+  }
+  [[recapBox, 'p_weekly_recap', 'Sunday message on.', 'Sunday message off.'],
+   [shareBox, 'p_share_absence', 'Your buddies will hear if you\'ve been away.', 'Your buddies won\'t be told.']].forEach(([box, arg, on, off]) => {
+    if (!box) return;
+    box.addEventListener('change', async () => {
+      box.disabled = true;
+      const { error } = await bnbClient.rpc('set_my_prefs', { [arg]: box.checked });
+      box.disabled = false;
+      if (error){ box.checked = !box.checked; say('Could not save: ' + error.message); return; }
+      say(box.checked ? on : off);
+    });
+  });
+  document.addEventListener('bnb-auth-changed', e => { if (e.detail && e.detail.signedIn) loadPrefs(); else document.querySelectorAll('.notif-pref').forEach(l => { l.hidden = true; }); });
+
   // Signing in on a device that already has alerts on: make sure this
   // account owns its push address (the last account signed in gets them).
   document.addEventListener('bnb-auth-changed', async e => {

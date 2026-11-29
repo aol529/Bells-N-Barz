@@ -120,9 +120,21 @@
           ? '<div class="acc-rest-day">Rest day</div>'
           : (blockListHtml(r.today_blocks) || '<div class="acc-rest-day">No program set.</div>')}
         <div class="acc-meta">Last check-in: ${r.last_checkin ? esc(r.last_checkin) : '—'} · ${r.checkins_last_7_days || 0} check-ins this week</div>
-        ${r.is_me ? '<div class="acc-card-actions"><button class="btn2" id="acc-leave-btn">Leave Group</button></div>' : ''}
+        ${r.is_me ? '<div class="acc-card-actions"><button class="btn2" id="acc-leave-btn">Leave Group</button></div>'
+          : '<div class="acc-card-actions"><button class="btn2" type="button" data-acc-cheer="' + escAttr(r.user_id) + '" data-acc-name="' + escAttr((r.full_name || '').split(' ')[0]) + '" title="Send a 💪 (once a day)">💪 Cheer</button></div>'}
       </div>
     `).join('');
+    // 💪 to a buddy (sql/117): a direct message plus its own notice, once a day each.
+    feedGrid.querySelectorAll('[data-acc-cheer]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        const name = btn.dataset.accName || 'them';
+        const { data, error } = await bnbClient.rpc('send_cheer', { p_user_id: btn.dataset.accCheer });
+        if (error){ btn.disabled = false; showToast(error.message || 'Could not send.'); return; }
+        showToast(data ? 'Sent ' + name + ' a 💪.' : 'You already cheered ' + name + ' today.');
+        btn.textContent = '💪 Sent';
+      });
+    });
     const leaveBtn = document.getElementById('acc-leave-btn');
     if (leaveBtn){
       leaveBtn.addEventListener('click', () => {

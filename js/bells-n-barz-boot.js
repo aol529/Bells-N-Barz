@@ -104,6 +104,8 @@ const BNB_MODULES = {
   migrate:      { file: 'js/bells-n-barz-migrate.js' },
   accountability: { file: 'js/bells-n-barz-accountability.js' },
   messages:     { file: 'js/bells-n-barz-messages.js' },
+  // Coach > Scheduled: staff-written notices on a schedule (sql/118).
+  scheduled:    { file: 'js/bells-n-barz-scheduled.js' },
   inbox:        { file: 'js/bells-n-barz-inbox.js' },
   // Meal Plan loads its data layer, the diets module and each diet first.
   mealplanStore: { file: 'js/bells-n-barz-mealplan-store.js', deps: ['targets'] },

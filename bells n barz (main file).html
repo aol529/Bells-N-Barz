@@ -668,6 +668,9 @@
     <div class="notif-bell-settings">
       <label><input type="checkbox" id="notif-sound-toggle" checked> Sound for new messages</label>
       <label><input type="checkbox" id="notif-push-toggle"> Alerts on this device, even with the app closed</label>
+      <!-- sql/117: saved on the account, so the app shows the same switches -->
+      <label class="notif-pref" hidden><input type="checkbox" id="notif-pref-recap"> Sunday fresh-week message</label>
+      <label class="notif-pref" hidden><input type="checkbox" id="notif-pref-share"> Tell my buddies when I've been away 3+ days</label>
       <button type="button" id="notif-desktop-btn">Enable desktop alerts</button>
       <div class="notif-desktop-hint" id="notif-desktop-hint" hidden></div>
     </div>
