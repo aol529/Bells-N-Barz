@@ -154,7 +154,8 @@
       bnbClient.from('points_ledger').select('delta').eq('user_id', me.id),
       nextBooking(me.id).catch(() => null),
       screeningOn ? bnbClient.from('screenings').select('member_id').eq('member_id', me.id).maybeSingle() : null,
-      bnbClient.from('mls_history').select('date_iso').eq('member_id', me.id).gte('date_iso', weekStartIso()).lte('date_iso', t)
+      // Only finished workouts (Finish workout pressed, sql/123) load the week.
+      bnbClient.from('mls_history').select('date_iso').eq('member_id', me.id).gte('date_iso', weekStartIso()).lte('date_iso', t).not('finished_at', 'is', null)
     ]);
     if (run !== drawing) return;
     const wk = box.querySelector('[data-today-week]');

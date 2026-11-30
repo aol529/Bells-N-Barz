@@ -746,6 +746,19 @@
     if (typeof renderMlsGraphOptions === 'function') renderMlsGraphOptions();
     if (typeof renderMlsGraph === 'function') renderMlsGraph();
   }
+  // "Finish workout": the session counts on the weekly barbell (mls_history.finished_at, sql/123).
+  // The history row is saved in the background, so if it isn't there yet, try again shortly.
+  async function markFinished(memberId, day, dateIso){
+    autoCommitMlsDayToHistory();
+    for (const wait of [800, 2000, 5000]){
+      await new Promise(r => setTimeout(r, wait));
+      const { data, error } = await bnbClient.from('mls_history').update({ finished_at: new Date().toISOString() })
+        .eq('member_id', memberId).eq('date_iso', dateIso).eq('day', day).neq('mode', 'coach').select('id');
+      if (error){ if (/finished_at/.test(error.message || '')) return; continue; }   // before sql/123: nothing to stamp
+      if (data && data.length) return;
+    }
+  }
+
   function saveMlsHistoryArr(arr){
     // Diff against the previous cache so entries removed from the array
     // (via the per-row delete button or "Clear History") actually get
@@ -1428,6 +1441,7 @@
       const bests = member ? bestsFrom(memberHistory(member), localIsoDate()) : {};
       const sum = window.BNB_PLUS.summarize(snap.blocks.flatMap(b => b.exercises), bests, liftKey, window.BNB_PLUS.startedAt(mlsDay));
       window.BNB_PLUS.finish(sum, snap.title || mlsDay, member ? null : 'Save a copy with the buttons below, or sign in to keep a history.');
+      if (member && sum.sets) markFinished(member.id, mlsDay, localIsoDate());
     };
     if (window.BNB_PLUS) window.BNB_PLUS.loadGuides(renderMlsDay);
     document.getElementById('mls-save-md').onclick = ()=> saveMlsAs('md');
