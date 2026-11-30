@@ -11,7 +11,7 @@
   const esc = UI.esc || (s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
   const toast = msg => (UI.toast ? UI.toast(msg) : alert(msg));
   const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  const LINKS = { '': 'Inbox only', workout: 'Workout', schedule: 'Book a class', accountability: 'Buddies', inbox: 'Messages', billing: 'Billing', mealplan: 'Meal plan', wall: 'Wall' };
+  const LINKS = { '': 'Inbox only', workout: 'Workout', schedule: 'Book a class', accountability: 'Buddies', inbox: 'Messages', billing: 'Billing', mealplan: 'Meal plan', wall: 'Wall', photos: 'Progress photos' };
   const isMissing = err => err && (err.code === '42P01' || err.code === 'PGRST205' || err.code === 'PGRST202' || /does not exist|not find the function/i.test(err.message || ''));
 
   function me(){ return window.BNB_USERS && window.BNB_USERS.getSelf && window.BNB_USERS.getSelf(); }

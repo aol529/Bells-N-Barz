@@ -1186,6 +1186,7 @@ async function loadNotificationList(){
         // notifications use link_tab 'mealplan').
         const SUB_SECTION_LINKS = {
           mealplan: ['me', '#me-section-switch [data-me-section="mealplan"]'],
+          photos: ['me', '#me-section-switch [data-me-section="photos"]'],
           roster: ['coach', '#coach-section-switch [data-coach-section="roster"]']
         };
         const sub = SUB_SECTION_LINKS[link];
@@ -1414,7 +1415,10 @@ function restoreInitialHash(){
       // "reload always throws me back to Home."
       if (typeof window.switchSite === 'function') window.switchSite('gym');
       const tabBtn = document.querySelector('[data-tab="' + initial + '"]');
+      // A section inside Me (a push link like #photos or #mealplan): open Me, then it.
+      const meSub = !tabBtn && document.querySelector('#me-section-switch [data-me-section="' + initial + '"]');
       if (tabBtn) tabBtn.click();
+      else if (meSub){ const me = document.querySelector('[data-tab="me"]'); if (me) me.click(); meSub.click(); }
       if (initialSub){
         const subBtn = document.querySelector('#coach-section-switch [data-coach-section="' + initialSub + '"]')
                      || document.querySelector('#me-section-switch [data-me-section="' + initialSub + '"]');
