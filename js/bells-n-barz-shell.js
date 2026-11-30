@@ -10,7 +10,7 @@
   // 'red' and 'pink' are pickable here too, but also apply themselves
   // automatically on their own days regardless of what's saved (see
   // specialThemeForToday below) without overwriting that saved choice.
-  const THEMES = ['dark', 'light', 'royal', 'red', 'pink', 'green', 'blue'];
+  const THEMES = ['dark', 'light', 'royal', 'red', 'pink', 'green', 'blue', 'purple'];
   const THEME_META = {
     dark:  { icon: '☾', label: 'Dark' },
     light: { icon: '☀', label: 'Light' },
@@ -18,7 +18,8 @@
     red:   { icon: '❤', label: 'Red' },
     pink:  { icon: '🎗', label: 'Pink' },
     green: { icon: '❦', label: 'Green' },
-    blue:  { icon: '◆', label: 'Blue' }
+    blue:  { icon: '◆', label: 'Blue' },
+    purple: { icon: '✦', label: 'Purple' }
   };
 
   // Valentine's Day (Feb 14) and Mother's Day (2nd Sunday of May — the
