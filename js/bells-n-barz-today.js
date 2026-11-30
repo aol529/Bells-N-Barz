@@ -36,6 +36,80 @@
       .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0] || null;
   }
 
+
+  // This week, Sunday to Saturday (same words as the app's Week.kt): what's
+  // still possible, never "0 of 6" on a week that hasn't started.
+  function weekStartIso(){ const d = new Date(); d.setDate(d.getDate() - d.getDay()); return iso(d); }
+  function weekWords(done, goal, daysLeft){
+    const headline = goal <= 0 ? (done === 0 ? 'Fresh week' : done + ' workout' + (done === 1 ? '' : 's'))
+      : done === 0 ? 'Fresh week' : done + ' of ' + goal + ' workouts';
+    const line = goal <= 0 ? 'Log a session to start your week.'
+      : done >= goal ? 'Bar\'s fully loaded. Great week 🔥'
+      : done === 0 && daysLeft > 0 ? 'Today\'s session puts you on the board.'
+      : done === 0 ? 'New bar on Sunday. Rest up.'
+      : goal - done === 1 ? 'One more fills the bar.'
+      : done + ' down, ' + (goal - done) + ' to go 🔥';
+    return { headline, line, pct: goal > 0 ? Math.min(100, Math.round(done / goal * 100)) : 0 };
+  }
+
+  // Your first week (sql/120): start-here steps for members who joined in the
+  // last 30 days, +50 points once the four the server checks are done.
+  const fwHideKey = id => 'bnb-first-week-hidden-' + id;
+  function pushReady(){ return 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window; }
+  async function firstWeek(me){
+    const box = document.getElementById('member-first-week');
+    if (!box) return;
+    if (localStorage.getItem(fwHideKey(me.id))){ box.innerHTML = ''; return; }
+    const { data, error } = await bnbClient.rpc('my_first_week');
+    const w = !error && data && data[0];
+    if (!w || !w.joined_on){ box.innerHTML = ''; return; }
+    const joined = new Date(w.joined_on + 'T00:00'), cutoff = new Date(); cutoff.setDate(cutoff.getDate() - 30); cutoff.setHours(0, 0, 0, 0);
+    const pushStep = pushReady();
+    const notes = pushStep && !!(window.BNB_PUSH && window.BNB_PUSH.active);
+    const earned = w.screening && w.been_in && w.logged && w.buddy;
+    if (joined < cutoff || (earned && w.bonus_claimed && (notes || !pushStep))){ box.innerHTML = ''; return; }
+    const steps = [
+      [w.screening, 'Health screening for your coach', 'screening'],
+      [w.been_in, 'Check in, or book a class or 1-on-1', 'schedule'],
+      [w.logged, 'Log your first workout', 'session'],
+      [w.buddy, 'Add a training buddy', 'accountability']
+    ];
+    if (pushStep) steps.push([notes, 'Turn on notifications', 'push']);
+    const done = steps.filter(x => x[0]).length;
+    box.innerHTML = '<div class="today-card fw-card">' +
+      '<div class="fw-head"><span class="today-lbl">Your first week</span><b>' + done + ' of ' + steps.length + '</b></div>' +
+      '<div class="fw-bar"><i style="width:' + Math.round(done / steps.length * 100) + '%"></i></div>' +
+      steps.map(x => x[0] ? '<div class="fw-step done"><span>✓</span>' + esc(x[1]) + '</div>'
+        : '<button type="button" class="fw-step" data-fw-go="' + x[2] + '"><span>○</span>' + esc(x[1]) + '<em>›</em></button>').join('') +
+      '<div class="fw-note field-hint" data-fw-note></div>' +
+      (earned && !w.bonus_claimed ? '<button type="button" class="btn2 primary small" data-fw-claim>Claim 50 points</button>'
+        : !earned ? '<div class="field-hint">Do the first four and get 50 points toward a free 1-on-1.</div>' : '') +
+      '<button type="button" class="fw-hide" data-fw-hide>Hide this</button></div>';
+    const note = box.querySelector('[data-fw-note]');
+    box.querySelectorAll('[data-fw-go]').forEach(b => b.onclick = async () => {
+      const go = b.dataset.fwGo;
+      if (go === 'push'){
+        try { await window.BNB_PUSH.turnOn(); firstWeek(me); } catch (e){ note.textContent = e.message || String(e); }
+        return;
+      }
+      if (!window.switchTab) return;
+      if (go === 'screening'){
+        window.switchTab('me');
+        const s = document.querySelector('#me-section-switch [data-me-section="screening"]');
+        if (s) s.click();
+      } else window.switchTab(go);
+    });
+    const claim = box.querySelector('[data-fw-claim]');
+    if (claim) claim.onclick = async () => {
+      claim.disabled = true;
+      const r = await bnbClient.rpc('claim_starter_bonus');
+      if (r.error){ note.textContent = r.error.message; claim.disabled = false; return; }
+      note.textContent = r.data > 0 ? '+' + r.data + ' points. Off to a strong start 💪' : 'Already claimed.';
+      setTimeout(() => { firstWeek(me); render(); }, 1800);
+    };
+    box.querySelector('[data-fw-hide]').onclick = () => { localStorage.setItem(fwHideKey(me.id), '1'); box.innerHTML = ''; };
+  }
+
   let drawing = 0;
   async function render(){
     const box = document.getElementById('member-today');
@@ -62,7 +136,10 @@
           (checkedIn ? '<div class="today-val">✓ Checked in today</div>'
             : '<div class="today-val">Not yet today</div><button type="button" class="btn2 small" data-today-code>Show my code</button>') +
         '</div>' +
-        '<div class="today-cell"><div class="today-lbl">Streak · Points</div><div class="today-val"><b>' + streak + '</b> day' + (streak === 1 ? '' : 's') + ' · <b data-today-points>…</b> pts</div></div>' +
+        '<div class="today-cell today-week" data-today-week><div class="today-lbl">This week</div><div class="today-val">…</div></div>' +
+        '<div class="today-cell"><div class="today-lbl">Streak · Points</div><div class="today-val">' +
+          (streak > 0 ? '<b>' + streak + '</b> day' + (streak === 1 ? '' : 's') : 'Day 1 <span class="field-hint">starts with today\'s check-in</span>') +
+          ' · <b data-today-points>…</b> pts</div></div>' +
         '<div class="today-cell"><div class="today-lbl">Next booking</div><div class="today-val" data-today-next>…</div></div>' +
       '</div></div>';
     box.querySelectorAll('[data-today-go]').forEach(b => b.onclick = () => { if (window.switchTab) window.switchTab(b.dataset.todayGo); });
@@ -71,12 +148,24 @@
 
     // Pre-session screening (sql/89): nudge before a 1-on-1 if there isn't one.
     const screeningOn = window.BNB_FEATURES && window.BNB_FEATURES.on('pre-session-screening');
-    const [ledger, next, screening] = await Promise.all([
+    firstWeek(me).catch(e => console.warn('first week:', e));
+    const planned = window.BNB_TRAINING && window.BNB_TRAINING.plannedDays ? window.BNB_TRAINING.plannedDays() : [];
+    const [ledger, next, screening, hist] = await Promise.all([
       bnbClient.from('points_ledger').select('delta').eq('user_id', me.id),
       nextBooking(me.id).catch(() => null),
-      screeningOn ? bnbClient.from('screenings').select('member_id').eq('member_id', me.id).maybeSingle() : null
+      screeningOn ? bnbClient.from('screenings').select('member_id').eq('member_id', me.id).maybeSingle() : null,
+      bnbClient.from('mls_history').select('date_iso').eq('member_id', me.id).gte('date_iso', weekStartIso()).lte('date_iso', t)
     ]);
     if (run !== drawing) return;
+    const wk = box.querySelector('[data-today-week]');
+    if (wk && !hist.error){
+      const done = new Set((hist.data || []).map(r => r.date_iso)).size;
+      const left = planned.filter(n => n >= new Date().getDay()).length;
+      const ww = weekWords(done, planned.length, left);
+      wk.innerHTML = '<div class="today-lbl">This week</div><div class="today-val"><b>' + esc(ww.headline) + '</b></div>' +
+        (planned.length ? '<div class="today-wbar"><i style="width:' + ww.pct + '%"></i></div>' : '') +
+        '<div class="field-hint">' + esc(ww.line) + '</div>';
+    } else if (wk) wk.remove();
     const pts = box.querySelector('[data-today-points]');
     if (pts) pts.textContent = ledger.error ? '—' : (ledger.data || []).reduce((s, r) => s + r.delta, 0);
     const nx = box.querySelector('[data-today-next]');

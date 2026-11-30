@@ -3580,6 +3580,22 @@ body.rest-showing .t-toast{bottom:86px;}
 .today-lbl{font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;}
 .today-val{font-size:14px;color:var(--text);}
 .today-val b{color:var(--accent);font-family:'Oswald',sans-serif;font-size:18px;}
+.today-wbar,.fw-bar{width:100%;max-width:240px;height:6px;background:var(--surface-2);border-radius:3px;overflow:hidden;}
+.today-wbar i,.fw-bar i{display:block;height:100%;background:var(--accent);}
+#tab-member.member-content-mode #member-first-week{display:none;}
+.fw-card{max-width:560px;}
+.fw-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}
+.fw-head b{color:var(--accent);font-size:13px;}
+.fw-bar{max-width:none;margin-bottom:8px;}
+.fw-step{display:flex;align-items:center;gap:10px;width:100%;padding:8px 0;background:none;border:0;border-bottom:1px solid var(--line-soft);color:var(--text);font:inherit;font-size:14px;text-align:left;cursor:pointer;}
+.fw-step span{width:18px;color:var(--muted);font-weight:700;}
+.fw-step em{margin-left:auto;font-style:normal;color:var(--muted);font-size:18px;}
+.fw-step.done{color:var(--muted);cursor:default;}
+.fw-step.done span{color:var(--accent);}
+.fw-note:empty{display:none;}
+.fw-card .btn2{margin-top:10px;}
+.fw-card .field-hint{margin-top:6px;}
+.fw-hide{display:block;margin-top:8px;background:none;border:0;color:var(--muted);font-size:12px;cursor:pointer;padding:4px 0;}
 
 /* ---------- LEADERBOARD & PHOTOS (js/bells-n-barz-engage.js) ---------- */
 .lb-controls{display:flex;flex-wrap:wrap;gap:8px 18px;margin-bottom:14px;}

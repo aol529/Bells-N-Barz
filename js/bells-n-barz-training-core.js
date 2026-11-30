@@ -1691,6 +1691,10 @@
       const meta = DAY_META[day] || {};
       return { day, title: meta.title || '', duration: meta.duration || '',
         exercises: blocks.flatMap(b => (b.exercises || []).map(e => splitAltFromName(e.name).name)).filter(Boolean) };
+    },
+    // JS weekday numbers (0 = Sunday) the program has exercises on, for the week card.
+    plannedDays(){
+      return DAY_ORDER.map((d, i) => ((programData[d] || []).some(b => (b.exercises || []).length) ? (i + 1) % 7 : -1)).filter(n => n >= 0);
     }
   };
 
