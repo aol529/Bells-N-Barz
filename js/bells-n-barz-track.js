@@ -224,7 +224,7 @@
     const climbIdx = nextClimbIndex(ex.sets, ex.max);
     const allMaxed = climbIdx === -1;
 
-    mount.innerHTML = `<div class="t-lift-name">${ex.name}</div>`;
+    mount.innerHTML = `<div class="t-lift-name">${String(ex.name).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}</div>`;
 
     const wr = document.createElement("div");
     wr.className = "t-weight-row";

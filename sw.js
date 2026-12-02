@@ -60,7 +60,9 @@ async function networkFirst(req, cacheName, key){
 async function cacheFirst(req){
   const cache = await caches.open(LIB_CACHE);
   const saved = await cache.match(req);
-  if (saved) return saved;
+  // A script loaded with an integrity check (cors) can't use an opaque copy
+  // saved by an older offline warm-up: fetch a readable one instead.
+  if (saved && !(saved.type === 'opaque' && req.mode === 'cors')) return saved;
   const res = await fetch(req);
   if (res.ok || res.type === 'opaque') await cache.put(req, res.clone());
   return res;

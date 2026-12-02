@@ -88,7 +88,8 @@
       for (const m of boot.matchAll(/file:\s*'(js\/[^']+\.js)'/g)) files.add(new URL(m[1] + '?v=' + build, location.href).href);
       for (const f of files){
         const cross = new URL(f).origin !== location.origin;
-        await fetch(f, cross ? { mode: 'no-cors' } : {}).catch(() => {});
+        // Libraries are saved readable (cors), so scripts with integrity checks can use them offline.
+        await fetch(f, cross ? { mode: 'cors', credentials: 'omit' } : {}).catch(() => cross ? fetch(f, { mode: 'no-cors' }).catch(() => {}) : null);
       }
       localStorage.setItem('bnb-offline-warm', build);
     } catch(e){ /* try again on the next visit */ }

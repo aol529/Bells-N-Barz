@@ -182,9 +182,13 @@
 
   /* ============================== LOGSHEET =============================== */
   /* ------------------------------- PDF EXPORT ------------------------------ */
+  // Outside libraries are checked against these hashes (subresource integrity), so a
+  // tampered copy on the CDN is refused instead of run.
+  const SRI = { "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js": "sha384-BWcjm9OdFth9TbhCxZPdm+gAOUMAzQy9nmTs12ioXdCcbVnJaPMn+fMUoQCLt60R", "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js": "sha384-lQXOAyZwHXE55JFyrOMB7nY2Wv+m5ZWNtJcHrd1rceRQXAYNLak8ukN5TjBTcIwz", "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js": "sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk", "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js": "sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" };
   function loadScript(src){
     return new Promise((resolve,reject)=>{
       const s = document.createElement('script');
+      if (SRI[src]){ s.integrity = SRI[src]; s.crossOrigin = 'anonymous'; }
       s.src = src; s.onload = resolve; s.onerror = reject;
       document.head.appendChild(s);
     });

@@ -179,6 +179,8 @@
   function loadPdfJs(){
     if (!pdfjsLoading) pdfjsLoading = new Promise((resolve, reject)=>{
       const s = document.createElement('script');
+      // Checked against its hash (subresource integrity): a tampered copy is refused.
+      s.integrity = 'sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e'; s.crossOrigin = 'anonymous';
       s.src = PDFJS + 'pdf.min.js';
       s.onload = ()=>{ window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js'; resolve(window.pdfjsLib); };
       s.onerror = ()=>{ pdfjsLoading = null; reject(new Error('Couldn’t load the PDF reader — check your internet connection.')); };
