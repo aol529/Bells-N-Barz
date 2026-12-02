@@ -67,13 +67,41 @@
 <p>For an order from another seller, the seller receives your first name and what you ordered. If it's delivered by the seller, they also receive the delivery address and phone number you give. They may use these only to supply your order, and must delete them when they no longer need them. More in our <a href="privacy.html">Privacy Policy</a>.</p>
 
 <h2>7. Problems and complaints</h2>
-<p>Contact the gym first, whoever the seller is: message the coaching team in the app's Chat, or speak to the front desk. We'll sort it out with the seller and aim to reply within 2 working days. If we can't agree, you can contact the Competition Authority of Kenya, which handles consumer complaints.</p>
+<p>Contact the gym first, whoever the seller is: message the coaching team in the app's Chat, speak to the front desk, or use the details under <a href="#contact">Contact</a>. We'll sort it out with the seller and aim to reply within 2 working days. If we can't agree, you can contact the Competition Authority of Kenya, which handles consumer complaints.</p>
 
 <h2>8. Changes to these terms</h2>
 <p>If these terms change, the version number at the top changes, and you'll be asked to read and accept them again before your next order. An order is covered by the version you accepted when you placed it.</p>
 
 <h2>9. The law</h2>
 <p>These terms are governed by the laws of Kenya.</p>
+
+<h2 id="contact">Contact</h2>
+<p>Message the coaching team in the app's Chat, or speak to the front desk.</p>
+<div class="box" id="gym-contact" hidden>
+  <p><b data-gym="gym_name"></b><span data-gym-wrap="gym_legal"> (<span data-gym="gym_legal"></span>)</span></p>
+  <p data-gym-wrap="gym_address" style="white-space:pre-line"><span data-gym="gym_address"></span></p>
+  <p><span data-gym-wrap="gym_phone">Phone: <a data-gym="gym_phone" data-gym-href="tel:"></a></span><span data-gym-wrap="gym_email"><br>Email: <a data-gym="gym_email" data-gym-href="mailto:"></a></span></p>
+</div>
+<script>
+// Gym details come from app_config (Admin > Gym details in the staff portal).
+(function(){
+  var URL = 'https://orurnegmjqytuxbtoqkn.supabase.co', KEY = 'sb_publishable_WK7bJzWl6RwTMH6gY4NaaQ_RuhBWSQb';
+  fetch(URL + '/rest/v1/app_config?select=key,value&key=in.(gym_name,gym_legal,gym_address,gym_phone,gym_email)', { headers: { apikey: KEY } })
+    .then(function(r){ return r.ok ? r.json() : []; })
+    .then(function(rows){
+      var v = {}; rows.forEach(function(r){ v[r.key] = (r.value || '').trim(); });
+      if (!v.gym_address && !v.gym_phone && !v.gym_email) return;
+      if (v.gym_legal === v.gym_name) v.gym_legal = '';
+      document.querySelectorAll('[data-gym]').forEach(function(el){
+        var k = el.getAttribute('data-gym');
+        el.textContent = v[k] || (k === 'gym_name' ? "Bell(e)s n' Barz" : '');
+        if (el.hasAttribute('data-gym-href') && v[k]) el.href = el.getAttribute('data-gym-href') + v[k].replace(/\s/g, '');
+      });
+      document.querySelectorAll('[data-gym-wrap]').forEach(function(el){ if (!v[el.getAttribute('data-gym-wrap')]) el.remove(); });
+      document.getElementById('gym-contact').hidden = false;
+    }).catch(function(){});
+})();
+</script>
 </main>
 </body>
 </html>

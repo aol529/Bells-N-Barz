@@ -70,6 +70,31 @@
 
 <h2>Contact</h2>
 <p>Questions about your data: message the coaching team in the app's Chat, or speak to the front desk at Bell(e)s n' Barz.</p>
+<div class="box" id="gym-contact" hidden>
+  <p><b data-gym="gym_name"></b><span data-gym-wrap="gym_legal"> (<span data-gym="gym_legal"></span>)</span></p>
+  <p data-gym-wrap="gym_address" style="white-space:pre-line"><span data-gym="gym_address"></span></p>
+  <p><span data-gym-wrap="gym_phone">Phone: <a data-gym="gym_phone" data-gym-href="tel:"></a></span><span data-gym-wrap="gym_email"><br>Email: <a data-gym="gym_email" data-gym-href="mailto:"></a></span></p>
+</div>
+<script>
+// Gym details come from app_config (Admin > Gym details in the staff portal).
+(function(){
+  var URL = 'https://orurnegmjqytuxbtoqkn.supabase.co', KEY = 'sb_publishable_WK7bJzWl6RwTMH6gY4NaaQ_RuhBWSQb';
+  fetch(URL + '/rest/v1/app_config?select=key,value&key=in.(gym_name,gym_legal,gym_address,gym_phone,gym_email)', { headers: { apikey: KEY } })
+    .then(function(r){ return r.ok ? r.json() : []; })
+    .then(function(rows){
+      var v = {}; rows.forEach(function(r){ v[r.key] = (r.value || '').trim(); });
+      if (!v.gym_address && !v.gym_phone && !v.gym_email) return;
+      if (v.gym_legal === v.gym_name) v.gym_legal = '';
+      document.querySelectorAll('[data-gym]').forEach(function(el){
+        var k = el.getAttribute('data-gym');
+        el.textContent = v[k] || (k === 'gym_name' ? "Bell(e)s n' Barz" : '');
+        if (el.hasAttribute('data-gym-href') && v[k]) el.href = el.getAttribute('data-gym-href') + v[k].replace(/\s/g, '');
+      });
+      document.querySelectorAll('[data-gym-wrap]').forEach(function(el){ if (!v[el.getAttribute('data-gym-wrap')]) el.remove(); });
+      document.getElementById('gym-contact').hidden = false;
+    }).catch(function(){});
+})();
+</script>
 </main>
 </body>
 </html>
