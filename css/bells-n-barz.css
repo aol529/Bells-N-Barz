@@ -4362,3 +4362,7 @@ html.bnb-ksh .cur-switch{display:none !important;}
 }
 @media (prefers-reduced-motion:reduce){ .profile-card .pf-bar span{transition:none;} }
 @media (max-width:560px){ .profile-card{padding:12px;} .profile-card .pf-card{padding:14px;} }
+/* Two-step sign-in (sql/140) */
+.tsv-steps{padding-left:20px; margin:6px 0;} .tsv-steps li{margin:4px 0;}
+.tsv-qr{text-align:center; margin:8px 0;} .tsv-qr img{width:200px; height:200px; background:#fff; padding:8px; border-radius:6px;}
+.tsv-secret{font-family:'IBM Plex Mono',monospace; word-break:break-all; user-select:all;}

@@ -695,7 +695,51 @@
      row, sign them in locally, and route to the right landing view.
      Used by Login, session restore, and after a password reset. ---- */
   let lastSignInArchived = false;
+  /* ---- Two-step sign-in (sql/140): someone who has it on enters the
+     6-digit code from their authenticator app after the password (or
+     Google, or an emailed code). Until then the database treats them as
+     signed out, so no sign-in path can skip it. False: not completed. ---- */
+  let lastSignInNeedsCode = false;
+  async function passSecondStep(){
+    let aal = null;
+    try { aal = (await bnbClient.auth.mfa.getAuthenticatorAssuranceLevel()).data; } catch(e){ return true; }
+    if (!aal || aal.nextLevel !== 'aal2' || aal.currentLevel === 'aal2') return true;
+    const { data: lf } = await bnbClient.auth.mfa.listFactors();
+    const factor = ((lf && lf.totp) || []).find(f => f.status === 'verified');
+    if (!factor || !window.BNB_UI) return !factor;
+    return new Promise(resolve => {
+      let done = false;
+      const m = window.BNB_UI.modal('Two-step sign-in',
+        '<p>Open your authenticator app and enter the 6-digit code for Bells n Barz.</p>' +
+        '<div class="field"><label for="tsv-code">Code</label><input id="tsv-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" style="font-size:22px; letter-spacing:.3em; text-align:center;"></div>' +
+        '<div class="field-hint" id="tsv-msg" role="alert"></div>' +
+        '<button type="button" class="btn2 primary" id="tsv-go">Continue</button>' +
+        '<p class="field-hint" style="margin-top:12px;">Lost your phone? Ask the gym to turn two-step off for you, then log in with your password.</p>',
+        { onClose: () => { if (!done) resolve(false); } });
+      const input = m.body.querySelector('#tsv-code'), msg = m.body.querySelector('#tsv-msg'), go = m.body.querySelector('#tsv-go');
+      const submit = async () => {
+        const code = input.value.replace(/\D/g, '');
+        if (code.length !== 6){ msg.textContent = 'Enter the 6 digits from the app.'; return; }
+        go.disabled = true;
+        const { error } = await bnbClient.auth.mfa.challengeAndVerify({ factorId: factor.id, code });
+        go.disabled = false;
+        if (error){ msg.textContent = 'That code didn\'t work. Codes change every 30 seconds: try the newest one.'; input.select(); return; }
+        done = true; m.close(); resolve(true);
+      };
+      go.onclick = submit;
+      input.addEventListener('keydown', e => { if (e.key === 'Enter') submit(); });
+      input.addEventListener('input', () => { if (input.value.replace(/\D/g, '').length === 6) submit(); });
+      setTimeout(() => input.focus(), 50);
+    });
+  }
+
   async function signInLocallyAs(authUser){
+    if (!(await passSecondStep())){
+      lastSignInNeedsCode = true;
+      try { await bnbClient.auth.signOut(); } catch(e){}
+      return null;
+    }
+    lastSignInNeedsCode = false;
     let matched = users.find(u => u.authId === authUser.id);
     if (!matched){
       const { data: rows } = await bnbClient.from('users').select('*').eq('auth_id', authUser.id);
@@ -808,8 +852,8 @@
 
     const matched = await signInLocallyAs(data.user);
     if (!matched){
-      showLoginError(lastSignInArchived
-        ? 'This account has been archived. Contact the gym if you\'d like it restored.'
+      showLoginError(lastSignInNeedsCode ? 'Log in again and enter the code from your authenticator app to finish signing in.'
+        : lastSignInArchived ? 'This account has been archived. Contact the gym if you\'d like it restored.'
         : 'Logged in, but no matching member profile was found. Contact your coach.');
       return;
     }
@@ -830,6 +874,11 @@
      ever signs in an existing account. ---- */
   async function finishSignIn(authUser, opts){
     let matched = await signInLocallyAs(authUser), created = false;
+    if (!matched && lastSignInNeedsCode){
+      showUsersSite(); switchView('login');
+      showLoginError('Sign in again and enter the code from your authenticator app to finish.');
+      return;
+    }
     if (!matched && !lastSignInArchived && opts.create){
       created = true;
       const m = authUser.user_metadata || {};
@@ -1178,6 +1227,19 @@
     statusEl.style.color = 'var(--accent)';
   });
 
+  /* ---- Admin: turn off a member's two-step sign-in (sql/140) when
+     they've lost their phone, after checking it's really them. ---- */
+  const twoStepBtn = document.getElementById('usr-f-two-step-btn');
+  if (twoStepBtn) twoStepBtn.addEventListener('click', async ()=>{
+    const u = users.find(x => x.id === editingId), statusEl = document.getElementById('usr-f-two-step-status');
+    if (!u) return;
+    if (!confirm('Turn off two-step sign-in for ' + (u.fullName || u.email) + '? Only do this once you\'re sure it\'s really them (in person, or a call to their number on file). They\'ll sign in with just their password until they turn it on again.')) return;
+    twoStepBtn.disabled = true;
+    const { data, error } = await bnbClient.rpc('admin_reset_two_step', { p_user: u.id });
+    twoStepBtn.disabled = false;
+    statusEl.textContent = error ? (error.message || 'Could not do that.') : data ? 'Two-step sign-in is off for ' + (u.fullName || u.email) + '. They\'ve been told.' : 'They didn\'t have two-step sign-in on.';
+  });
+
   document.getElementById('usr-rs-save-btn').addEventListener('click', async ()=>{
     const p1 = document.getElementById('usr-rs-password').value;
     const p2 = document.getElementById('usr-rs-password2').value;
@@ -1441,6 +1503,8 @@
           <div class="field-hint">At least 8 characters, mixing letters with numbers or symbols.</div>
           <div class="pf-row-btns"><button type="button" class="btn2 primary small" id="pf-pw-go">Save password</button></div><div class="field-hint" id="pf-pw-msg"></div>
         </div>
+        <div class="pf-line"><div><span class="pf-k">Two-step sign-in</span><span class="pf-v" id="pf-2fa-state">…</span></div><button type="button" class="btn2 small" id="pf-2fa-btn" hidden></button></div>
+        <p class="pf-note" id="pf-2fa-note">A 6-digit code from an authenticator app (Google Authenticator, Microsoft Authenticator, Authy…) as well as your password, so a stolen password isn't enough.</p>
         <div class="pf-row-btns pf-signout">
           <button type="button" class="btn2 small" id="usr-logout-btn">Sign out</button>
           <button type="button" class="btn2 small" id="pf-signout-all">Sign out on all devices</button>
@@ -1632,6 +1696,7 @@
       msg.textContent = 'Password changed.';
       showToast('Password changed');
     };
+    loadTwoStep();
     document.getElementById('pf-signout-all').onclick = async function(){
       if (!confirm('Sign out on every phone and computer, including this one?')) return;
       await bnbClient.auth.signOut({ scope: 'global' }).catch(function(){});
@@ -1724,6 +1789,52 @@
       showToast(c.fullName + ' is now your coach');
       renderProfile();
     }; });
+  }
+
+  // Two-step sign-in in My profile: on (with a QR code to scan) or off.
+  async function loadTwoStep(){
+    const state = document.getElementById('pf-2fa-state'), btn = document.getElementById('pf-2fa-btn');
+    if (!state) return;
+    const { data, error } = await bnbClient.auth.mfa.listFactors();
+    if (error){ state.textContent = 'Not available right now'; return; }
+    const on = (data.totp || []).find(f => f.status === 'verified');
+    state.innerHTML = on ? '<span style="color:var(--accent-3)">On ✓</span>' : 'Off';
+    btn.hidden = false;
+    btn.textContent = on ? 'Turn off' : 'Turn on';
+    btn.onclick = on ? async function(){
+      if (!confirm('Turn off two-step sign-in? Your password alone will sign you in again.')) return;
+      const { error } = await bnbClient.auth.mfa.unenroll({ factorId: on.id });
+      if (error){ showToast(error.message || 'Could not turn it off.'); return; }
+      showToast('Two-step sign-in is off.');
+      loadTwoStep();
+    } : startTwoStep;
+  }
+  async function startTwoStep(){
+    // Clear any half-finished set-up first.
+    const { data: lf } = await bnbClient.auth.mfa.listFactors();
+    for (const f of ((lf && lf.all) || []).filter(f => f.status !== 'verified')) await bnbClient.auth.mfa.unenroll({ factorId: f.id }).catch(()=>{});
+    const { data, error } = await bnbClient.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Bells n Barz ' + new Date().toISOString().slice(0, 10) });
+    if (error){ showToast(error.message || 'Two-step sign-in isn\'t available right now.'); return; }
+    const m = window.BNB_UI.modal('Turn on two-step sign-in',
+      '<ol class="tsv-steps"><li>Install an authenticator app if you don\'t have one: Google Authenticator, Microsoft Authenticator or Authy.</li>' +
+      '<li>In the app, add an account and scan this code:</li></ol>' +
+      '<div class="tsv-qr"><img src="' + escAttr(data.totp.qr_code) + '" alt="QR code to scan with your authenticator app"></div>' +
+      '<p class="field-hint">Can\'t scan? Type this key instead: <code class="tsv-secret">' + esc(data.totp.secret) + '</code></p>' +
+      '<ol class="tsv-steps" start="3"><li>Enter the 6-digit code the app shows:</li></ol>' +
+      '<div class="field"><input id="tsv-new" inputmode="numeric" autocomplete="one-time-code" maxlength="6" style="font-size:22px; letter-spacing:.3em; text-align:center;" aria-label="6-digit code"></div>' +
+      '<div class="field-hint" id="tsv-new-msg" role="alert"></div><button type="button" class="btn2 primary" id="tsv-new-go">Turn on</button>',
+      { onClose: () => loadTwoStep() });
+    const input = m.body.querySelector('#tsv-new'), msg = m.body.querySelector('#tsv-new-msg');
+    const go = async () => {
+      const code = input.value.replace(/\D/g, '');
+      if (code.length !== 6){ msg.textContent = 'Enter the 6 digits from the app.'; return; }
+      const { error } = await bnbClient.auth.mfa.challengeAndVerify({ factorId: data.id, code });
+      if (error){ msg.textContent = 'That code didn\'t work. Codes change every 30 seconds: try the newest one.'; return; }
+      m.close();
+      showToast('Two-step sign-in is on. Keep your phone safe!');
+    };
+    m.body.querySelector('#tsv-new-go').onclick = go;
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
   }
 
   // Leaderboard, Sunday recap, buddies and this device's alerts.
@@ -1970,6 +2081,11 @@
       (u && u.authId && me && (me.roles || []).includes('admin')) ? '' : 'none';
     bnbEl('usr-f-temp-pw').value = '';
     bnbEl('usr-f-temp-pw-status').style.color = '';
+    const ts = document.getElementById('usr-f-two-step-wrap');
+    if (ts){
+      ts.style.display = (u && u.authId && me && (me.roles || []).includes('admin')) ? '' : 'none';
+      document.getElementById('usr-f-two-step-status').textContent = 'For a member who lost the phone with their authenticator app.';
+    }
     bnbEl('usr-f-avatar').value = u ? u.avatar : '';
 
     bnbEl('usr-f-dob').value = u ? u.dob : '';
