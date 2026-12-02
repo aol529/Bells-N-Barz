@@ -7,6 +7,9 @@
    - typing their phone number and Check-in PIN on the keypad
      (kiosk_phone_checkin()).
    The server decides who gets in; this page only shows the answer.
+   - showing their changing check-in code (sql/125) to a USB QR scanner,
+     which types the code's text and Enter like a keyboard
+     (kiosk_door_scan()).
    Offline (sql/124): phone + PIN check-ins are saved on the tablet with the
    day they happened and sent to kiosk_offline_checkin() once the internet
    is back. What came of them is listed under the kiosk options (hold the
@@ -70,7 +73,7 @@
       $('k-qr-note').textContent = 'Reconnecting…';
       return true;
     }
-    $('k-qr-note').innerHTML = 'Use your camera, or tap <b>Check In at the Door</b> in the app.';
+    $('k-qr-note').innerHTML = 'Use your camera, or tap <b>Check In at the Door</b> in the app. Or hold <b>My Check-in Code</b> up to the scanner.';
     if (!window.qrcode) return true;
     const qr = window.qrcode(0, 'M');
     qr.addData(new URL('./?checkin=' + data, location.href).href);
@@ -164,6 +167,13 @@
     reset();
     showResult({ ok: true, message: 'No internet right now. Your check-in is saved and will be sent when we\'re back online.' });
   }
+  function saveOfflineScan(code){
+    const q = load(QUEUE_KEY);
+    if (q.some(x => x.code === code)) return;   // same code scanned twice
+    q.push({ code, at: Date.now() });
+    store(QUEUE_KEY, q);
+    showResult({ ok: true, message: 'No internet right now. Your check-in is saved and will be sent when we\'re back online.' });
+  }
   let flushing = false;
   async function flush(){
     if (flushing || !navigator.onLine) return;
@@ -172,12 +182,14 @@
       let q = load(QUEUE_KEY);
       while (q.length){
         const item = q[0];
-        const { data, error } = await bnbClient.rpc('kiosk_offline_checkin', { p_phone: item.phone, p_pin: item.pin, p_day: item.day });
+        const { data, error } = item.code
+          ? await bnbClient.rpc('kiosk_door_scan', { p_code: item.code, p_at: new Date(item.at).toISOString() })
+          : await bnbClient.rpc('kiosk_offline_checkin', { p_phone: item.phone, p_pin: item.pin, p_day: item.day });
         // Not reachable, or sql/124 not run yet: keep everything for later.
         if (error && (!error.code || error.code === 'PGRST202')) break;
         const r = error ? { ok: false, message: error.message } : (data || {});
         const log = load(LOG_KEY);
-        log.unshift({ at: item.at, phone: '…' + item.phone.slice(-3), ok: !!r.ok, name: r.name || '', message: r.message || '' });
+        log.unshift({ at: item.at, phone: item.code ? 'scan' : '…' + item.phone.slice(-3), ok: !!r.ok, name: r.name || '', message: r.message || '' });
         store(LOG_KEY, log.slice(0, 30));
         q = load(QUEUE_KEY).filter(x => x.at !== item.at);
         store(QUEUE_KEY, q);
@@ -200,8 +212,36 @@
     if (b) press(b.dataset.key);
   });
   $('k-cancel').onclick = reset;
+  /* A USB scanner types the whole code fast and ends with Enter. Everything
+     typed is also kept here; a line starting BNB- is a scan, not keypad
+     typing (the digits it typed into the keypad are wiped). */
+  let scanBuf = '', scanAt = 0;
+  function takeScan(e){
+    const now = Date.now();
+    if (now - scanAt > 300) scanBuf = '';
+    scanAt = now;
+    if (e.key === 'Enter'){
+      const code = scanBuf.trim(); scanBuf = '';
+      if (/^BNB-/.test(code)){ reset(); scanned(code); return true; }
+      return false;
+    }
+    if (e.key.length === 1) scanBuf += e.key;
+    return /^B(N(B(-.*)?)?)?$/.test(scanBuf);   // mid-scan: don't type into the keypad
+  }
+  async function scanned(code){
+    if (!navigator.onLine){ saveOfflineScan(code); return; }
+    if (sending) return;
+    sending = true;
+    try {
+      const { data, error } = await bnbClient.rpc('kiosk_door_scan', { p_code: code });
+      if (error && !error.code){ saveOfflineScan(code); return; }
+      if (error) showResult({ ok: false, message: error.code === 'PGRST202' ? 'The door scanner isn\'t set up yet (sql/125). Use your phone number and PIN.' : error.message });
+      else showResult(data);
+    } finally { sending = false; }
+  }
   document.addEventListener('keydown', e => {
     if ($('k-main').hidden || !$('k-exit').hidden) return;
+    if (takeScan(e)){ e.preventDefault(); return; }
     if (/^\d$/.test(e.key)) press(e.key);
     else if (e.key === 'Backspace') press('back');
     else if (e.key === 'Enter') press('enter');

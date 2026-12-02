@@ -12,12 +12,44 @@
      scanning the kiosk's code ("Check In at the Door" / their phone's own
      camera, which opens the app with ?checkin=…), or by phone number and
      the Check-in PIN they set here. The server decides who gets in.
+   - Door codes (sql/125): My Check-in Code changes every 30 seconds
+     (BNB-DOOR:<id>:<8 digits>, made here from the member's secret, so it
+     works offline once the secret is saved), for the kiosk's USB scanner.
+     Staff scanners read the member id from it or from the old fixed code.
    QR libraries load from the CDN only when one of these screens opens.
    ========================================================================= */
 (function(){
   const QR_GEN = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js';
   const QR_READ = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js';
-  const PREFIX = 'BNB-CHECKIN:';
+  const PREFIX = 'BNB-CHECKIN:', DOOR = 'BNB-DOOR:';
+  /* The member id from either code (staff scanners). */
+  function idFromCode(text){
+    text = String(text || '').trim();
+    if (text.startsWith(PREFIX)) return text.slice(PREFIX.length);
+    if (text.startsWith(DOOR)) return text.slice(DOOR.length).split(':')[0];
+    return '';
+  }
+
+  /* ---------------- DOOR CODES (sql/125) ---------------- */
+  const secretKey = id => 'bnb-door-secret-' + id;
+  async function doorSecret(u){
+    try { const s = localStorage.getItem(secretKey(u.id)); if (s) return s; } catch(e){}
+    const { data, error } = await bnbClient.rpc('my_door_secret');
+    if (error || !data) return null;
+    try { localStorage.setItem(secretKey(u.id), data); } catch(e){}
+    return data;
+  }
+  /* The 8 digits for this 30-second step (see sql/125 for the recipe). */
+  async function doorDigits(hex, step){
+    const key = await crypto.subtle.importKey('raw', new Uint8Array(hex.match(/../g).map(b => parseInt(b, 16))),
+      { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    const msg = new DataView(new ArrayBuffer(8));
+    msg.setBigUint64(0, BigInt(step));
+    const h = new Uint8Array(await crypto.subtle.sign('HMAC', key, msg.buffer));
+    const o = h[31] & 15;
+    const b = ((h[o] & 127) * 16777216) + (h[o + 1] << 16) + (h[o + 2] << 8) + h[o + 3];
+    return String(b % 100000000).padStart(8, '0');
+  }
   const UI = () => window.BNB_UI;
   const esc = s => window.BNB_UI.esc(s);
   const users = () => window.BNB_USERS;
@@ -41,16 +73,37 @@
   async function openMyCode(u){
     const m = UI().modal('My Check-in Code', '<div class="qr-wrap"><div class="qr-code">Loading…</div>' +
       '<div class="qr-name">' + esc(u.fullName) + '</div>' +
-      '<div class="field-hint">Show this at the front desk to check in. Turn your screen brightness up if it won\'t scan.</div></div>');
+      '<div class="field-hint qr-left"></div>' +
+      '<div class="field-hint">Show this at the door scanner or the front desk. It changes every 30 seconds. Turn your screen brightness up if it won\'t scan.</div></div>');
+    const box = m.body.querySelector('.qr-code'), left = m.body.querySelector('.qr-left');
     try {
       await UI().loadScript(QR_GEN);
-      const qr = window.qrcode(0, 'M');
-      qr.addData(PREFIX + u.id);
-      qr.make();
-      m.body.querySelector('.qr-code').innerHTML = qr.createSvgTag(8, 2);
     } catch(e){
-      m.body.querySelector('.qr-code').textContent = 'Could not make the code — check your connection.';
+      box.textContent = 'Could not make the code — check your connection.';
+      return;
     }
+    const draw = text => {
+      const qr = window.qrcode(0, 'M');
+      qr.addData(text);
+      qr.make();
+      box.innerHTML = qr.createSvgTag(8, 2);
+    };
+    const secret = await doorSecret(u).catch(() => null);
+    if (!secret || !(window.crypto && crypto.subtle)){
+      // Door codes not set up yet (sql/125), or no secret yet and offline: the fixed code still works at the desk.
+      draw(PREFIX + u.id);
+      left.textContent = secret ? '' : 'The door scanner needs the changing code: open this once with internet.';
+      return;
+    }
+    let shown = -1;
+    async function tick(){
+      if (!box.isConnected){ clearInterval(timer); return; }
+      const now = Date.now(), step = Math.floor(now / 30000);
+      if (step !== shown){ shown = step; draw(DOOR + u.id + ':' + await doorDigits(secret, step)); }
+      left.textContent = 'New code in ' + (30 - Math.floor(now / 1000) % 30) + 's';
+    }
+    const timer = setInterval(tick, 1000);
+    tick();
   }
 
   /* ---------------- MEMBER: FREEZE ---------------- */
@@ -244,7 +297,7 @@
       const now = Date.now();
       if (text === lastCode && now - lastAt < 6000) return;
       lastCode = text; lastAt = now;
-      const id = String(text || '').startsWith(PREFIX) ? text.slice(PREFIX.length) : '';
+      const id = idFromCode(text);
       const member = isUuid(id) ? users().getById(id) : null;
       if (!member){ out.innerHTML = '<div class="scan-result warn"><div>That isn\'t a Bells n Barz check-in code.</div></div>'; return; }
       handle(member);

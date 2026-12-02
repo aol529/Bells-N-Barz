@@ -44,6 +44,8 @@
 
   /* ---------------- FORGET ON SIGN-OUT ---------------- */
   function clearData(){
+    // Door-code secrets (sql/125) belong to whoever signed in here.
+    try { Object.keys(localStorage).filter(k => k.startsWith('bnb-door-secret-')).forEach(k => localStorage.removeItem(k)); } catch(e){}
     if (!hasSW) return;
     navigator.serviceWorker.ready.then(reg => { if (reg.active) reg.active.postMessage('bnb-clear-data'); }).catch(() => {});
   }
