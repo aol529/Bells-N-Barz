@@ -45,8 +45,23 @@
     const { error } = await bnbClient.auth.signInWithPassword({ email: $('k-email').value.trim(), password: $('k-password').value });
     if (error){ $('k-login-msg').textContent = error.message; return; }
     $('k-password').value = '';
+    if (await needsCode()) return;
     showKiosk();
   };
+
+  // A login with two-step sign-in on (sql/140) can't run the door: there's no
+  // way to type a code here. sql/141 stops it happening; this explains it if it ever does.
+  async function needsCode(){
+    try {
+      const { data } = await bnbClient.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (data && data.nextLevel === 'aal2' && data.currentLevel !== 'aal2'){
+        await bnbClient.auth.signOut();
+        showLogin('This login has two-step sign-in on, which the door screen can\'t use. Ask an admin to turn it off (Admin > Users), then sign in again.');
+        return true;
+      }
+    } catch(e){}
+    return false;
+  }
 
   async function showKiosk(){
     $('k-login').hidden = true;
@@ -302,5 +317,5 @@
   };
 
   draw();
-  bnbClient.auth.getSession().then(({ data }) => { if (data && data.session) showKiosk(); else showLogin(); });
+  bnbClient.auth.getSession().then(async ({ data }) => { if (data && data.session){ if (!(await needsCode())) showKiosk(); } else showLogin(); });
 })();

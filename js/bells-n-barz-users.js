@@ -1795,6 +1795,13 @@
   async function loadTwoStep(){
     const state = document.getElementById('pf-2fa-state'), btn = document.getElementById('pf-2fa-btn');
     if (!state) return;
+    // The door kiosk can't enter a code, so its login never has it (sql/141).
+    const me = users.find(x => x.id === selfId);
+    if (me && (me.roles || []).includes('kiosk')){
+      state.textContent = 'Not available for the door kiosk login';
+      document.getElementById('pf-2fa-note').textContent = 'The kiosk screen has no way to enter a code, so this login can\'t use two-step sign-in.';
+      return;
+    }
     const { data, error } = await bnbClient.auth.mfa.listFactors();
     if (error){ state.textContent = 'Not available right now'; return; }
     const on = (data.totp || []).find(f => f.status === 'verified');
