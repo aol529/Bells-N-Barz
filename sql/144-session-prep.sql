@@ -1,0 +1,11 @@
+-- =========================================================================
+-- 144: movement prep in session history. The Live Session checklist logs
+-- which prep drills were done before Perform (Pulse, Mobilize, Core,
+-- Activate, Potentiate) and the Signature Hold; each saved session keeps
+-- that here, for the finish sheet, History and the coach's view.
+--   { "pulse": {"items": [{"name","work","rest","rounds","note"}]},
+--     "mobilize": {"items": [...], "all": true}, ..., "skipped": ["core"],
+--     "hold": {"name": "Horse Stance", "secs": 75} }
+-- Same row-level rules as the rest of mls_history; nothing else changes.
+-- =========================================================================
+alter table public.mls_history add column if not exists prep jsonb;

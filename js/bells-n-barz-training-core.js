@@ -660,6 +660,16 @@
     }
   }
   let mlsStore = loadMlsStore();
+  // The prep checklist above Perform and the session sheet (js/bells-n-barz-prep.js).
+  if (window.BNB_PREP) window.BNB_PREP.init({
+    store: () => mlsStore,
+    save: () => saveMlsStore(),
+    today: () => localIsoDate(),
+    // A set ticked today (last week's ticks stay in the store): the session has moved on to Perform.
+    performStarted: day => !!(window.BNB_PLUS && window.BNB_PLUS.startedAt(day)),
+    // Phones show one stage at a time; Perform (mode row + blocks) only on its own tab.
+    showPerform: on => ['mls-mode-row', 'mls-blocks'].forEach(id => { const el = document.getElementById(id); if (el) el.classList.toggle('pp-hide', !on); })
+  });
   // Set types, notes, routines, kg/lb and the progress card (js/bells-n-barz-workout-more.js).
   if (window.BNB_MORE) window.BNB_MORE.init({
     store: () => mlsStore,
@@ -736,13 +746,15 @@
     return {
       id: (h.id && h.id.length === 36) ? h.id : undefined,
       member_id: h.memberId, date_iso: h.dateIso, display_date: h.displayDate,
-      day: h.day, mode: h.mode, bw: h.bw, notes: h.notes, exercises: h.exercises || []
+      day: h.day, mode: h.mode, bw: h.bw, notes: h.notes, exercises: h.exercises || [],
+      prep: h.prep || null
     };
   }
   function rowToMlsHistory(r){
     return {
       id: r.id, memberId: r.member_id, dateIso: r.date_iso, displayDate: r.display_date||'',
-      day: r.day, mode: r.mode, bw: r.bw||'', notes: r.notes||'', exercises: r.exercises || []
+      day: r.day, mode: r.mode, bw: r.bw||'', notes: r.notes||'', exercises: r.exercises || [],
+      prep: r.prep || null
     };
   }
 
@@ -786,7 +798,11 @@
     mlsHistoryCache = arr;
     (async () => {
       const rows = arr.map(mlsHistoryToRow);
-      await Promise.allSettled(rows.map(row => bnbClient.from('mls_history').upsert([row])));
+      await Promise.allSettled(rows.map(async row => {
+        const { error } = await bnbClient.from('mls_history').upsert([row]);
+        // Before sql/144 there's no prep column: save the rest.
+        if (error && /prep/.test(error.message || '')){ const r2 = Object.assign({}, row); delete r2.prep; await bnbClient.from('mls_history').upsert([r2]); }
+      }));
       await Promise.allSettled(removedIds.map(id => bnbClient.from('mls_history').delete().eq('id', id)));
     })();
   }
@@ -1125,6 +1141,10 @@
     wrap.innerHTML = '';
     if (mode === 'freeform') renderMlsFreeformBlocks(wrap, mlsDay);
     else renderMlsProgramBlocks(wrap, mlsDay);
+    if (window.BNB_PREP){
+      window.BNB_PREP.render(document.getElementById('mls-prep'), mlsDay);
+      window.BNB_PREP.holdRow(wrap, mlsDay);
+    }
 
     updateMlsIdentityUI();
   }
@@ -1174,7 +1194,8 @@
     return {
       title: meta.title, duration: meta.duration, hold: meta.hold,
       date: mlsStore[mlsKey(day,'meta','date')]||'', bw: mlsStore[mlsKey(day,'meta','bw')]||'',
-      notes: mlsStore[mlsKey(day,'notes')]||'', mode, blocks
+      notes: mlsStore[mlsKey(day,'notes')]||'', mode, blocks,
+      prep: window.BNB_PREP ? window.BNB_PREP.snapshot(day) : null
     };
   }
 
@@ -1197,14 +1218,14 @@
     const day = mlsDay;
     const snap = snapshotMlsDay(day);
     const exercises = snap.blocks.flatMap(b => b.exercises).filter(ex => ex.sets.some(s => s.wt || s.reps || s.done));
-    if (!exercises.length) return; // nothing logged yet — don't create an empty history row
+    if (!exercises.length && !snap.prep) return; // nothing logged yet — don't create an empty history row
     const dateIso = localIsoDate();
     const history = loadMlsHistory();
     const existing = history.find(h => h.memberId === member.id && h.day === day && h.dateIso === dateIso && h.mode !== 'coach');
     const entry = {
       id: existing ? existing.id : mlsUuid(),
       memberId: member.id, dateIso, displayDate: snap.date || '',
-      day, mode: snap.mode, bw: snap.bw, notes: snap.notes, exercises
+      day, mode: snap.mode, bw: snap.bw, notes: snap.notes, exercises, prep: snap.prep
     };
     const nextHistory = existing
       ? history.map(h => h.id === entry.id ? entry : h)
@@ -1224,7 +1245,7 @@
       <td>${h.mode==='coach' ? 'With coach' : h.mode==='freeform' ? 'Freeform' : "Day's Program"}</td>
       <td>${esc(exList)}</td>
       <td>${h.notes ? esc(h.notes) : '—'}</td>
-      <td><button type="button" class="sesh-del-btn" data-id="${h.id}" title="Delete">×</button></td>
+      <td><button type="button" class="btn2 pp-open-sheet" data-sheet="${h.id}" title="Open the session sheet">Sheet</button> <button type="button" class="sesh-del-btn" data-id="${h.id}" title="Delete">×</button></td>
     </tr>`;
   }
 
@@ -1240,6 +1261,13 @@
     if (!history.length){ table.style.display='none'; empty.style.display='block'; return; }
     table.style.display=''; empty.style.display='none';
     history.forEach(h => body.insertAdjacentHTML('beforeend', mlsHistoryRowHtml(h)));
+    body.querySelectorAll('[data-sheet]').forEach(btn => btn.onclick = () => {
+      const h = loadMlsHistory().find(x => x.id === btn.dataset.sheet);
+      if (!h || !window.BNB_PREP) return;
+      const title = (DAY_META[h.day] || {}).title || h.day;
+      window.BNB_PREP.openSheet({ title, dateLabel: new Date(h.dateIso + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }),
+        prep: h.prep, exercises: h.exercises, notes: h.notes, bw: h.bw });
+    });
     body.querySelectorAll('.sesh-del-btn').forEach(btn=>{
       btn.onclick = ()=>{
         const remaining = loadMlsHistory().filter(x=>x.id!==btn.dataset.id);
@@ -1539,9 +1567,24 @@
       const snap = snapshotMlsDay(mlsDay);
       const member = mlsSignedInMember();
       const bests = member ? bestsFrom(memberHistory(member), localIsoDate()) : {};
-      const sum = window.BNB_PLUS.summarize(snap.blocks.flatMap(b => b.exercises), bests, liftKey, window.BNB_PLUS.startedAt(mlsDay));
-      window.BNB_PLUS.finish(sum, snap.title || mlsDay, member ? null : 'Save a copy with the buttons below, or sign in to keep a history.');
-      if (member && sum.sets) markFinished(member.id, mlsDay, localIsoDate());
+      const exercises = snap.blocks.flatMap(b => b.exercises);
+      const sum = window.BNB_PLUS.summarize(exercises, bests, liftKey, window.BNB_PLUS.startedAt(mlsDay));
+      if (window.BNB_PREP && (sum.sets || snap.prep)){
+        // The session sheet: prep, Perform, hold and notes in the manual's order.
+        if (window.BNB_REST) window.BNB_REST.stop();
+        const stats = window.BNB_PLUS.stats(sum).filter(([v, l]) => l !== 'Exercises');
+        window.BNB_PREP.openSheet({
+          title: snap.title || mlsDay,
+          dateLabel: new Date().toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }),
+          prep: snap.prep, exercises, notes: snap.notes, bw: snap.bw, stats,
+          records: new Set(sum.records.map(r => r.name))
+        }, {
+          heading: sum.records.length ? 'Session done. New records.' : 'Session done.',
+          lead: member ? 'Saved to your history. Eat, sleep, come back stronger.' : 'Save a copy with Print / Save PDF, or sign in to keep a history.',
+          onShare: sum.sets ? () => window.BNB_PLUS.share(sum, snap.title || mlsDay) : null
+        });
+      } else window.BNB_PLUS.finish(sum, snap.title || mlsDay, member ? null : 'Save a copy with the buttons below, or sign in to keep a history.');
+      if (member && (sum.sets || snap.prep)) markFinished(member.id, mlsDay, localIsoDate());
     };
     if (window.BNB_PLUS) window.BNB_PLUS.loadGuides(renderMlsDay);
     document.getElementById('mls-save-md').onclick = ()=> saveMlsAs('md');

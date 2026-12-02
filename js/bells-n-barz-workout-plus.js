@@ -370,5 +370,5 @@
     UI.toast('Picture saved. Share it from your downloads.');
   }
 
-  window.BNB_PLUS = { suggest, onBar, extras, guideKey, loadGuides, howToButton, markStart, startedAt, restDone, summarize, finish };
+  window.BNB_PLUS = { suggest, onBar, extras, guideKey, loadGuides, howToButton, markStart, startedAt, restDone, summarize, finish, stats, share };
 })();
