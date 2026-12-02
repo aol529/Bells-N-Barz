@@ -20,7 +20,7 @@
 <body>
 <main>
 <h1>Shop Terms</h1>
-<p class="muted">Bell(e)s n' Barz shop, on the website and in the Android app. Version 1, 2 December 2026.</p>
+<p class="muted">Bell(e)s n' Barz shop, on the website and in the Android app. Version 2, 2 December 2026 (reserving items while you pay, the basket, and cancelling unpaid orders added).</p>
 
 <p>These terms apply when you order from the Bell(e)s n' Barz shop. They sit alongside your rights under Kenyan law, including the Consumer Protection Act, 2012, and nothing here takes those rights away.</p>
 
@@ -39,11 +39,15 @@
 <ul>
   <li>Prices are in Kenyan shillings (KSh) and include VAT where it applies. Before you place an order you see the full price, including any delivery fee.</li>
   <li>You pay the gym, by M-Pesa Paybill or at the front desk. For other sellers, the gym takes the payment on the seller's behalf and pays them later.</li>
-  <li>Placing an order holds nothing until it's paid. It counts as a sale once the gym has confirmed your payment, and you can see its progress under <b>Your orders</b>. The gym may cancel an order that stays unpaid.</li>
+  <li>When you place an order, its items are reserved for you for <span data-cfg="hold">2 hours</span>, and for as long as an M-Pesa code you've sent is being checked. If you haven't paid by then, the items may go to someone else; if that happens you'll be told before you send a code. An order counts as a sale once the gym has confirmed your payment, and you can see its progress under <b>Your orders</b>.</li>
+  <li>You can cancel an unpaid order yourself under <b>Your orders</b>. Orders still unpaid after <span data-cfg="days">3 days</span> are cancelled automatically, and you're told.</li>
   <li>If a paid item turns out to be out of stock, or the seller can't supply it, you get a full refund.</li>
 </ul>
 
-<h2>3. Getting your order</h2>
+<h2>3. Ordering several items</h2>
+<p>You can put items from the gym and from different sellers in one basket and pay for them with one M-Pesa payment. For each seller you choose collection at the gym or delivery (where they offer it), and you pay one delivery fee per seller. Each item can still be cancelled (before paying) or refunded on its own.</p>
+
+<h2>4. Getting your order</h2>
 <p>Each product shows how you can get it:</p>
 <ul>
   <li><b>Collect at the gym:</b> you're notified when it's ready. Collect it from the front desk within 14 days, or let us know if you need longer.</li>
@@ -52,7 +56,7 @@
 </ul>
 <p>Please check your order when you receive it.</p>
 
-<h2>4. Refunds and returns</h2>
+<h2>5. Refunds and returns</h2>
 <ul>
   <li><b>Faulty, damaged, wrong, or never arrived:</b> tell us within 7 days of receiving it, or of the expected delivery date. You get a full refund, including any delivery fee, or a replacement if you'd prefer. We may ask for a photo or for the item back. This applies whoever the seller is.</li>
   <li><b>Changed your mind:</b> this follows the seller's return policy shown on the product. For hygiene and safety, food and supplements that have been opened can't be returned unless they're faulty.</li>
@@ -60,19 +64,19 @@
   <li>Refunds are paid by M-Pesa to the number you paid from, or as credit on your account if you'd prefer, within 14 days of the refund being agreed.</li>
 </ul>
 
-<h2>5. Supplements and health products</h2>
+<h2>6. Supplements and health products</h2>
 <p>Read the label before use and keep to the stated dose. If you're pregnant, breastfeeding, taking medicine, have a medical condition, or compete in drug-tested sport, ask a doctor or pharmacist first. Advice from a coach about training and nutrition isn't medical advice.</p>
 
-<h2>6. Your information</h2>
+<h2>7. Your information</h2>
 <p>For an order from another seller, the seller receives your first name and what you ordered. If it's delivered by the seller, they also receive the delivery address and phone number you give. They may use these only to supply your order, and must delete them when they no longer need them. More in our <a href="privacy.html">Privacy Policy</a>.</p>
 
-<h2>7. Problems and complaints</h2>
+<h2>8. Problems and complaints</h2>
 <p>Contact the gym first, whoever the seller is: message the coaching team in the app's Chat, speak to the front desk, or use the details under <a href="#contact">Contact</a>. We'll sort it out with the seller and aim to reply within 2 working days. If we can't agree, you can contact the Competition Authority of Kenya, which handles consumer complaints.</p>
 
-<h2>8. Changes to these terms</h2>
+<h2>9. Changes to these terms</h2>
 <p>If these terms change, the version number at the top changes, and you'll be asked to read and accept them again before your next order. An order is covered by the version you accepted when you placed it.</p>
 
-<h2>9. The law</h2>
+<h2>10. The law</h2>
 <p>These terms are governed by the laws of Kenya.</p>
 
 <h2 id="contact">Contact</h2>
@@ -86,10 +90,14 @@
 // Gym details come from app_config (Admin > Gym details in the staff portal).
 (function(){
   var URL = 'https://orurnegmjqytuxbtoqkn.supabase.co', KEY = 'sb_publishable_WK7bJzWl6RwTMH6gY4NaaQ_RuhBWSQb';
-  fetch(URL + '/rest/v1/app_config?select=key,value&key=in.(gym_name,gym_legal,gym_address,gym_phone,gym_email)', { headers: { apikey: KEY } })
+  fetch(URL + '/rest/v1/app_config?select=key,value&key=in.(gym_name,gym_legal,gym_address,gym_phone,gym_email,shop_hold_minutes,shop_unpaid_days)', { headers: { apikey: KEY } })
     .then(function(r){ return r.ok ? r.json() : []; })
     .then(function(rows){
       var v = {}; rows.forEach(function(r){ v[r.key] = (r.value || '').trim(); });
+      // The reserve and cancel times (sql/136), as they really are.
+      var m = Number(v.shop_hold_minutes), d = Number(v.shop_unpaid_days);
+      document.querySelectorAll('[data-cfg="hold"]').forEach(function(el){ if (m > 0) el.textContent = m % 60 === 0 ? (m / 60) + (m === 60 ? ' hour' : ' hours') : m + ' minutes'; });
+      document.querySelectorAll('[data-cfg="days"]').forEach(function(el){ if (d > 0) el.textContent = d + (d === 1 ? ' day' : ' days'); });
       if (!v.gym_address && !v.gym_phone && !v.gym_email) return;
       if (v.gym_legal === v.gym_name) v.gym_legal = '';
       document.querySelectorAll('[data-gym]').forEach(function(el){

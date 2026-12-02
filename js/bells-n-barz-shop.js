@@ -41,6 +41,12 @@
   function stockOf(p){
     return p.options && p.options.length ? p.options.reduce(function(n, o){ return n + Number(o.stock || 0); }, 0) : Number(p.stock || 0);
   }
+  // What buyers can order: stock less what other people's unpaid orders are
+  // holding (sql/136). Staff see the real stock (stockOf).
+  function optAvail(o){ return Math.max(0, Number(o.stock || 0) - Number(o.held || 0)); }
+  function availOf(p){
+    return p.options && p.options.length ? p.options.reduce(function(n, o){ return n + optAvail(o); }, 0) : Math.max(0, Number(p.stock || 0) - Number(p.held || 0));
+  }
   // The gym's own products, which the staff editor saves as a list. A
   // retailer's products are only ever changed through their own functions,
   // so they're kept out of this list (it deletes rows missing from it).
@@ -71,15 +77,23 @@
   // that SQL both just come back empty.
   let sellers = {}, gymName = "Bell(e)s n' Barz";
   async function loadOptionsAndSellers(){
-    const [opts, sel, cfg] = await Promise.all([
+    const [opts, sel, cfg, held] = await Promise.all([
       bnbClient.from('product_options').select('*').eq('active', true).order('sort'),
       bnbClient.rpc('shop_sellers'),
-      bnbClient.from('app_config').select('value').eq('key', 'gym_name').maybeSingle()
+      bnbClient.from('app_config').select('value').eq('key', 'gym_name').maybeSingle(),
+      bnbClient.rpc('shop_stock_held')
     ]);
+    loadOrderingTimes();
+    const heldRows = held.error ? [] : (held.data || []);
+    const heldFor = function(pid, oid){
+      const r = heldRows.find(function(h){ return h.product_id === pid && (h.option_id || null) === (oid || null); });
+      return r ? Number(r.held) : 0;
+    };
     if (!opts.error) products.forEach(function(p){
       p.options = (opts.data || []).filter(function(o){ return o.product_id === p.id; })
-        .map(function(o){ return { id: o.id, label: o.label, stock: Number(o.stock || 0), price: o.price == null ? null : Number(o.price) }; });
+        .map(function(o){ return { id: o.id, label: o.label, stock: Number(o.stock || 0), held: heldFor(p.id, o.id), price: o.price == null ? null : Number(o.price) }; });
     });
+    products.forEach(function(p){ p.held = heldFor(p.id, null); });
     if (!sel.error){ sellers = {}; (sel.data || []).forEach(function(r){ sellers[r.id] = r.name; }); sellersLoaded = true; }
     if (!cfg.error && cfg.data && cfg.data.value) gymName = cfg.data.value;
   }
@@ -228,8 +242,8 @@
         '</div>' +
       '</div>';
     }
-    const stock = stockOf(p);
-    const stockHtml = stock <= 0 ? '<span class="shop-stock out">Out of stock</span>'
+    const stock = availOf(p), reserved = stock <= 0 && stockOf(p) > 0;
+    const stockHtml = reserved ? '<span class="shop-stock out">Reserved for now</span>' : stock <= 0 ? '<span class="shop-stock out">Out of stock</span>'
       : stock <= 3 ? '<span class="shop-stock low">' + stock + ' left</span>'
       : '<span class="shop-stock">' + stock + ' in stock</span>';
 
@@ -256,7 +270,7 @@
         '<div class="shop-card-desc">' + esc(p.desc) + '</div>' +
         '<div class="shop-card-foot"><div class="shop-price">' + (from ? 'From ' + money(Math.min.apply(null, prices)) : money(prices.length ? prices[0] : p.price)) + '</div>' + stockHtml + '</div>' +
         (stock<=0
-          ? '<button class="shop-buy-btn checkout" disabled>Sold Out</button>'
+          ? '<button class="shop-buy-btn checkout" disabled>' + (reserved ? 'Reserved' : 'Sold Out') + '</button>'
           : '<button class="shop-buy-btn checkout" data-buy="' + p.id + '">Buy Now</button>') +
       '</div>' +
     '</div>';
@@ -395,7 +409,7 @@
   }
   function stockLeft(){
     const o = selectedOption();
-    return o ? o.stock : (orderPanelProduct.options.length ? 0 : Number(orderPanelProduct.stock || 0));
+    return o ? optAvail(o) : (orderPanelProduct.options.length ? 0 : availOf(orderPanelProduct));
   }
   function renderOrderSummary(){
     const p = orderPanelProduct, o = selectedOption();
@@ -438,10 +452,11 @@
     const optField = document.getElementById('shop-order-option-field');
     optField.style.display = p.options.length ? '' : 'none';
     document.getElementById('shop-order-option').innerHTML = p.options.map(function(o){
-      return '<option value="' + esc(o.id) + '"' + (o.stock <= 0 ? ' disabled' : '') + '>' + esc(o.label) +
-        (o.price != null && o.price !== Number(p.price) ? ' (' + esc(moneyText(o.price)) + ')' : '') + (o.stock <= 0 ? ' (sold out)' : '') + '</option>';
+      const left = optAvail(o);
+      return '<option value="' + esc(o.id) + '"' + (left <= 0 ? ' disabled' : '') + '>' + esc(o.label) +
+        (o.price != null && o.price !== Number(p.price) ? ' (' + esc(moneyText(o.price)) + ')' : '') + (left <= 0 ? (o.stock > 0 ? ' (reserved)' : ' (sold out)') : '') + '</option>';
     }).join('');
-    const firstInStock = p.options.find(function(o){ return o.stock > 0; });
+    const firstInStock = p.options.find(function(o){ return optAvail(o) > 0; });
     if (firstInStock) document.getElementById('shop-order-option').value = firstInStock.id;
     renderOrderSummary();
     const physical = isPhysical(p), live = zones.filter(function(z){ return z.active; });
@@ -529,6 +544,44 @@
     }
   });
 
+  /* ---------------- HOW ORDERING WORKS ---------------- */
+  // Shown from the shop, a product's panel and the basket. The times come
+  // from app_config (sql/136), so this always matches what really happens.
+  const orderingTimes = { hold: 120, days: 3 };
+  async function loadOrderingTimes(){
+    const { data, error } = await bnbClient.from('app_config').select('key,value').in('key', ['shop_hold_minutes', 'shop_unpaid_days']);
+    if (error) return;
+    (data || []).forEach(function(r){
+      if (r.key === 'shop_hold_minutes') orderingTimes.hold = Number(r.value) || 120;
+      if (r.key === 'shop_unpaid_days') orderingTimes.days = Number(r.value) || 3;
+    });
+  }
+  function holdText(){
+    const m = orderingTimes.hold;
+    return m % 60 === 0 ? (m / 60) + ' hour' + (m === 60 ? '' : 's') : m + ' minutes';
+  }
+  function howOrderingWorksHtml(){
+    const steps = [
+      ['Choose', 'Tap Buy now for one item, or Add to basket to order several together, from the gym and from other sellers.'],
+      ['Collect or delivery', 'For each seller you choose collection at the gym or delivery (where offered). You pay one delivery fee per seller, however many of their items you buy.'],
+      ['Place your order', 'Your items are reserved for ' + holdText() + ', so nobody else can buy them while you pay.'],
+      ['Pay by M-Pesa', 'Pay Bill, then send the M-Pesa code from your SMS. Your items stay reserved while the gym checks it.'],
+      ['Get it', 'Once your payment is confirmed, the seller gets it ready. You\'re told when it\'s at the gym to collect, or on its way.'],
+      ['If it doesn\'t work out', 'Changed your mind before paying? Cancel it in Your orders. Orders not paid within ' + orderingTimes.days + ' day' + (orderingTimes.days === 1 ? '' : 's') +
+        ' are cancelled for you. Something wrong with what you got? Tell the gym: refunds are in the Shop terms.']
+    ];
+    return '<div class="shop-scope"><ol class="myshop-steps">' + steps.map(function(x){ return '<li><b>' + esc(x[0]) + '</b><span>' + esc(x[1]) + '</span></li>'; }).join('') + '</ol>' +
+      '<p class="field-hint">Full details in the <a href="shop-terms.html" target="_blank" rel="noopener">Shop terms</a>.</p></div>';
+  }
+  function showHowOrderingWorks(){
+    if (window.BNB_UI && window.BNB_UI.modal) window.BNB_UI.modal('How ordering works', howOrderingWorksHtml());
+  }
+  // Any "How ordering works" link on the page (shop, product panel, basket).
+  if (HAS_READER) document.addEventListener('click', function(e){
+    const t = e.target.closest && e.target.closest('[data-how-ordering]');
+    if (t){ e.preventDefault(); showHowOrderingWorks(); }
+  });
+
   /* ---------------- MY ORDERS ---------------- */
   // A basket's items show together, with one payment for whatever's unpaid.
   function renderMyOrders(){
@@ -609,7 +662,7 @@
       if (!p || !isLive(p) || p.type === 'package') return null;
       const o = l.option ? p.options.find(function(x){ return x.id === l.option; }) : null;
       if (l.option && !o) return null;
-      return { l: l, p: p, o: o, unit: o && o.price != null ? o.price : Number(p.price), left: o ? o.stock : (p.options.length ? 0 : Number(p.stock || 0)) };
+      return { l: l, p: p, o: o, unit: o && o.price != null ? o.price : Number(p.price), left: o ? optAvail(o) : (p.options.length ? 0 : availOf(p)) };
     }).filter(Boolean);
   }
   // How every physical item from one seller (or the gym) can reach the buyer together.
@@ -671,7 +724,7 @@
       '<div class="basket-total">Total ' + money(total) + '</div>' +
       (problem ? '<div class="admin-notice">' + esc(problem) + '</div>' : '') +
       '<label id="basket-terms-row" style="display:none; font-size:14px;"><input type="checkbox" id="basket-terms"> I\'ve read and accept the <a href="shop-terms.html" target="_blank" rel="noopener">Shop terms</a></label>' +
-      '<div class="field-hint">Your order is recorded now and marked paid once your M-Pesa payment is checked.</div>';
+      '<div class="field-hint">Your items are reserved for ' + esc(holdText()) + ' while you pay. <button type="button" class="ct-link" data-how-ordering>How ordering works</button></div>';
     box.innerHTML = html;
     basketState = { total: total, problem: problem, delivering: delivering };
     const keepAddr = function(){
