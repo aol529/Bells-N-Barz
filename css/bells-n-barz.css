@@ -4151,3 +4151,6 @@ body.gt.gt-quiet{cursor:none;}
 .gt-step button{width:2.4em;height:2.4em;font-size:1.1em;}
 .gt-total{margin-top:1.2vh;color:var(--muted);}
 .gt-keys{color:var(--muted);font-size:.85em;margin:2vh 0;}
+
+/* Amounts are stored in shillings (sql/127): no USD/KES switch. */
+html.bnb-ksh .cur-switch{display:none !important;}

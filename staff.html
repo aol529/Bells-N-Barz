@@ -275,7 +275,7 @@
           <div class="pw-match" data-for="usr-su-password2" data-match="usr-su-password" hidden></div>
         </div>
       </div>
-      <div class="field-hint" data-feature="registration-fee" style="margin-bottom:10px;">Joining has a one-time registration fee of <b><span data-usd="0.5">$0.50</span></b>. It's added to your account as an invoice; pay at the front desk. <div class="cur-switch cur-switch-inline" data-feature="currency-switch" role="group" aria-label="Show prices in"><button type="button" data-cur="USD">USD</button><button type="button" data-cur="KES">KES</button></div></div>
+      <div class="field-hint" data-feature="registration-fee" style="margin-bottom:10px;">Joining has a one-time registration fee of <b><span data-reg-fee>$0.50</span></b>. It's added to your account as an invoice; pay at the front desk. <div class="cur-switch cur-switch-inline" data-feature="currency-switch" role="group" aria-label="Show prices in"><button type="button" data-cur="USD">USD</button><button type="button" data-cur="KES">KES</button></div></div>
       <div class="field-hint" id="usr-su-error" style="display:none;color:#e0736a;margin-bottom:10px;"></div>
       <div class="save-row">
         <button class="btn2 primary" id="usr-signup-btn">Create Account</button>
@@ -395,7 +395,7 @@
             <option value="adjustment">Adjustment / Fee</option>
             <option value="registration">Registration</option>
           </select></div>
-          <div class="field"><label>Amount (USD)</label><input type="number" min="0" step="0.01" id="bill-inv-amount" placeholder="0.00"></div>
+          <div class="field"><label data-cur-label="Amount ({cur})">Amount (USD)</label><input type="number" min="0" step="0.01" id="bill-inv-amount" placeholder="0.00"></div>
         </div>
         <div class="field-row2">
           <div class="field"><label>Issued date</label><input type="date" id="bill-inv-issued"></div>
@@ -414,7 +414,7 @@
         <h2>Log Payment</h2>
         <div id="bill-pay-invoice-summary" class="field-hint" style="margin-bottom:14px;"></div>
         <div class="field-row2">
-          <div class="field"><label>Amount (USD)</label><input type="number" min="0" step="0.01" id="bill-pay-amount" placeholder="0.00"></div>
+          <div class="field"><label data-cur-label="Amount ({cur})">Amount (USD)</label><input type="number" min="0" step="0.01" id="bill-pay-amount" placeholder="0.00"></div>
           <div class="field"><label>Date</label><input type="date" id="bill-pay-date"></div>
         </div>
         <div class="field"><label>Method</label><select id="bill-pay-method">
@@ -679,10 +679,10 @@
     </div>
 
     <div id="shop-admin-delivery-panel" style="display:none;">
-      <div class="admin-notice">Set an area and fee for each delivery distance. Fees are in dollars, like other prices. Past orders keep the fee they were placed with.</div>
+      <div class="admin-notice">Set an area and fee for each delivery distance. Fees are in the same currency as other prices. Past orders keep the fee they were placed with.</div>
       <div class="admin-toolbar" id="shop-zone-form">
         <input type="text" id="shop-zone-name" maxlength="80" placeholder="Area, e.g. Within 5 km" aria-label="Delivery area name">
-        <input type="number" id="shop-zone-fee" min="0" step="0.01" placeholder="Fee in $" aria-label="Delivery fee in dollars">
+        <input type="number" id="shop-zone-fee" min="0" step="0.01" placeholder="Fee" aria-label="Delivery fee">
         <span class="field-hint" id="shop-zone-kes"></span>
         <button class="btn2 primary" id="shop-zone-save">Add area</button>
       </div>
@@ -727,7 +727,7 @@
     </div>
     <div class="field-row2">
       <div class="field" id="shop-f-price-wrap">
-        <label>Price (USD)</label>
+        <label data-cur-label="Price ({cur})">Price (USD)</label>
         <input type="number" min="0" step="0.01" id="shop-f-price" placeholder="0.00">
       </div>
       <div class="field" id="shop-f-stock-wrap">

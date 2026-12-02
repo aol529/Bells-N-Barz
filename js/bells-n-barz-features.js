@@ -19,7 +19,7 @@
     { key: 'currency-switch', name: 'USD / KES price switch',
       desc: 'The USD | KES switches wherever money is shown (Shop, Billing, Reports, Users, coach dashboard, sign-up). Off: the switches disappear and every price shows in US dollars.' },
     { key: 'registration-fee', name: 'Registration fee',
-      desc: 'New sign-ups get a one-time $0.50 Registration invoice, and the sign-up form mentions it. Off: no invoice, no mention.' },
+      desc: 'New sign-ups get a one-time Registration invoice (KSh 50; $0.50 before the switch to shillings), and the sign-up form mentions it. Off: no invoice, no mention.' },
     { key: 'forgot-password', name: 'Forgot password', defaultOn: false,
       desc: 'Log In > "Forgot your password?": checks the email has an account, then offers a reset link, a one-time code, or asking an admin. Off: the link is replaced by "Ask at the front desk". Staff reset emails and admin temporary passwords work either way.' },
     { key: 'pre-session-screening', name: 'Pre-session screening', defaultOn: false,

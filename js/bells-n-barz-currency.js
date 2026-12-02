@@ -1,7 +1,10 @@
 (function(){
 
-  // Prices are stored and charged in US dollars — this module only changes
-  // how they're shown. A USD/KES switch sits wherever money is shown (Shop,
+  // Since sql/127 amounts are stored in Kenyan shillings (app_config
+  // 'currency' = 'KES', sql/126): they're shown as they are, the USD/KES
+  // switch hides itself and rate() is 1, so code that turns an amount into
+  // shillings (M-Pesa) leaves it alone. Before that, amounts were US
+  // dollars and this module only changed how they're shown. A USD/KES switch sits wherever money is shown (Shop,
   // Billing, Reports, Users, the coach dashboard, sign-up); any of them
   // flips every amount rendered through BNB_CURRENCY.html() to its Kenyan
   // shilling
@@ -18,6 +21,9 @@
   function write(k, v){ try { localStorage.setItem(k, v); } catch(e){} }
 
   let mode = read(MODE_KEY) === 'KES' ? 'KES' : 'USD';
+  // What amounts are stored in; cached so the first paint is right.
+  const BASE_KEY = 'bnb-currency-base';
+  let base = read(BASE_KEY) === 'KES' ? 'KES' : 'USD';
   let rate = DEFAULT_RATE, rateAt = 0;
   try {
     const c = JSON.parse(read(RATE_KEY) || 'null');
@@ -27,6 +33,7 @@
   // What's actually shown: always USD while Admin > Switchboard has the
   // switch turned off (js/bells-n-barz-features.js).
   function shown(){
+    if (base === 'KES') return 'KES';
     return (window.BNB_FEATURES && !window.BNB_FEATURES.on('currency-switch')) ? 'USD' : mode;
   }
 
@@ -35,6 +42,7 @@
   function format(usd, opts){
     const n = Number(usd) || 0;
     const sign = n < 0 ? '-' : '';
+    if (base === 'KES') return sign + 'KSh ' + Math.round(Math.abs(n)).toLocaleString('en-US');
     if (shown() === 'KES') return sign + 'KSh ' + Math.round(Math.abs(n) * rate).toLocaleString('en-US');
     let s = Math.abs(n).toFixed(2);
     if (opts && opts.short) s = s.replace(/\.00$/, '');
@@ -44,6 +52,7 @@
   // forms where the amount typed in is in USD.
   function formatUsd(usd){
     const n = Number(usd) || 0;
+    if (base === 'KES') return format(n);
     const d = (n < 0 ? '-' : '') + '$' + Math.abs(n).toFixed(2);
     return shown() === 'KES' ? d + ' (≈ ' + format(n) + ')' : d;
   }
@@ -68,6 +77,10 @@
   }
 
   function refresh(){
+    document.documentElement.classList.toggle('bnb-ksh', base === 'KES');
+    // Labels that name the currency an amount is typed in ("Amount (USD)").
+    document.querySelectorAll('[data-cur-label]').forEach(el => { el.textContent = el.dataset.curLabel.replace('{cur}', base === 'KES' ? 'KSh' : 'USD'); });
+    document.querySelectorAll('[data-reg-fee]').forEach(el => { el.textContent = base === 'KES' ? 'KSh 50' : format(0.5); });
     document.querySelectorAll('[data-usd]').forEach(el => {
       el.textContent = format(el.dataset.usd, { short: el.dataset.usdShort === '1' });
     });
@@ -87,7 +100,19 @@
     refresh();
   }
 
+  // The stored currency, from app_config (sql/126).
+  async function fetchBase(){
+    if (typeof bnbClient === 'undefined') return;
+    try {
+      const { data, error } = await bnbClient.from('app_config').select('value').eq('key', 'currency').maybeSingle();
+      if (error || !data) return;   // not set up yet, or offline: keep what we had
+      const b = data.value === 'KES' ? 'KES' : 'USD';
+      if (b !== base){ base = b; write(BASE_KEY, b); refresh(); }
+    } catch(e){ /* offline: keep the cached one */ }
+  }
+
   async function fetchRate(){
+    if (base === 'KES') return;
     if (rateAt && Date.now() - rateAt < DAY_MS) return;
     try {
       const res = await fetch(RATE_URL);
@@ -106,7 +131,8 @@
   window.BNB_CURRENCY = {
     format, formatUsd, html, setMode, switchHtml,
     mode(){ return shown(); },
-    rate(){ return rate; }
+    rate(){ return base === 'KES' ? 1 : rate; },
+    base(){ return base; }
   };
 
   // One listener for every switch, including ones rendered later.
@@ -116,5 +142,5 @@
   });
   document.addEventListener('bnb-features-change', refresh);
   refresh();
-  fetchRate();
+  fetchBase().then(fetchRate);
 })();

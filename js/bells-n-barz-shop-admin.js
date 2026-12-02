@@ -280,14 +280,15 @@
   function syncZoneKes(){
     const usd = Number(document.getElementById('shop-zone-fee').value) || 0;
     const rate = (window.BNB_CURRENCY && window.BNB_CURRENCY.rate()) || 129;
-    document.getElementById('shop-zone-kes').textContent = 'About KSh ' + Math.round(usd * rate).toLocaleString('en-US');
+    // Stored in shillings (sql/127): the number typed is the fee, nothing to convert.
+    document.getElementById('shop-zone-kes').textContent = rate === 1 ? '' : 'About KSh ' + Math.round(usd * rate).toLocaleString('en-US');
   }
   document.getElementById('shop-zone-fee').addEventListener('input', syncZoneKes);
   document.getElementById('shop-zone-save').addEventListener('click', async function(){
     const name = document.getElementById('shop-zone-name').value.trim();
     const fee = Number(document.getElementById('shop-zone-fee').value);
     if (!name){ alert('Name the delivery area.'); return; }
-    if (!(fee >= 0)){ alert('Enter the fee in dollars.'); return; }
+    if (!(fee >= 0)){ alert('Enter the fee.'); return; }
     const row = { name: name, fee: fee };
     const { error } = editingZoneId ? await bnbClient.from('delivery_zones').update(row).eq('id', editingZoneId)
       : await bnbClient.from('delivery_zones').insert([row]);
