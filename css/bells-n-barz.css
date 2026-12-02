@@ -4284,3 +4284,9 @@ html.bnb-ksh .cur-switch{display:none !important;}
 .receipt table{width:100%; border-collapse:collapse;} .receipt th, .receipt td{padding:5px 3px; border-bottom:1px solid #ddd; text-align:left; vertical-align:top;}
 .receipt .rc-n{text-align:right; white-space:nowrap;} .receipt .rc-sub{font-size:12px; color:#555;} .receipt .rc-total td{font-weight:700; border-top:2px solid #111;}
 .receipt .rc-foot{font-size:12px; color:#555; margin:10px 0 0;}
+/* Collection codes (sql/138) */
+.shop-scope .collect-box{margin-top:10px; padding:10px 12px; border:1px dashed var(--accent); border-radius:6px; font-size:13px; color:var(--muted);}
+.collect-code{font:700 26px/1.2 'IBM Plex Mono',monospace; letter-spacing:.15em; color:var(--accent);}
+.collect-qr{text-align:center;} .collect-qr-img{background:#fff; display:inline-block; padding:10px; border-radius:6px; margin-bottom:8px;}
+.collect-qr-img svg{width:240px; height:240px; display:block;}
+.shop-scope .collect-desk{margin-bottom:18px;}

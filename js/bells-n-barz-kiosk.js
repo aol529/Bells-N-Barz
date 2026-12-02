@@ -229,6 +229,8 @@
     return /^B(N(B(-.*)?)?)?$/.test(scanBuf);   // mid-scan: don't type into the keypad
   }
   async function scanned(code){
+    // A shop collection code (sql/138) belongs at the front desk, not the door.
+    if (/^BNB-COLLECT:/.test(code)){ showResult({ ok: false, message: 'That\'s a shop collection code. Show it at the front desk to collect your order.' }); return; }
     if (!navigator.onLine){ saveOfflineScan(code); return; }
     if (sending) return;
     sending = true;

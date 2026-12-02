@@ -706,6 +706,15 @@
     <div id="shop-admin-agreements-panel" class="market-admin" style="display:none;"></div>
 
     <div id="shop-admin-orders-panel" style="display:none;">
+      <!-- Hand over at the desk (sql/138): type the buyer's code, or scan their QR. -->
+      <div class="collect-desk">
+        <label for="shop-collect-code"><b>Hand over a collection</b></label>
+        <div class="admin-toolbar">
+          <input type="text" id="shop-collect-code" inputmode="numeric" autocomplete="off" placeholder="6-digit code, or scan the QR" aria-label="Collection code">
+          <button class="btn2 primary" id="shop-collect-find">Find</button>
+        </div>
+        <div id="shop-collect-result"></div>
+      </div>
       <table class="admin-grid-table">
         <thead>
           <tr><th>Buyer</th><th>Product</th><th>Qty</th><th>Total</th><th>Status</th><th>Date</th><th></th></tr>

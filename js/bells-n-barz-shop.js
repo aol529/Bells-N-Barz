@@ -385,7 +385,9 @@
       // Basket (sql/135), refunds and sellers' problems (sql/134).
       checkoutId: r.checkout_id || null, issue: r.issue || '', refundRef: r.refund_ref || '', refundReason: r.refund_reason || '',
       // For receipts (sql/137).
-      paidAt: r.paid_at || '', refundedAt: r.refunded_at || '', unitPrice: r.unit_price == null ? null : Number(r.unit_price)
+      paidAt: r.paid_at || '', refundedAt: r.refunded_at || '', unitPrice: r.unit_price == null ? null : Number(r.unit_price),
+      // Collection at the gym (sql/138).
+      collectCode: r.collect_code || '', collectedAt: r.collected_at || ''
     };
   }
   async function refreshOrdersFromSupabase(){
@@ -654,6 +656,12 @@
       const due = g.items.filter(function(o){ return o.status === 'pending'; });
       const dueTotal = due.reduce(function(n, o){ return n + Number(o.total || 0); }, 0);
       const paidSome = g.items.some(function(o){ return o.status === 'paid' || o.status === 'fulfilled' || o.status === 'refunded'; });
+      // Items to collect at the gym: show the code (and QR) at the desk (sql/138).
+      const toCollect = g.items.filter(function(o){ return o.collectCode && !o.collectedAt && (o.status === 'paid' || o.status === 'fulfilled'); });
+      const notReady = toCollect.filter(function(o){ return o.retailerId && o.progress !== 'ready' && o.progress !== 'done'; });
+      const collectHtml = !toCollect.length ? '' : '<div class="collect-box"><div>Collect at the gym with code</div><div class="collect-code">' + esc(toCollect[0].collectCode) + '</div>' +
+        '<button type="button" class="ct-link" data-my-qr="' + esc(toCollect[0].collectCode) + '">Show QR code</button>' +
+        (notReady.length ? '<div class="field-hint">' + esc(notReady.map(function(o){ return o.productName; }).join(', ')) + (notReady.length === 1 ? ' isn\'t' : ' aren\'t') + ' at the gym yet: you\'ll be told when ' + (notReady.length === 1 ? 'it\'s' : 'they\'re') + ' ready.</div>' : '') + '</div>';
       return '<div class="shop-pkg-card my-order"><div class="shop-pkg-left"><div>' + g.items.map(function(o){
         const paid = o.status === 'paid' || o.status === 'fulfilled';
         const state = o.status === 'refunded' ? 'Refunded' + (o.refundRef ? ' (M-Pesa ' + esc(o.refundRef) + ')' : '')
@@ -663,7 +671,7 @@
           (o.status === 'pending' ? '<button type="button" class="ct-link" data-my-cancel="' + o.id + '">Cancel</button>' : '') +
           (paid && o.productType === 'digital' ? '<button class="shop-buy-btn invoice" style="margin-top:6px;" data-my-file="' + o.id + '">Download</button>' : '') +
           '</div>';
-      }).join('') + '</div></div>' +
+      }).join('') + collectHtml + '</div></div>' +
         '<div class="shop-pkg-right">' + (due.length
           ? '<div class="shop-pkg-price">' + money(dueTotal) + '</div><button class="shop-buy-btn invoice" style="margin-top:8px;" data-my-pay="' + esc(g.key) + '" data-co="' + (g.checkout ? '1' : '') + '">Pay by M-Pesa</button>'
           : '') +
@@ -679,6 +687,7 @@
       const o = orders.find(function(x){ return x.id === b.dataset.myPay; });
       if (o && window.BNB_BILLING.payOrder) window.BNB_BILLING.payOrder(o.id, o.total, o.productName);
     }); });
+    box.querySelectorAll('[data-my-qr]').forEach(function(b){ b.addEventListener('click', function(){ showCollectQr(b.dataset.myQr); }); });
     box.querySelectorAll('[data-my-receipt]').forEach(function(b){ b.addEventListener('click', function(){ showReceipt(b.dataset.myReceipt); }); });
     box.querySelectorAll('[data-my-cancel]').forEach(function(b){ b.addEventListener('click', async function(){
       const o = orders.find(function(x){ return x.id === b.dataset.myCancel; });
@@ -693,6 +702,20 @@
       if (error || !data){ shopToast((error && error.message) || 'That file isn\'t ready yet. Please ask the front desk.'); return; }
       window.open(data, '_blank', 'noopener');
     }); });
+  }
+
+  /* ---------------- COLLECTION CODE (sql/138) ---------------- */
+  // A big code and QR for the desk's scanner (BNB-COLLECT:<code>).
+  async function showCollectQr(code){
+    const m = window.BNB_UI.modal('Collection code', '<div class="collect-qr"><div class="collect-qr-img">Loading…</div><div class="collect-code">' + esc(code) + '</div>' +
+      '<p class="field-hint">Show this at the front desk to collect your order.</p></div>');
+    try {
+      await window.BNB_UI.loadScript('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js');
+      const qr = window.qrcode(0, 'M');
+      qr.addData('BNB-COLLECT:' + code);
+      qr.make();
+      m.body.querySelector('.collect-qr-img').innerHTML = qr.createSvgTag(8, 2);
+    } catch(e){ m.body.querySelector('.collect-qr-img').textContent = 'The QR code needs internet; the number works too.'; }
   }
 
   /* ---------------- RECEIPTS (sql/137) ---------------- */

@@ -319,6 +319,7 @@
         '<td class="mono">' + money(o.total) + '</td>' +
         '<td>' + orderStatusPillHtml(o.status) +
           (o.checkoutId ? '<div class="field-hint">Basket ' + esc(o.checkoutId.slice(0, 6)) + '</div>' : '') +
+          (o.collectCode ? '<div class="field-hint">' + (o.collectedAt ? 'Collected' : 'To collect, code ' + esc(o.collectCode)) + '</div>' : '') +
           (o.issue && o.status !== 'refunded' ? '<div class="order-issue">Seller can\'t supply: ' + esc(o.issue) + '</div>' : '') +
           (o.status === 'refunded' ? '<div class="field-hint">' + esc(o.refundReason) + (o.refundRef ? ' · M-Pesa ' + esc(o.refundRef) : '') + '</div>' : '') + '</td>' +
         '<td>' + fmtOrderDate(o.createdAt) + '</td>' +
@@ -406,6 +407,39 @@
       renderOrdersTable();
     });
   }
+
+  /* ---------------- HAND OVER AT THE DESK (sql/138) ---------------- */
+  // The buyer's 6-digit code, typed or scanned (a USB scanner types
+  // BNB-COLLECT:<code> and Enter). Shows what's waiting, then hands it over.
+  async function findCollection(){
+    const input = document.getElementById('shop-collect-code'), out = document.getElementById('shop-collect-result');
+    const code = input.value.replace(/\D/g, '');
+    if (code.length !== 6){ out.innerHTML = '<div class="field-hint">A collection code is 6 digits.</div>'; return; }
+    const { data, error } = await bnbClient.rpc('find_collection', { p_code: code });
+    if (error){ out.innerHTML = '<div class="admin-notice">' + esc(error.message) + '</div>'; return; }
+    if (!data || !data.length){ out.innerHTML = '<div class="admin-notice">Nothing is waiting to be collected with code ' + esc(code) + '. It may already have been collected.</div>'; return; }
+    const missing = data.filter(function(r){ return !r.ready; });
+    out.innerHTML = '<div class="ma-card"><div class="ma-card-head"><b>' + esc(data[0].buyer) + '</b> · code ' + esc(code) + '</div>' +
+      data.map(function(r){
+        return '<div>' + esc(r.product) + (r.option_label ? ' (' + esc(r.option_label) + ')' : '') + ' × ' + r.quantity +
+          ' <span class="field-hint">from ' + esc(r.seller) + '</span>' + (r.ready ? '' : ' <span class="order-issue">not brought in yet</span>') + '</div>';
+      }).join('') +
+      (missing.length ? '<div class="admin-notice">The seller hasn\'t marked ' + (missing.length === 1 ? 'one item' : missing.length + ' items') + ' as brought to the gym. Only hand over what you have.</div>' : '') +
+      '<div class="panel-actions"><button class="btn2 primary" id="shop-collect-go">Hand over ' + (data.length === 1 ? 'it' : 'all ' + data.length) + '</button></div></div>';
+    document.getElementById('shop-collect-go').addEventListener('click', async function(){
+      if (missing.length && !confirm('Some items are marked as not brought in yet. Hand over everything anyway?')) return;
+      this.disabled = true;
+      const { data: n, error } = await bnbClient.rpc('hand_over_collection', { p_code: code });
+      if (error){ this.disabled = false; out.innerHTML += '<div class="admin-notice">' + esc(error.message) + '</div>'; return; }
+      out.innerHTML = '<div class="admin-notice">Handed over ' + n + ' item' + (n === 1 ? '' : 's') + '. ' + esc(data[0].buyer) + ' has been told.</div>';
+      input.value = '';
+      await I.refreshOrdersFromSupabase();
+      renderOrdersTable();
+      input.focus();
+    });
+  }
+  document.getElementById('shop-collect-find').addEventListener('click', findCollection);
+  document.getElementById('shop-collect-code').addEventListener('keydown', function(e){ if (e.key === 'Enter'){ e.preventDefault(); findCollection(); } });
 
   // Counts on the Admin Products / Orders cards.
   function updateAdminCounts(){
