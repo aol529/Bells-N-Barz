@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="16 16 76 76">
+  <rect width="108" height="108" fill="#121212"/>
+  <g transform="translate(54 55) scale(0.8) translate(-56 -54)">
+    <path d="M72 54 L55.1 39.9 A22 22 0 1 1 55.1 68.1 Z" fill="#8A5530"/>
+    <path d="M72 54 L55.1 39.9 A22 22 0 0 0 55.1 68.1 Z" fill="#5A1616"/>
+    <rect x="14" y="51.6" width="46" height="4.8" rx="1.8" fill="#BDB8AC"/>
+    <path d="M56.1 40.5 L58.0 46.8 L59.8 44.8 L61.6 51.1 L63.4 49.1 L65.2 55.4 L67.0 53.4 Z" fill="#F7F3EA"/>
+    <path d="M56.1 67.5 L58.0 61.2 L59.8 63.2 L61.6 56.9 L63.4 58.9 L65.2 52.6 L67.0 54.6 Z" fill="#F7F3EA"/>
+    <circle cx="76" cy="40" r="3.8" fill="#F7F3EA"/>
+    <circle cx="75" cy="40.4" r="1.9" fill="#121212"/>
+    <rect x="35" y="47" width="3.2" height="14" rx="1" fill="#8E897E"/>
+    <rect x="25" y="35" width="9" height="38" rx="2.5" fill="#E8B923"/>
+    <rect x="19" y="40" width="6" height="28" rx="2" fill="#C99A12"/>
+    <rect x="44" y="40" width="7.5" height="28" rx="2" fill="#E8B923"/>
+    <circle cx="51.6" cy="43.6" r="3" fill="#5A1616"/>
+    <circle cx="52.6" cy="50" r="3" fill="#5A1616"/>
+    <circle cx="52.6" cy="58" r="3" fill="#5A1616"/>
+    <circle cx="51.6" cy="64.4" r="3" fill="#5A1616"/>
+    <rect x="46" y="73" width="3.6" height="3.6" rx="0.7" fill="#E8B923" transform="rotate(25 47.8 74.8)"/>
+    <rect x="53" y="76.5" width="2.8" height="2.8" rx="0.6" fill="#C99A12"/>
+    <rect x="40.5" y="77" width="2.4" height="2.4" rx="0.5" fill="#E8B923"/>
+  </g>
+</svg>
