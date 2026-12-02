@@ -213,7 +213,9 @@
       lead_source: u.leadSource, internal_notes: u.internalNotes, credits: u.credits || 0,
       // Only once sql/52 has added the column (rowToUser leaves archivedAt
       // undefined before that), so saves keep working on an older database.
-      ...(u.archivedAt !== undefined ? { archived_at: u.archivedAt || null } : {})
+      ...(u.archivedAt !== undefined ? { archived_at: u.archivedAt || null } : {}),
+      // Only once sql/139 has added the column.
+      ...(u.ecRelation !== undefined ? { ec_relation: u.ecRelation || null } : {})
     };
   }
   function rowToUser(r){
@@ -228,6 +230,7 @@
       lastCheckin: r.last_checkin||'', autoRenew: r.auto_renew, flag: r.flag,
       leadSource: r.lead_source, internalNotes: r.internal_notes, credits: r.credits||0,
       archivedAt: ('archived_at' in r) ? r.archived_at : undefined,
+      ecRelation: ('ec_relation' in r) ? (r.ec_relation || '') : undefined,
       tempPassword: !!r.temp_password
     };
   }
@@ -1284,229 +1287,470 @@
 
 
   /* ================= MEMBER: MY PROFILE ================= */
-  // Tab to reopen the details on after Save/Cancel redraw the card.
-  let profileReopenTab = null;
+  // One page of cards, phone-first (sql/139):
+  //   you (photo, streak, quick actions) · finish your profile · membership
+  //   · your coach · points · about you · account & security · privacy & data.
+  const GOAL_CHIPS = ['Lose fat', 'Build muscle', 'Get stronger', 'Improve fitness', 'Mobility & flexibility', 'Train for a sport', 'Feel better, less stress'];
+  const TIME_CHIPS = ['Early morning', 'Late morning', 'Lunchtime', 'Afternoon', 'Evening', 'Weekends'];
+  const RELATIONS = ['Partner', 'Parent', 'Sibling', 'Child', 'Friend', 'Other'];
+  let profileOpenSection = null;   // re-open the section that was being edited
+  function initials(name){ return String(name || '?').trim().split(/\s+/).slice(0, 2).map(function(w){ return w.charAt(0).toUpperCase(); }).join(''); }
+  function kshText(n){ return window.BNB_CURRENCY ? window.BNB_CURRENCY.format(Number(n) || 0, { short: true }) : 'KSh ' + Math.round(Number(n) || 0).toLocaleString('en-US'); }
+  // What's missing, and why it matters.
+  function profileChecklist(u){
+    return [
+      { done: !!u.avatar, label: 'Add a photo', why: 'So your coach and the desk know you at a glance.', go: 'photo' },
+      { done: !!(u.phone && u.phone.replace(/\D/g, '').length >= 9), label: 'Add your phone number', why: 'Your door PIN works with your phone number, and the gym can reach you.', go: 'personal' },
+      { done: !!u.dob, label: 'Add your date of birth', why: 'Your coach sets training and heart-rate zones by age.', go: 'personal' },
+      { done: !!(u.goals && u.goals.trim()), label: 'Say what you\'re training for', why: 'Your program and meal plan are built around it.', go: 'training' },
+      { done: !!(u.ecName && u.ecPhone), label: 'Add an emergency contact', why: 'Who we call if anything happens while you train.', go: 'emergency' },
+      { done: !!u.trainerId, label: 'Choose your coach', why: 'Someone to plan with and ask questions.', go: 'coach' }
+    ];
+  }
+
   function renderProfile(){
     const u = users.find(x=>x.id===selfId);
     const card = document.getElementById('usr-profile-card');
     if (!u){ card.innerHTML = '<div class="empty-msg">Member not found.</div>'; return; }
+    const first = (u.fullName || '').trim().split(/\s+/)[0] || 'there';
+    const checks = profileChecklist(u), done = checks.filter(function(c){ return c.done; }).length;
+    const pct = Math.round(done / checks.length * 100);
+    const end = u.contractEnd ? new Date(u.contractEnd + 'T00:00:00') : null;
+    const daysLeft = end ? Math.ceil((end - new Date(TODAY + 'T00:00:00')) / 86400000) : null;
+    const statusWords = { active: 'Active', hold: 'Frozen', overdue: 'Payment due', cancelled: 'Cancelled', pending: 'Being set up' };
+
     card.innerHTML = `
-      <div class="profile-header">
-        <img class="avatar-lg" src="${escAttr(u.avatar)}" alt="">
-        <div class="who">
-          <h2>${esc(u.fullName)}</h2>
-          <div class="sub">${esc(u.email)}</div>
+      <section class="pf-hero">
+        <div class="pf-avatar">
+          ${u.avatar ? `<img src="${escAttr(u.avatar)}" alt="Your photo">` : `<span class="pf-initials" aria-hidden="true">${esc(initials(u.fullName))}</span>`}
+          <label class="pf-avatar-btn" title="Change your photo"><input type="file" accept="image/*" id="pf-photo" hidden><span aria-hidden="true">📷</span><span class="sr-only">Change your photo</span></label>
         </div>
-        <button class="btn2 small" id="usr-logout-btn" style="margin-left:auto;">Log Out</button>
-      </div>
-      <div class="readonly-strip">
-        <span class="ro-pill">Plan: <b>${esc(u.plan||'—')}</b></span>
-        <span class="ro-pill">Status: <span class="status-pill ${esc(u.mstatus)}">${esc(u.mstatus)}</span></span>
-        <span class="ro-pill coach-pill">Your Coach: <select id="usr-p-trainer-id"></select></span>
-        <span class="ro-pill">Member since: <b>${fmtDate(u.createdAt)}</b></span>
-      </div>
-      <div class="field-hint" style="margin-bottom:18px;">Plan, status, and billing are managed by staff and shown here read-only. Pick or change your own coach any time from the list above. Your details below are yours to change: tap Edit Details.</div>
+        <div class="pf-who">
+          <h2>Hi, ${esc(first)}</h2>
+          <div class="pf-sub">Member since ${esc(fmtDate(u.createdAt))} · <span class="status-pill ${esc(u.mstatus)}">${esc(statusWords[u.mstatus] || u.mstatus || '—')}</span></div>
+        </div>
+      </section>
+      <div class="pf-stats" id="usr-profile-stats"></div>
+      <div class="checkin-btn-row pf-actions"><button class="btn2 primary small" id="usr-self-checkin-btn">Check In Today</button></div>
 
-      <div class="stat-block" id="usr-profile-stats"></div>
-      <div class="checkin-btn-row">
-        <button class="btn2 primary small" id="usr-self-checkin-btn">Check In Today</button>
-      </div>
+      ${pct < 100 ? `<section class="pf-card pf-finish">
+        <div class="pf-card-head"><h3>Finish your profile</h3><span class="pf-pct">${pct}%</span></div>
+        <div class="pf-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>
+        <ul class="pf-checklist">${checks.filter(function(c){ return !c.done; }).map(function(c){
+          return `<li><button type="button" class="pf-check" data-pf-go="${c.go}"><b>${esc(c.label)}</b><span>${esc(c.why)}</span></button></li>`;
+        }).join('')}</ul>
+      </section>` : ''}
 
-      <div class="points-block" id="usr-points-block">
+      <section class="pf-card" id="pf-membership">
+        <div class="pf-card-head"><h3>Membership</h3></div>
+        <div class="pf-grid">
+          <div><span class="pf-k">Plan</span><span class="pf-v">${esc(u.plan || 'Not set yet')}</span></div>
+          <div><span class="pf-k">${daysLeft !== null && daysLeft < 0 ? 'Ended' : 'Renews / ends'}</span><span class="pf-v">${end ? esc(fmtDate(u.contractEnd)) + (daysLeft !== null && daysLeft >= 0 ? ` <small>(${daysLeft} day${daysLeft === 1 ? '' : 's'})</small>` : '') : '—'}</span></div>
+          <div><span class="pf-k">Session credits</span><span class="pf-v">${Number(u.credits || 0)}</span></div>
+          <div><span class="pf-k">Balance</span><span class="pf-v ${Number(u.balance) > 0 ? 'pf-owe' : ''}">${Number(u.balance) > 0 ? esc(kshText(u.balance)) + ' due' : 'All paid'}</span></div>
+        </div>
+        <div class="pf-row-btns">
+          ${Number(u.balance) > 0 ? '<button type="button" class="btn2 primary small" id="pf-pay">Pay now</button>' : ''}
+          <button type="button" class="btn2 small" id="pf-billing">Invoices &amp; payments</button>
+        </div>
+        <p class="pf-note">Your plan and dates are set by the front desk. Going away or injured? Use <b>Freeze membership</b> in your quick actions above instead of cancelling.</p>
+      </section>
+
+      <section class="pf-card" id="pf-coach"><div class="pf-card-head"><h3>Your coach</h3></div><div class="pf-coach-body">Loading…</div></section>
+
+      <section class="pf-card points-block" id="usr-points-block">
+        <div class="pf-card-head"><h3>Points &amp; rewards</h3></div>
         <div class="points-head">
           <div class="points-balance"><span id="usr-points-balance">…</span> <span class="lbl">points</span></div>
           <button class="btn2 small" id="usr-points-redeem-btn" disabled>Redeem 500 for a free PT session</button>
         </div>
-        <div class="field-hint" style="margin:6px 0 0;">Earn 10 for every check-in, plus bonuses at 7/30/90-day streaks. <a href="#" id="usr-points-explainer-link">How it works</a></div>
+        <div class="pf-bar pf-bar-sm"><span id="pf-points-bar" style="width:0%"></span></div>
+        <div class="field-hint" style="margin:6px 0 0;" id="pf-points-next">Earn 10 for every check-in, plus bonuses at 7, 30 and 90-day streaks. <a href="#" id="usr-points-explainer-link">How it works</a></div>
         <div class="points-history" id="usr-points-history"></div>
-      </div>
+      </section>
 
-      <details class="profile-accordion" id="usr-profile-accordion">
-        <summary>Personal, Fitness &amp; Emergency Contact Details</summary>
-        <div class="accordion-body profile-locked" id="usr-profile-details">
-
-        <div class="tab-bar" id="usr-profile-tab-bar">
-          <button class="active" data-ptab="personal" type="button">Personal</button>
-          <button data-ptab="fitness" type="button">Fitness</button>
-          <button data-ptab="emergency" type="button">Emergency Contact</button>
+      <section class="pf-card" id="pf-about">
+        <div class="pf-card-head"><h3>About you</h3><button type="button" class="btn2 small" id="usr-profile-edit-btn">Edit</button></div>
+        <div class="tab-bar pf-tabs" id="usr-profile-tab-bar" role="tablist">
+          <button class="active" data-ptab="personal" type="button" role="tab">Personal</button>
+          <button data-ptab="training" type="button" role="tab">Training</button>
+          <button data-ptab="health" type="button" role="tab">Health</button>
+          <button data-ptab="emergency" type="button" role="tab">Emergency</button>
         </div>
-
-        <div class="tab-pane active" id="usr-profile-tab-personal">
-        <div class="field-row2">
-          <div class="field"><label>Full Name</label><input type="text" id="usr-p-fullname" value="${escAttr(u.fullName)}"></div>
-          <div class="field"><label>Phone</label><input type="tel" id="usr-p-phone" value="${escAttr(u.phone)}"></div>
-        </div>
-        <div class="field-row2">
-          <div class="field"><label>Date of Birth</label><input type="date" id="usr-p-dob" value="${escAttr(u.dob)}"></div>
-          <div class="field"><label>Address</label><input type="text" id="usr-p-address" value="${escAttr(u.address)}"></div>
-        </div>
-        <div class="field"><label>Avatar URL</label><input type="text" id="usr-p-avatar" value="${escAttr(u.avatar)}"></div>
-        </div>
-
-        <div class="tab-pane" id="usr-profile-tab-fitness">
-        <div class="field-row3">
-          <div class="field"><label>Height (cm)</label><input type="number" id="usr-p-height" value="${escAttr(u.height||'')}"></div>
-          <div class="field"><label>Weight (kg)</label><input type="number" id="usr-p-weight" value="${escAttr(u.weight||'')}"></div>
-          <div class="field">
-            <label>Experience Level</label>
-            <select id="usr-p-experience">
-              <option value="beginner">Beginner</option>
-              <option value="intermediate">Intermediate</option>
-              <option value="advanced">Advanced</option>
-            </select>
+        <div class="profile-locked" id="usr-profile-details">
+          <div class="tab-pane active" id="usr-profile-tab-personal">
+            <div class="field-row2">
+              <div class="field"><label for="usr-p-fullname">Full name</label><input type="text" id="usr-p-fullname" autocomplete="name" value="${escAttr(u.fullName)}"></div>
+              <div class="field"><label for="usr-p-phone">Phone</label><input type="tel" id="usr-p-phone" autocomplete="tel" placeholder="07XX XXX XXX" value="${escAttr(u.phone)}"></div>
+            </div>
+            <div class="field-row2">
+              <div class="field"><label for="usr-p-dob">Date of birth</label><input type="date" id="usr-p-dob" value="${escAttr(u.dob)}"></div>
+              <div class="field"><label for="usr-p-address">Area you live in</label><input type="text" id="usr-p-address" autocomplete="street-address" placeholder="e.g. Kilimani, Nairobi" value="${escAttr(u.address)}"></div>
+            </div>
+          </div>
+          <div class="tab-pane" id="usr-profile-tab-training">
+            <div class="field"><label>Experience</label>
+              <div class="pf-seg" id="usr-p-experience" role="radiogroup">${['beginner', 'intermediate', 'advanced'].map(function(l){
+                return `<button type="button" role="radio" data-val="${l}" aria-checked="${(u.experience || 'beginner') === l}" class="${(u.experience || 'beginner') === l ? 'on' : ''}">${l.charAt(0).toUpperCase() + l.slice(1)}</button>`; }).join('')}</div>
+              <div class="field-hint">New to lifting? Beginner is perfect: your coach starts you where you are.</div></div>
+            <div class="field"><label for="usr-p-goals">What are you training for?</label>
+              <div class="pf-chips" data-chips-for="usr-p-goals">${GOAL_CHIPS.map(function(g){ return `<button type="button" class="pf-chip" data-chip="${escAttr(g)}">${esc(g)}</button>`; }).join('')}</div>
+              <textarea id="usr-p-goals" rows="2" placeholder="Tap above, or say it in your own words">${esc(u.goals)}</textarea></div>
+            <div class="field"><label for="usr-p-preftime">When do you like to train?</label>
+              <div class="pf-chips" data-chips-for="usr-p-preftime">${TIME_CHIPS.map(function(g){ return `<button type="button" class="pf-chip" data-chip="${escAttr(g)}">${esc(g)}</button>`; }).join('')}</div>
+              <input type="text" id="usr-p-preftime" value="${escAttr(u.prefTime)}"></div>
+          </div>
+          <div class="tab-pane" id="usr-profile-tab-health">
+            <p class="pf-note pf-private">🔒 Only you and your coach see these. Leave anything blank you'd rather not share.</p>
+            <div class="field-row2">
+              <div class="field"><label for="usr-p-height">Height (cm)</label><input type="number" inputmode="decimal" min="100" max="250" id="usr-p-height" value="${escAttr(u.height||'')}"></div>
+              <div class="field"><label for="usr-p-weight">Weight (kg)</label><input type="number" inputmode="decimal" min="25" max="300" step="0.1" id="usr-p-weight" value="${escAttr(u.weight||'')}"></div>
+            </div>
+            <div class="field"><label for="usr-p-injury">Injuries, conditions or medication your coach should know about</label><textarea id="usr-p-injury" rows="3" placeholder="e.g. old knee injury, asthma, pregnant…">${esc(u.injury)}</textarea></div>
+            <div class="field-hint">Track weight, blood pressure and more over time in Me. The health questions before training are in Me &gt; Screening.</div>
+          </div>
+          <div class="tab-pane" id="usr-profile-tab-emergency">
+            <p class="pf-note">Who should we call if something happens while you're at the gym?</p>
+            <div class="field-row2">
+              <div class="field"><label for="usr-p-ec-name">Name</label><input type="text" id="usr-p-ec-name" value="${escAttr(u.ecName)}"></div>
+              <div class="field"><label for="usr-p-ec-phone">Phone</label><input type="tel" id="usr-p-ec-phone" value="${escAttr(u.ecPhone)}"></div>
+            </div>
+            <div class="field"><label for="usr-p-ec-relation">They are your…</label><select id="usr-p-ec-relation"><option value="">Choose</option>${RELATIONS.map(function(r){ return `<option${u.ecRelation === r ? ' selected' : ''}>${r}</option>`; }).join('')}</select></div>
+          </div>
+          <div class="save-row">
+            <button class="btn2" id="usr-profile-cancel-btn" type="button" hidden>Cancel</button>
+            <button class="btn2 primary" id="usr-profile-save-btn" type="button" hidden>Save</button>
           </div>
         </div>
-        <div class="field"><label>Fitness Goals</label><textarea id="usr-p-goals" rows="2">${esc(u.goals)}</textarea></div>
-        <div class="field"><label>Injury / Medical Notes (shared with your trainer)</label><textarea id="usr-p-injury" rows="2">${esc(u.injury)}</textarea></div>
-        <div class="field"><label>Preferred Workout Time</label><input type="text" id="usr-p-preftime" value="${escAttr(u.prefTime)}"></div>
-        </div>
+      </section>
 
-        <div class="tab-pane" id="usr-profile-tab-emergency">
-        <div class="field-row2">
-          <div class="field"><label>Name</label><input type="text" id="usr-p-ec-name" value="${escAttr(u.ecName)}"></div>
-          <div class="field"><label>Phone</label><input type="tel" id="usr-p-ec-phone" value="${escAttr(u.ecPhone)}"></div>
+      <section class="pf-card" id="pf-security">
+        <div class="pf-card-head"><h3>Account &amp; security</h3></div>
+        <div class="pf-line"><div><span class="pf-k">Email (sign-in)</span><span class="pf-v">${esc(u.email)}</span></div><button type="button" class="btn2 small" data-pf-open="email">Change</button></div>
+        <div class="pf-form" id="pf-form-email" hidden>
+          <div class="field"><label for="pf-new-email">New email</label><input type="email" id="pf-new-email" autocomplete="email"></div>
+          <div class="field-hint">We'll send a link to the new address. Your email changes once you open it.</div>
+          <div class="pf-row-btns"><button type="button" class="btn2 primary small" id="pf-email-go">Send link</button></div><div class="field-hint" id="pf-email-msg"></div>
         </div>
+        <div class="pf-line"><div><span class="pf-k">Password</span><span class="pf-v">••••••••</span></div><button type="button" class="btn2 small" data-pf-open="password">Change</button></div>
+        <div class="pf-form" id="pf-form-password" hidden>
+          <div class="field-row2">
+            <div class="field"><label for="pf-pw1">New password</label><input type="password" id="pf-pw1" autocomplete="new-password"></div>
+            <div class="field"><label for="pf-pw2">Again</label><input type="password" id="pf-pw2" autocomplete="new-password"></div>
+          </div>
+          <div class="field-hint">At least 8 characters, mixing letters with numbers or symbols.</div>
+          <div class="pf-row-btns"><button type="button" class="btn2 primary small" id="pf-pw-go">Save password</button></div><div class="field-hint" id="pf-pw-msg"></div>
         </div>
+        <div class="pf-row-btns pf-signout">
+          <button type="button" class="btn2 small" id="usr-logout-btn">Sign out</button>
+          <button type="button" class="btn2 small" id="pf-signout-all">Sign out on all devices</button>
+        </div>
+        <p class="pf-note">Lost a phone, or signed in somewhere you shouldn't stay signed in? Sign out on all devices, then change your password.</p>
+      </section>
 
-        <div class="save-row">
-          <button class="btn2 primary" id="usr-profile-edit-btn" type="button">Edit Details</button>
-          <button class="btn2" id="usr-profile-cancel-btn" type="button" hidden>Cancel</button>
-          <button class="btn2 primary" id="usr-profile-save-btn" type="button" hidden>Save Changes</button>
+      <section class="pf-card" id="pf-privacy">
+        <div class="pf-card-head"><h3>Privacy &amp; your data</h3></div>
+        <label class="pf-switch"><span><b>Show me on the leaderboard</b><small>Your name and monthly visits, seen by other members.</small></span><input type="checkbox" id="pf-leaderboard"></label>
+        <label class="pf-switch"><span><b>Sunday fresh week</b><small>Last week's sessions and a fresh start, Sunday morning.</small></span><input type="checkbox" id="pf-recap"></label>
+        <label class="pf-switch"><span><b>Tell my buddies when I've been away</b><small>After 3 days with no training, your accountability group gets a nudge to send you a 💪.</small></span><input type="checkbox" id="pf-share"></label>
+        <label class="pf-switch"><span><b>Alerts on this device</b><small>Bookings, messages and reminders, even when the site is closed.</small></span><input type="checkbox" id="pf-push"></label>
+        <div class="pf-row-btns">
+          <button type="button" class="btn2 small" id="pf-export">Download my data</button>
+          <a class="btn2 small" href="privacy.html" target="_blank" rel="noopener">Privacy policy</a>
         </div>
-        </div>
-      </details>
+        <p class="pf-note">Download a copy of everything the gym holds about you (one JSON file you can keep or open in any text editor).</p>
+        <details class="pf-danger"><summary>Delete my account</summary>
+          <p>We'll delete your account and the data in it within 30 days, apart from billing records the law says we keep. The coaching team confirms with you in Chat first.</p>
+          <button type="button" class="btn2 small danger" id="pf-delete">Ask to delete my account</button>
+        </details>
+      </section>
     `;
-    document.getElementById('usr-p-experience').value = u.experience || 'beginner';
 
-    // Your Coach — a member picks any active trainer-role account
-    // straight from this dropdown; the server (sql/38) still enforces
-    // that the value can only be an actual active coach or blank, so
-    // this list is a convenience, not the real security boundary.
-    const trainerSel = document.getElementById('usr-p-trainer-id');
-    const trainers = window.BNB_USERS ? window.BNB_USERS.getTrainers() : [];
-    trainerSel.innerHTML = '<option value="">Unassigned</option>' +
-      trainers.map(t => `<option value="${escAttr(t.id)}">${esc(t.fullName)}</option>`).join('');
-    trainerSel.value = u.trainerId || '';
-    trainerSel.addEventListener('change', ()=>{
-      u.trainerId = trainerSel.value || null;
-      saveUsers();
-      showToast(u.trainerId ? 'Coach updated' : 'Coach unassigned');
-    });
-    document.querySelectorAll('#usr-profile-tab-bar button').forEach(b=>{
-      b.addEventListener('click', ()=>{
-        document.querySelectorAll('#usr-profile-tab-bar button').forEach(x=>x.classList.toggle('active', x===b));
-        document.querySelectorAll('#usr-profile-accordion .tab-pane').forEach(pane=>{
-          pane.classList.toggle('active', pane.id === 'usr-profile-tab-' + b.dataset.ptab);
-        });
-      });
-    });
-
-    const streak = currentStreak(u.id);
-    const visits = visitsThisMonth(u.id);
-    const dsl = daysSinceLastVisit(u.id);
+    // ---- Quick stats ----
+    const streak = currentStreak(u.id), visits = visitsThisMonth(u.id), dsl = daysSinceLastVisit(u.id);
     document.getElementById('usr-profile-stats').innerHTML = `
-      <div class="stat-card"><div class="num">${streak}</div><div class="lbl">Day Streak</div></div>
-      <div class="stat-card"><div class="num">${visits}</div><div class="lbl">Visits This Month</div></div>
-      <div class="stat-card"><div class="num">${dsl===null?'—':dsl}</div><div class="lbl">${dsl===1?'Day Since Last Visit':'Days Since Last Visit'}</div></div>
-    `;
+      <div class="stat-card"><div class="num">${streak}${streak >= 7 ? ' 🔥' : ''}</div><div class="lbl">Day streak</div></div>
+      <div class="stat-card"><div class="num">${visits}</div><div class="lbl">Visits this month</div></div>
+      <div class="stat-card"><div class="num">${dsl===null?'—':dsl}</div><div class="lbl">${dsl===1?'Day since last visit':'Days since last visit'}</div></div>`;
     const selfCheckinBtn = document.getElementById('usr-self-checkin-btn');
     const alreadyToday = checkins.some(c=>c.userId===u.id && c.date===TODAY);
     selfCheckinBtn.disabled = alreadyToday;
-    selfCheckinBtn.textContent = alreadyToday ? 'Checked In Today ✓' : 'Check In at the Door';
-    // Check-ins go through the front door check (js/bells-n-barz-checkin.js, sql/87).
+    selfCheckinBtn.textContent = alreadyToday ? 'Checked in today ✓' : 'Check in at the door';
     selfCheckinBtn.onclick = ()=>{ if (window.BNB_CHECKIN) window.BNB_CHECKIN.openDoorScan(); };
-    // Check-in code and membership freeze (js/bells-n-barz-checkin.js).
+    // Check-in code, PIN and membership freeze (js/bells-n-barz-checkin.js).
     if (typeof window.bnbProfileExtras === 'function') window.bnbProfileExtras(u);
 
-    // Points (sql/40) — balance and history come from the ledger itself,
-    // fetched fresh each time so a just-earned or just-redeemed change
-    // always shows up, not from anything computed/cached client-side.
+    // ---- Finish your profile: each item opens the right place ----
+    card.querySelectorAll('[data-pf-go]').forEach(function(b){ b.onclick = function(){
+      const go = b.dataset.pfGo;
+      if (go === 'photo'){ document.getElementById('pf-photo').click(); return; }
+      if (go === 'coach'){ document.getElementById('pf-coach').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+      openAbout(go, true);
+    }; });
+
+    // ---- Photo: square, shrunk, into the person's own folder (sql/139) ----
+    document.getElementById('pf-photo').addEventListener('change', async function(){
+      const f = this.files && this.files[0];
+      if (!f) return;
+      try {
+        showToast('Uploading your photo…');
+        const url = await uploadAvatar(u, f);
+        const old = u.avatar;
+        u.avatar = url;
+        await saveUsers();
+        removeOldAvatar(old);
+        showToast('Photo updated');
+        renderProfile();
+      } catch (err){ showToast('Could not upload that photo: ' + (err.message || err)); }
+    });
+
+    // ---- Membership ----
+    const go = function(tab){ if (typeof window.switchSite === 'function') window.switchSite('gym'); if (typeof window.switchTab === 'function') window.switchTab(tab); };
+    document.getElementById('pf-billing').onclick = function(){ go('billing'); };
+    const payBtn = document.getElementById('pf-pay');
+    if (payBtn) payBtn.onclick = function(){ go('billing'); };
+
+    // ---- Coach ----
+    renderCoachCard(u);
+
+    // ---- Points ----
     const POINTS_REDEEM_COST = 500;
-    const pointsBalanceEl = document.getElementById('usr-points-balance');
-    const pointsRedeemBtn = document.getElementById('usr-points-redeem-btn');
-    const pointsHistoryEl = document.getElementById('usr-points-history');
     fetchPointsLedger(u.id).then(entries => {
       const balance = entries.reduce((sum, e) => sum + e.delta, 0);
-      if (pointsBalanceEl) pointsBalanceEl.textContent = balance;
-      if (pointsRedeemBtn) pointsRedeemBtn.disabled = balance < POINTS_REDEEM_COST;
-      if (pointsHistoryEl){
-        pointsHistoryEl.innerHTML = entries.length ? entries.slice(0, 5).map(e =>
-          `<div class="points-row"><span>${esc(e.reason)}</span><span class="${e.delta<0?'neg':'pos'}">${e.delta>0?'+':''}${e.delta}</span></div>`
-        ).join('') : '<div class="empty-msg">No activity yet — check in to start earning.</div>';
+      const bal = document.getElementById('usr-points-balance'), btn = document.getElementById('usr-points-redeem-btn');
+      if (!bal) return;
+      bal.textContent = balance;
+      btn.disabled = balance < POINTS_REDEEM_COST;
+      document.getElementById('pf-points-bar').style.width = Math.min(100, Math.round(balance / POINTS_REDEEM_COST * 100)) + '%';
+      if (balance < POINTS_REDEEM_COST){
+        const visitsNeeded = Math.ceil((POINTS_REDEEM_COST - balance) / 10);
+        document.getElementById('pf-points-next').insertAdjacentHTML('afterbegin', '<b>' + (POINTS_REDEEM_COST - balance) + ' to go</b> (about ' + visitsNeeded + ' visit' + (visitsNeeded === 1 ? '' : 's') + ') until a free session. ');
       }
+      document.getElementById('usr-points-history').innerHTML = entries.length ? entries.slice(0, 5).map(e =>
+        `<div class="points-row"><span>${esc(e.reason)}</span><span class="${e.delta<0?'neg':'pos'}">${e.delta>0?'+':''}${e.delta}</span></div>`
+      ).join('') : '<div class="empty-msg">No activity yet — check in to start earning.</div>';
     });
-    const pointsExplainerLink = document.getElementById('usr-points-explainer-link');
-    if (pointsExplainerLink){
-      pointsExplainerLink.onclick = (e) => {
-        e.preventDefault();
-        if (typeof window.switchTab === 'function') window.switchTab('points');
-      };
-    }
-    if (pointsRedeemBtn){
-      pointsRedeemBtn.onclick = async () => {
-        pointsRedeemBtn.disabled = true;
-        try {
-          await redeemPointsForCredit();
-          showToast('Redeemed! +1 PT session credit');
-          renderProfile();
-        } catch (err) {
-          showToast(err.message || 'Could not redeem right now.');
-          pointsRedeemBtn.disabled = false;
-        }
-      };
-    }
+    document.getElementById('usr-points-explainer-link').onclick = (e) => { e.preventDefault(); if (typeof window.switchTab === 'function') window.switchTab('points'); };
+    document.getElementById('usr-points-redeem-btn').onclick = async function(){
+      this.disabled = true;
+      try { await redeemPointsForCredit(); showToast('Redeemed! +1 PT session credit'); renderProfile(); }
+      catch (err) { showToast(err.message || 'Could not redeem right now.'); this.disabled = false; }
+    };
 
-    document.getElementById('usr-profile-save-btn').addEventListener('click', ()=>{
-      u.fullName = document.getElementById('usr-p-fullname').value.trim() || u.fullName;
-      u.phone = document.getElementById('usr-p-phone').value.trim();
-      u.dob = document.getElementById('usr-p-dob').value;
-      u.address = document.getElementById('usr-p-address').value.trim();
-      u.avatar = document.getElementById('usr-p-avatar').value.trim();
-      u.height = document.getElementById('usr-p-height').value;
-      u.weight = document.getElementById('usr-p-weight').value;
-      u.experience = document.getElementById('usr-p-experience').value;
-      u.goals = document.getElementById('usr-p-goals').value.trim();
-      u.injury = document.getElementById('usr-p-injury').value.trim();
-      u.prefTime = document.getElementById('usr-p-preftime').value.trim();
-      u.ecName = document.getElementById('usr-p-ec-name').value.trim();
-      u.ecPhone = document.getElementById('usr-p-ec-phone').value.trim();
-      saveUsers();
-      showToast('Profile saved');
-      rerenderProfileKeepingTab();
-    });
-
-    // Details read like a filled-in form until Edit Details is tapped.
-    function setProfileEditing(editing){
-      const box = document.getElementById('usr-profile-details');
-      box.classList.toggle('profile-locked', !editing);
-      box.querySelectorAll('.tab-pane input, .tab-pane textarea').forEach(el=>{
-        el.readOnly = !editing;
-        el.placeholder = editing ? '' : '—';
+    // ---- About you: read-only until Edit ----
+    const details = document.getElementById('usr-profile-details');
+    function setEditing(on){
+      details.classList.toggle('profile-locked', !on);
+      details.querySelectorAll('input, textarea').forEach(el => { el.readOnly = !on; });
+      details.querySelectorAll('select, .pf-seg button, .pf-chip').forEach(el => { el.disabled = !on; });
+      document.getElementById('usr-profile-edit-btn').hidden = on;
+      document.getElementById('usr-profile-cancel-btn').hidden = !on;
+      document.getElementById('usr-profile-save-btn').hidden = !on;
+    }
+    function openAbout(tab, edit){
+      const b = document.querySelector('#usr-profile-tab-bar [data-ptab="' + tab + '"]');
+      if (b) b.click();
+      if (edit) setEditing(true);
+      document.getElementById('pf-about').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const firstInput = document.querySelector('#usr-profile-tab-' + tab + ' input, #usr-profile-tab-' + tab + ' textarea');
+      if (edit && firstInput) setTimeout(function(){ firstInput.focus(); }, 300);
+    }
+    document.querySelectorAll('#usr-profile-tab-bar button').forEach(b=>{
+      b.addEventListener('click', ()=>{
+        document.querySelectorAll('#usr-profile-tab-bar button').forEach(x=>{ x.classList.toggle('active', x===b); x.setAttribute('aria-selected', x===b); });
+        document.querySelectorAll('#usr-profile-details .tab-pane').forEach(pane=> pane.classList.toggle('active', pane.id === 'usr-profile-tab-' + b.dataset.ptab));
       });
-      box.querySelectorAll('.tab-pane select').forEach(el=>{ el.disabled = !editing; });
-      document.getElementById('usr-profile-edit-btn').hidden = editing;
-      document.getElementById('usr-profile-cancel-btn').hidden = !editing;
-      document.getElementById('usr-profile-save-btn').hidden = !editing;
-      if (editing){
-        const first = box.querySelector('.tab-pane.active input, .tab-pane.active textarea');
-        if (first) first.focus();
-      }
-    }
-    // Save/Cancel redraw the card; keep the details open on the same tab.
-    function rerenderProfileKeepingTab(){
-      const active = document.querySelector('#usr-profile-tab-bar button.active');
-      profileReopenTab = active ? active.dataset.ptab : 'personal';
+    });
+    details.querySelectorAll('.pf-seg button').forEach(function(b){ b.onclick = function(){
+      details.querySelectorAll('.pf-seg button').forEach(function(x){ x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); });
+    }; });
+    // Chips add (or remove) a phrase in the box next to them.
+    details.querySelectorAll('.pf-chips').forEach(function(box){
+      const input = document.getElementById(box.dataset.chipsFor);
+      const sync = function(){ box.querySelectorAll('.pf-chip').forEach(function(c){ c.classList.toggle('on', input.value.toLowerCase().indexOf(c.dataset.chip.toLowerCase()) !== -1); }); };
+      box.querySelectorAll('.pf-chip').forEach(function(c){ c.onclick = function(){
+        const parts = input.value.split(',').map(function(s){ return s.trim(); }).filter(Boolean);
+        const i = parts.findIndex(function(p){ return p.toLowerCase() === c.dataset.chip.toLowerCase(); });
+        if (i >= 0) parts.splice(i, 1); else parts.push(c.dataset.chip);
+        input.value = parts.join(', ');
+        sync();
+      }; });
+      input.addEventListener('input', sync);
+      sync();
+    });
+    document.getElementById('usr-profile-edit-btn').onclick = function(){ setEditing(true); };
+    document.getElementById('usr-profile-cancel-btn').onclick = function(){ profileOpenSection = 'about'; renderProfile(); };
+    document.getElementById('usr-profile-save-btn').onclick = async function(){
+      const v = id => document.getElementById(id).value.trim();
+      const phone = v('usr-p-phone'), ecPhone = v('usr-p-ec-phone');
+      if (phone && phone.replace(/\D/g, '').length < 9){ alert('That phone number looks too short.'); return; }
+      if (ecPhone && ecPhone.replace(/\D/g, '').length < 9){ alert('The emergency contact\'s number looks too short.'); return; }
+      const h = v('usr-p-height'), w = v('usr-p-weight');
+      if (h && (Number(h) < 100 || Number(h) > 250)){ alert('Height is in centimetres, e.g. 172.'); return; }
+      if (w && (Number(w) < 25 || Number(w) > 300)){ alert('Weight is in kilograms, e.g. 68.'); return; }
+      u.fullName = v('usr-p-fullname') || u.fullName;
+      u.phone = phone; u.dob = v('usr-p-dob'); u.address = v('usr-p-address');
+      u.height = h; u.weight = w;
+      const exp = details.querySelector('.pf-seg button.on');
+      u.experience = exp ? exp.dataset.val : (u.experience || 'beginner');
+      u.goals = v('usr-p-goals'); u.injury = v('usr-p-injury'); u.prefTime = v('usr-p-preftime');
+      u.ecName = v('usr-p-ec-name'); u.ecPhone = ecPhone;
+      if (u.ecRelation !== undefined) u.ecRelation = v('usr-p-ec-relation');
+      this.disabled = true;
+      await saveUsers();
+      showToast('Saved');
+      profileOpenSection = 'about';
       renderProfile();
+    };
+    setEditing(false);
+
+    // ---- Account & security ----
+    card.querySelectorAll('[data-pf-open]').forEach(function(b){ b.onclick = function(){
+      const f = document.getElementById('pf-form-' + b.dataset.pfOpen);
+      f.hidden = !f.hidden;
+      if (!f.hidden){ const i = f.querySelector('input'); if (i) i.focus(); }
+    }; });
+    document.getElementById('pf-email-go').onclick = async function(){
+      const email = document.getElementById('pf-new-email').value.trim().toLowerCase(), msg = document.getElementById('pf-email-msg');
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ msg.textContent = 'That email doesn\'t look right.'; return; }
+      if (email === String(u.email).toLowerCase()){ msg.textContent = 'That\'s already your email.'; return; }
+      this.disabled = true;
+      const { error } = await bnbClient.auth.updateUser({ email: email });
+      this.disabled = false;
+      msg.textContent = error ? (error.message || 'Could not change it right now.') : 'Check ' + email + ' (and your current inbox) for a confirmation link.';
+    };
+    document.getElementById('pf-pw-go').onclick = async function(){
+      const p1 = document.getElementById('pf-pw1').value, p2 = document.getElementById('pf-pw2').value, msg = document.getElementById('pf-pw-msg');
+      const issue = pwProblem(p1, u.email);
+      if (issue){ msg.textContent = issue; return; }
+      if (p1 !== p2){ msg.textContent = 'The two passwords don\'t match.'; return; }
+      this.disabled = true;
+      const { error } = await bnbClient.auth.updateUser({ password: p1 });
+      this.disabled = false;
+      if (error){ msg.textContent = /reauth|recent/i.test(error.message || '') ? 'For your safety, sign out and back in, then change your password straight away.' : (error.message || 'Could not change it right now.'); return; }
+      document.getElementById('pf-pw1').value = ''; document.getElementById('pf-pw2').value = '';
+      msg.textContent = 'Password changed.';
+      showToast('Password changed');
+    };
+    document.getElementById('pf-signout-all').onclick = async function(){
+      if (!confirm('Sign out on every phone and computer, including this one?')) return;
+      await bnbClient.auth.signOut({ scope: 'global' }).catch(function(){});
+      performLogout();
+    };
+
+    // ---- Privacy & your data ----
+    loadPrivacy(u);
+    document.getElementById('pf-export').onclick = async function(){
+      this.disabled = true;
+      const { data, error } = await bnbClient.rpc('export_my_data');
+      this.disabled = false;
+      if (error){ showToast(error.message || 'Could not prepare your data right now.'); return; }
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'bells-n-barz-my-data-' + TODAY + '.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
+      showToast('Your data is downloading.');
+    };
+    document.getElementById('pf-delete').onclick = async function(){
+      if (!confirm('Ask the gym to delete your account and its data? The coaching team will confirm with you in Chat first.')) return;
+      const { error } = await bnbClient.rpc('send_message', { p_member_id: u.id, p_body: 'ACCOUNT DELETION REQUEST: please delete my account (' + u.email + ') and its data.' });
+      if (error){ showToast(error.message || 'Could not send that. Ask at the front desk.'); return; }
+      showToast('Request sent. The coaching team will confirm in Chat.');
+    };
+
+    if (profileOpenSection === 'about'){ document.getElementById('pf-about').scrollIntoView({ block: 'start' }); }
+    profileOpenSection = null;
+  }
+
+  // Shrinks to a 512 px square (centre-cropped JPEG) and uploads it to
+  // avatars/<user id>/ (sql/139). Returns the public link.
+  async function uploadAvatar(u, file){
+    if (!/^image\//.test(file.type)) throw new Error('that file isn\'t a picture');
+    const bmp = await createImageBitmap(file).catch(function(){ throw new Error('that picture can\'t be read here; try a JPEG or PNG'); });
+    const side = Math.min(bmp.width, bmp.height), size = Math.min(512, side);
+    const cv = document.createElement('canvas'); cv.width = size; cv.height = size;
+    cv.getContext('2d').drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, size, size);
+    const blob = await new Promise(function(r){ cv.toBlob(r, 'image/jpeg', 0.86); });
+    const path = u.id + '/' + (window.BNB_UUID ? window.BNB_UUID() : Date.now()) + '.jpg';
+    const { error } = await bnbClient.storage.from('avatars').upload(path, blob, { contentType: 'image/jpeg' });
+    if (error) throw error;
+    return bnbClient.storage.from('avatars').getPublicUrl(path).data.publicUrl;
+  }
+  function removeOldAvatar(url){
+    const m = /\/storage\/v1\/object\/public\/avatars\/(.+)$/.exec(url || '');
+    if (m) bnbClient.storage.from('avatars').remove([decodeURIComponent(m[1])]).catch(function(){});
+  }
+
+  // The coach card: photo, bio and specialties (coach_profiles), message
+  // them, or choose / change coach (confirmed).
+  async function renderCoachCard(u){
+    const box = document.querySelector('#pf-coach .pf-coach-body');
+    if (!box) return;
+    const coaches = (window.BNB_USERS ? window.BNB_USERS.getTrainers() : []).filter(function(c){ return c.status !== 'suspended'; });
+    const { data: profs } = await bnbClient.from('coach_profiles').select('user_id, bio, specialties');
+    const prof = function(id){ return (profs || []).find(function(p){ return p.user_id === id; }) || {}; };
+    const face = function(c){ return c.avatar ? '<img src="' + escAttr(c.avatar) + '" alt="">' : '<span class="pf-initials">' + esc(initials(c.fullName)) + '</span>'; };
+    const mine = coaches.find(function(c){ return c.id === u.trainerId; });
+    const list = function(){
+      return '<div class="pf-coach-list">' + coaches.filter(function(c){ return !mine || c.id !== mine.id; }).map(function(c){
+        const p = prof(c.id);
+        return '<div class="pf-coach-pick"><div class="pf-coach-face">' + face(c) + '</div><div class="pf-coach-text"><b>' + esc(c.fullName) + '</b>' +
+          ((p.specialties || []).length ? '<div class="pf-tags">' + p.specialties.map(function(s){ return '<span>' + esc(s) + '</span>'; }).join('') + '</div>' : '') +
+          (p.bio ? '<p>' + esc(p.bio) + '</p>' : '') + '</div><button type="button" class="btn2 small" data-pick-coach="' + escAttr(c.id) + '">Choose</button></div>';
+      }).join('') + '</div>';
+    };
+    if (!box.isConnected) return;
+    if (mine){
+      const p = prof(mine.id);
+      box.innerHTML = '<div class="pf-coach-me"><div class="pf-coach-face big">' + face(mine) + '</div><div class="pf-coach-text"><b>' + esc(mine.fullName) + '</b>' +
+        ((p.specialties || []).length ? '<div class="pf-tags">' + p.specialties.map(function(s){ return '<span>' + esc(s) + '</span>'; }).join('') + '</div>' : '') +
+        '<p>' + esc(p.bio || 'Your coach plans your training, checks your form and answers your questions.') + '</p></div></div>' +
+        '<div class="pf-row-btns"><button type="button" class="btn2 primary small" id="pf-msg-coach">Message ' + esc(mine.fullName.split(' ')[0]) + '</button>' +
+        (coaches.length > 1 ? '<button type="button" class="btn2 small" id="pf-change-coach">Change coach</button>' : '') + '</div><div id="pf-coach-others" hidden>' + list() + '</div>';
+    } else {
+      box.innerHTML = coaches.length ? '<p class="pf-note">Pick the coach you\'d like to work with. You can change later.</p>' + list() : '<p class="pf-note">No coaches are listed yet. Ask at the front desk.</p>';
     }
-    document.getElementById('usr-profile-edit-btn').addEventListener('click', ()=> setProfileEditing(true));
-    document.getElementById('usr-profile-cancel-btn').addEventListener('click', rerenderProfileKeepingTab);
-    setProfileEditing(false);
-    if (profileReopenTab){
-      document.getElementById('usr-profile-accordion').open = true;
-      const tabBtn = document.querySelector('#usr-profile-tab-bar [data-ptab="' + profileReopenTab + '"]');
-      if (tabBtn) tabBtn.click();
-      profileReopenTab = null;
-    }
+    const msgBtn = document.getElementById('pf-msg-coach');
+    if (msgBtn) msgBtn.onclick = function(){ if (typeof window.switchSite === 'function') window.switchSite('gym'); if (typeof window.switchTab === 'function') window.switchTab('messages'); };
+    const changeBtn = document.getElementById('pf-change-coach');
+    if (changeBtn) changeBtn.onclick = function(){ const o = document.getElementById('pf-coach-others'); o.hidden = !o.hidden; };
+    box.querySelectorAll('[data-pick-coach]').forEach(function(b){ b.onclick = async function(){
+      const c = coaches.find(function(x){ return x.id === b.dataset.pickCoach; });
+      if (!c || !confirm((mine ? 'Change your coach to ' : 'Choose ') + c.fullName + '?' + (mine ? ' ' + mine.fullName + ' will no longer see your training.' : ''))) return;
+      u.trainerId = c.id;
+      await saveUsers();
+      showToast(c.fullName + ' is now your coach');
+      renderProfile();
+    }; });
+  }
+
+  // Leaderboard, Sunday recap, buddies and this device's alerts.
+  async function loadPrivacy(u){
+    const lb = document.getElementById('pf-leaderboard'), recap = document.getElementById('pf-recap'), share = document.getElementById('pf-share'), push = document.getElementById('pf-push');
+    const [mp, prefs] = await Promise.all([
+      bnbClient.from('member_prefs').select('hide_from_leaderboard').eq('member_id', u.id).maybeSingle(),
+      bnbClient.rpc('my_prefs')
+    ]);
+    if (!lb || !lb.isConnected) return;
+    lb.checked = !(mp.data && mp.data.hide_from_leaderboard);
+    const row = (prefs.data || [])[0] || {};
+    recap.checked = row.weekly_recap !== false;
+    share.checked = !!row.share_absence;
+    lb.onchange = async function(){
+      const { error } = await bnbClient.from('member_prefs').upsert({ member_id: u.id, hide_from_leaderboard: !lb.checked, updated_at: new Date().toISOString() });
+      showToast(error ? 'Could not save that.' : lb.checked ? 'You\'re on the leaderboard.' : 'You\'re hidden from the leaderboard.');
+    };
+    recap.onchange = async function(){ await bnbClient.rpc('set_my_prefs', { p_weekly_recap: recap.checked }); showToast(recap.checked ? 'Sunday recap on.' : 'Sunday recap off.'); };
+    share.onchange = async function(){ await bnbClient.rpc('set_my_prefs', { p_share_absence: share.checked }); showToast(share.checked ? 'Your buddies will hear if you\'ve been away.' : 'Your buddies won\'t be told.'); };
+    const P = window.BNB_PUSH;
+    if (!P || !('Notification' in window)){ push.closest('.pf-switch').hidden = true; return; }
+    push.checked = !!P.active;
+    push.onchange = async function(){
+      try { if (push.checked) await P.turnOn(); else await P.turnOff(); showToast(push.checked ? 'Alerts on for this device.' : 'Alerts off for this device.'); }
+      catch (e){ push.checked = !push.checked; showToast(e.message || 'Could not change alerts here.'); }
+    };
   }
 
   /* ================= ADMIN: USERS TABLE ================= */
