@@ -1098,7 +1098,17 @@
       renderMlsGraph();
     }
   }
-  window.mlsOnTabShown = updateMlsIdentityUI;
+  // Opening Live Session on a rest day (no program, not logging Freeform):
+  // there's nothing to log, so go to how the week is going instead.
+  function mlsTabShown(){
+    updateMlsIdentityUI();
+    const today = (function(){ const i = new Date().getDay(); return DAY_ORDER[i === 0 ? 6 : i - 1]; })();
+    if (!mlsSignedInMember() || mlsDay !== today) return;
+    if ((programData[today] || []).length || getMlsMode(today) === 'freeform') return;
+    const card = document.getElementById('mls-more-progress');
+    if (card && card.style.display !== 'none') setTimeout(() => card.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
+  }
+  window.mlsOnTabShown = mlsTabShown;
 
   function renderMlsDay(){
     const dateEl = document.getElementById('mls-date');
