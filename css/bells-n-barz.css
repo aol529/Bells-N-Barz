@@ -4253,3 +4253,21 @@ html.bnb-ksh .cur-switch{display:none !important;}
 .shop-scope .myshop-steps b{color:var(--text);}
 .shop-scope .myshop-steps span{color:var(--muted); font-size:13.5px;}
 .shop-scope .shop-admin-thumb{width:34px; height:34px; object-fit:cover; border-radius:3px; vertical-align:middle; margin-right:8px; background:#fff;}
+/* Basket (sql/135) and order problems (sql/134) */
+.shop-scope .shop-basket-btn{white-space:nowrap;}
+.shop-scope .shop-basket-btn span{display:inline-block; min-width:18px; padding:0 5px; margin-left:4px; border-radius:10px; background:var(--accent); color:var(--on-accent); font-weight:700; text-align:center;}
+.shop-scope .basket-group{border:1px solid var(--line); border-radius:6px; padding:10px 12px; margin-bottom:12px;}
+.shop-scope .basket-seller{font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted-2); font-family:'IBM Plex Mono',monospace; margin-bottom:6px;}
+.shop-scope .basket-line{display:flex; align-items:center; gap:10px; padding:6px 0; border-bottom:1px solid var(--line-soft);}
+.shop-scope .basket-line img, .shop-scope .basket-noimg{width:44px; height:44px; object-fit:cover; border-radius:4px; background:#fff; flex:none; display:flex; align-items:center; justify-content:center; color:var(--accent);}
+.shop-scope .basket-noimg{background:var(--surface-2);}
+.shop-scope .basket-name{flex:1; min-width:0; color:var(--text);}
+.shop-scope .basket-qty{display:flex; align-items:center; gap:6px;}
+.shop-scope .basket-qty button{width:26px; height:26px; border-radius:50%; border:1px solid var(--line); background:var(--surface-2); color:var(--text); cursor:pointer;}
+.shop-scope .basket-qty button:disabled{opacity:.4; cursor:default;}
+.shop-scope .basket-amt{min-width:80px; text-align:right; font-weight:600;}
+.shop-scope .basket-del{font-size:20px; text-decoration:none; padding:0 4px;}
+.shop-scope .basket-choices{display:flex; flex-direction:column; gap:4px; margin-top:8px; font-size:13.5px;}
+.shop-scope .basket-total{font-size:17px; font-weight:700; margin:10px 0; color:var(--text);}
+.shop-scope .my-order-line + .my-order-line{margin-top:8px; padding-top:8px; border-top:1px solid var(--line-soft);}
+.shop-scope .order-issue{color:var(--accent-2); font-size:12.5px; margin-top:4px;}

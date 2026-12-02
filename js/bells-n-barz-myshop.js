@@ -403,17 +403,29 @@
         if (o.fulfilment === 'pickup' && !o.progress) acts.push('<button data-prog="ready" data-id="' + o.id + '">At the gym</button>');
         if (o.fulfilment === 'delivery' && !o.progress) acts.push('<button data-prog="sent" data-id="' + o.id + '">On its way</button>');
         if (o.progress) acts.push('<button data-prog="done" data-id="' + o.id + '">' + (o.fulfilment === 'pickup' ? 'Collected' : 'Delivered') + '</button>');
+        if (!o.issue) acts.push('<button data-issue="' + o.id + '">Can\'t supply it</button>');
       }
       return '<div class="ma-card"><div class="ma-card-head"><b>' + esc(o.product) + (o.option_label ? ' (' + esc(o.option_label) + ')' : '') + ' × ' + o.quantity + '</b>' +
         '<span class="field-hint"> · ' + esc(new Date(o.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })) + '</span></div>' +
-        '<div>' + (paid ? '<span class="status-pill active">Paid</span>' : o.status === 'pending' ? '<span class="status-pill">Not paid yet</span>' : '<span class="status-pill">' + esc(o.status) + '</span>') +
+        '<div>' + (paid ? '<span class="status-pill active">Paid</span>' : o.status === 'pending' ? '<span class="status-pill">Not paid yet</span>' :
+            o.status === 'refunded' ? '<span class="status-pill">Refunded to the buyer</span>' : '<span class="status-pill">' + esc(o.status) + '</span>') +
           ' ' + esc(PROGRESS[o.progress || ''] || o.progress) + '</div>' +
         '<div class="field-hint">Buyer: ' + esc(o.member) + ' · ' + (o.fulfilment === 'pickup' ? 'Collects at the gym' : 'You deliver' + (seller ? '' : ' (address shown once paid)')) + '</div>' +
         (seller ? '<div class="myshop-address">' + esc(o.delivery_address) + '<br><a href="tel:' + esc(String(o.delivery_phone || '').replace(/\s/g, '')) + '">' + esc(o.delivery_phone) + '</a></div>' : '') +
         '<div class="field-hint">Total ' + money(o.amount) + (Number(o.delivery_fee) ? ' (delivery ' + money(o.delivery_fee) + ')' : '') + ' · gym commission ' + money(o.commission) + '</div>' +
+        (o.issue && o.status !== 'refunded' ? '<div class="order-issue">You told the gym you can\'t supply it: ' + esc(o.issue) + '. The gym will refund the buyer.</div>' : '') +
         (acts.length ? '<div class="row-actions ma-wrap">' + acts.join('') + '</div>' : '') + '</div>';
     }).join('');
     sec().innerHTML = html;
+    sec().querySelectorAll('[data-issue]').forEach(function(b){ b.addEventListener('click', async function(){
+      const reason = prompt('Tell the gym why you can\'t supply this order (e.g. out of stock, damaged). The gym refunds the buyer.', '');
+      if (reason === null) return;
+      if (reason.trim().length < 3){ alert('Say what the problem is.'); return; }
+      const { error } = await bnbClient.rpc('report_order_problem', { p_order: b.dataset.issue, p_reason: reason.trim() });
+      if (error){ alert(error.message); return; }
+      toast('The gym has been told.');
+      renderOrders();
+    }); });
     sec().querySelectorAll('[data-prog]').forEach(function(b){ b.addEventListener('click', async function(){
       b.disabled = true;
       const { error } = await bnbClient.rpc('set_order_progress', { p_order: b.dataset.id, p_progress: b.dataset.prog });

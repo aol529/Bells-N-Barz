@@ -285,7 +285,7 @@
 
 
   function orderStatusPillHtml(status){
-    const cls = status==='paid' ? 'active' : status==='fulfilled' ? 'active' : status==='cancelled' ? 'hidden' : '';
+    const cls = status==='paid' ? 'active' : status==='fulfilled' ? 'active' : (status==='cancelled' || status==='refunded') ? 'hidden' : '';
     return '<span class="status-pill ' + cls + '">' + ORDER_STATUS_LABELS[status] + '</span>';
   }
   function fmtOrderDate(iso){
@@ -308,6 +308,8 @@
       } else if (o.status === 'paid'){
         actions = '<button data-mark-fulfilled="' + o.id + '">Mark Fulfilled</button>';
       }
+      // Refunds are admin-only (sql/134): the gym sends the money back first.
+      if ((o.status === 'paid' || o.status === 'fulfilled') && isAdmin()) actions += '<button data-refund-order="' + o.id + '">Refund</button>';
       return '<tr>' +
         '<td>' + esc(o.buyerName) + '<div class="field-hint">' + esc(o.buyerEmail) + '</div></td>' +
         '<td>' + esc(o.productName) + (o.optionLabel ? ' (' + esc(o.optionLabel) + ')' : '') +
@@ -315,7 +317,10 @@
           (o.fulfilment === 'delivery' ? ' · fee ' + moneyText(o.fee) + '<br>' + esc(o.address) + '<br>' + esc(o.phone) : '') + '</div></td>' +
         '<td>' + o.qty + '</td>' +
         '<td class="mono">' + money(o.total) + '</td>' +
-        '<td>' + orderStatusPillHtml(o.status) + '</td>' +
+        '<td>' + orderStatusPillHtml(o.status) +
+          (o.checkoutId ? '<div class="field-hint">Basket ' + esc(o.checkoutId.slice(0, 6)) + '</div>' : '') +
+          (o.issue && o.status !== 'refunded' ? '<div class="order-issue">Seller can\'t supply: ' + esc(o.issue) + '</div>' : '') +
+          (o.status === 'refunded' ? '<div class="field-hint">' + esc(o.refundReason) + (o.refundRef ? ' · M-Pesa ' + esc(o.refundRef) : '') + '</div>' : '') + '</td>' +
         '<td>' + fmtOrderDate(o.createdAt) + '</td>' +
         '<td><div class="row-actions">' + actions + '</div></td>' +
       '</tr>';
@@ -323,6 +328,7 @@
     tbody.querySelectorAll('[data-mark-paid]').forEach(function(b){ b.addEventListener('click', function(){ markOrderPaid(b.dataset.markPaid); }); });
     tbody.querySelectorAll('[data-mark-fulfilled]').forEach(function(b){ b.addEventListener('click', function(){ markOrderFulfilled(b.dataset.markFulfilled); }); });
     tbody.querySelectorAll('[data-cancel-order]').forEach(function(b){ b.addEventListener('click', function(){ cancelOrder(b.dataset.cancelOrder); }); });
+    tbody.querySelectorAll('[data-refund-order]').forEach(function(b){ b.addEventListener('click', function(){ refundOrder(b.dataset.refundOrder); }); });
   }
 
   // Stock only decrements here — the moment payment is actually confirmed —
@@ -356,15 +362,49 @@
     shopToast('Marked fulfilled.');
   }
 
+  // An unpaid order is cancelled, not deleted (sql/134): it stays on record.
   async function cancelOrder(id){
     const o = I.orders.find(function(x){ return x.id===id; });
     if (!o) return;
-    if (!confirm('Cancel this order for ' + o.buyerName + '? Stock was never reserved, so nothing needs restoring.')) return;
-    const { error } = await bnbClient.from('orders').delete().eq('id', id);
+    const reason = prompt('Cancel this unpaid order for ' + o.buyerName + '? Stock was never taken, so nothing needs putting back.\n\nReason (sent to them, optional):', '');
+    if (reason === null) return;
+    const { error } = await bnbClient.rpc('cancel_shop_order', { p_order: id, p_reason: reason });
     if (error){ shopToast(error.message || 'Could not cancel that order.'); return; }
-    I.orders = I.orders.filter(function(x){ return x.id !== id; });
+    o.status = 'cancelled';
     renderOrdersTable();
     renderMyOrders();
+    shopToast('Cancelled; ' + o.buyerName + ' has been told.');
+  }
+
+  // A paid order refunded in full (sql/134). The money goes back by M-Pesa
+  // from the gym first; this records it, tells the buyer (and the seller),
+  // and takes it out of the seller's sales.
+  function refundOrder(id){
+    const o = I.orders.find(function(x){ return x.id===id; });
+    if (!o || !window.BNB_UI) return;
+    const m = window.BNB_UI.modal('Refund ' + o.productName,
+      '<p>' + esc(o.buyerName) + ' · ' + esc(o.productName) + (o.optionLabel ? ' (' + esc(o.optionLabel) + ')' : '') + ' × ' + o.qty + '</p>' +
+      '<p>Refund: <b>' + money(o.total) + '</b>' + (o.fee ? ' (including the ' + moneyText(o.fee) + ' delivery fee)' : '') + '. Send it by M-Pesa first, then record it here.</p>' +
+      (o.issue ? '<div class="admin-notice">The seller says: ' + esc(o.issue) + '</div>' : '') +
+      '<div class="field"><label for="rf-ref">M-Pesa code of the refund</label><input type="text" id="rf-ref" maxlength="20" style="text-transform:uppercase"></div>' +
+      '<div class="field"><label for="rf-reason">Reason (the buyer sees this)</label><input type="text" id="rf-reason" maxlength="300" value="' + esc(o.issue ? 'The seller couldn\'t supply it.' : '') + '"></div>' +
+      '<label class="field"><input type="checkbox" id="rf-restock"' + (o.status === 'paid' ? ' checked' : '') + '> Put it back in stock (it never left, or came back unused)</label>' +
+      (o.retailerId ? '<div class="field-hint">It comes out of ' + esc(sellerName({ retailerId: o.retailerId })) + '\'s sales. If they were already paid for it, their next payout is that much less.</div>' : '') +
+      '<div class="field-hint" id="rf-msg"></div><button type="button" class="btn2 primary" id="rf-go">Record refund</button>');
+    m.body.querySelector('#rf-go').addEventListener('click', async function(){
+      const reason = m.body.querySelector('#rf-reason').value.trim();
+      if (reason.length < 3){ m.body.querySelector('#rf-msg').textContent = 'Say why it\'s being refunded.'; return; }
+      this.disabled = true;
+      const { error } = await bnbClient.rpc('refund_shop_order', { p_order: id, p_ref: m.body.querySelector('#rf-ref').value,
+        p_reason: reason, p_restock: m.body.querySelector('#rf-restock').checked });
+      this.disabled = false;
+      if (error){ m.body.querySelector('#rf-msg').textContent = error.message; return; }
+      m.close();
+      shopToast('Refund recorded; ' + o.buyerName + ' has been told.');
+      await I.refreshOrdersFromSupabase();
+      await I.refreshProductsFromSupabase();
+      renderOrdersTable();
+    });
   }
 
   // Counts on the Admin Products / Orders cards.

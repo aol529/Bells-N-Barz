@@ -317,6 +317,8 @@
     </div>
     <div class="header-tools">
       <div class="cur-switch" data-feature="currency-switch" role="group" aria-label="Show prices in"><button type="button" data-cur="USD">USD</button><button type="button" data-cur="KES">KES</button></div>
+      <!-- The basket (sql/135): several items, one payment. -->
+      <button type="button" class="btn2 shop-basket-btn" id="shop-basket-btn">Basket <span id="shop-basket-count">0</span></button>
     </div>
   </div>
 </header>
@@ -388,7 +390,20 @@
     <label id="shop-order-terms-row" style="display:none; margin-bottom:12px; font-size:14px;"><input type="checkbox" id="shop-order-terms"> I've read and accept the <a href="shop-terms.html" target="_blank" rel="noopener">Shop terms</a></label>
     <div class="panel-actions">
       <button class="btn2" id="shop-order-cancel">Cancel</button>
-      <button class="btn2 primary" id="shop-order-submit">Place Order</button>
+      <button class="btn2" id="shop-order-add">Add to basket</button>
+      <button class="btn2 primary" id="shop-order-submit">Buy now</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= BASKET PANEL (sql/135) ================= -->
+<div class="panel-backdrop" id="shop-basket-backdrop">
+  <div class="panel">
+    <h2>Your basket</h2>
+    <div id="shop-basket-body"></div>
+    <div class="panel-actions">
+      <button class="btn2" id="shop-basket-close">Keep shopping</button>
+      <button class="btn2 primary" id="shop-basket-checkout">Place order and pay</button>
     </div>
   </div>
 </div>

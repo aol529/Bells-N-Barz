@@ -314,7 +314,9 @@
       qty: r.quantity, total: r.amount, status: r.status || 'pending', createdAt: r.created_at,
       fulfilment: r.fulfilment || 'pickup', zone: r.delivery_zone || '', fee: Number(r.delivery_fee || 0),
       address: r.delivery_address || '', phone: r.delivery_phone || '',
-      retailerId: r.retailer_id || null, optionLabel: r.option_label || '', progress: r.progress || ''
+      retailerId: r.retailer_id || null, optionLabel: r.option_label || '', progress: r.progress || '',
+      // Basket (sql/135), refunds and sellers' problems (sql/134).
+      checkoutId: r.checkout_id || null, issue: r.issue || '', refundRef: r.refund_ref || '', refundReason: r.refund_reason || ''
     };
   }
   async function refreshOrdersFromSupabase(){
@@ -358,9 +360,9 @@
   // Shop terms (shop-terms.html, sql/130): a tick the first time, and again
   // whenever the version in app_config changes.
   let termsVersion = null, termsAccepted = false;
-  async function checkShopTerms(){
-    const row = document.getElementById('shop-order-terms-row');
-    document.getElementById('shop-order-terms').checked = false;
+  async function checkShopTerms(rowId, boxId){
+    const row = document.getElementById(rowId || 'shop-order-terms-row');
+    document.getElementById(boxId || 'shop-order-terms').checked = false;
     row.style.display = 'none';
     if (termsAccepted) return;
     const [ok, ver] = await Promise.all([
@@ -372,10 +374,10 @@
     termsAccepted = ok.data === true;
     row.style.display = termsAccepted ? 'none' : '';
   }
-  async function acceptShopTerms(){
-    const row = document.getElementById('shop-order-terms-row');
+  async function acceptShopTerms(rowId, boxId){
+    const row = document.getElementById(rowId || 'shop-order-terms-row');
     if (row.style.display === 'none') return true;
-    if (!document.getElementById('shop-order-terms').checked){ alert('Please read and accept the Shop terms first.'); return false; }
+    if (!document.getElementById(boxId || 'shop-order-terms').checked){ alert('Please read and accept the Shop terms first.'); return false; }
     const { error } = await bnbClient.rpc('accept_shop_terms', { p_version: termsVersion });
     if (error){ alert(error.message || 'Could not save that. Please try again.'); return false; }
     termsAccepted = true;
@@ -528,24 +530,52 @@
   });
 
   /* ---------------- MY ORDERS ---------------- */
+  // A basket's items show together, with one payment for whatever's unpaid.
   function renderMyOrders(){
     const box = document.getElementById('shop-my-orders');
     if (!box) return;
     const me = window.BNB_USERS && window.BNB_USERS.getSelf && window.BNB_USERS.getSelf();
-    const mine = me ? orders.filter(function(o){ return o.userId === me.id; }) : [];
-    box.innerHTML = !mine.length ? '' : '<div class="shop-section-label">Your orders</div>' + mine.map(function(o){
-      const paid = o.status === 'paid' || o.status === 'fulfilled';
-      return '<div class="shop-pkg-card"><div class="shop-pkg-left"><div><div class="shop-pkg-name">' + esc(o.productName) + ' × ' + o.qty + '</div>' +
-        (o.optionLabel ? '<div class="shop-pkg-desc">' + esc(o.optionLabel) + '</div>' : '') +
-        '<div class="shop-pkg-desc">' + esc(fulfilmentText(o)) + ' · ' + (PROGRESS_LABELS[o.progress] && o.status !== 'cancelled' ? PROGRESS_LABELS[o.progress] : (ORDER_STATUS_LABELS[o.status] || esc(o.status))) + '</div></div></div>' +
-        '<div class="shop-pkg-right"><div class="shop-pkg-price">' + money(o.total) + '</div>' +
-        (o.status === 'pending' ? '<button class="shop-buy-btn invoice" style="margin-top:8px;" data-my-pay="' + o.id + '">Pay by M-Pesa</button>' : '') +
-        (paid && o.productType === 'digital' ? '<button class="shop-buy-btn invoice" style="margin-top:8px;" data-my-file="' + o.id + '">Download</button>' : '') +
-        '</div></div>';
+    const mine = me ? orders.filter(function(o){ return o.userId === me.id && o.status !== 'cancelled'; }) : [];
+    const groups = [], byKey = {};
+    mine.forEach(function(o){
+      const k = o.checkoutId || o.id;
+      if (!byKey[k]){ byKey[k] = { key: k, checkout: o.checkoutId, items: [] }; groups.push(byKey[k]); }
+      byKey[k].items.push(o);
+    });
+    box.innerHTML = !groups.length ? '' : '<div class="shop-section-label">Your orders</div>' + groups.map(function(g){
+      const due = g.items.filter(function(o){ return o.status === 'pending'; });
+      const dueTotal = due.reduce(function(n, o){ return n + Number(o.total || 0); }, 0);
+      return '<div class="shop-pkg-card my-order"><div class="shop-pkg-left"><div>' + g.items.map(function(o){
+        const paid = o.status === 'paid' || o.status === 'fulfilled';
+        const state = o.status === 'refunded' ? 'Refunded' + (o.refundRef ? ' (M-Pesa ' + esc(o.refundRef) + ')' : '')
+          : PROGRESS_LABELS[o.progress] && paid ? PROGRESS_LABELS[o.progress] : (ORDER_STATUS_LABELS[o.status] || esc(o.status));
+        return '<div class="my-order-line"><div class="shop-pkg-name">' + esc(o.productName) + (o.optionLabel ? ' (' + esc(o.optionLabel) + ')' : '') + ' × ' + o.qty + '</div>' +
+          '<div class="shop-pkg-desc">' + esc(fulfilmentText(o)) + ' · ' + state + ' · ' + moneyText(o.total) + '</div>' +
+          (o.status === 'pending' ? '<button type="button" class="ct-link" data-my-cancel="' + o.id + '">Cancel</button>' : '') +
+          (paid && o.productType === 'digital' ? '<button class="shop-buy-btn invoice" style="margin-top:6px;" data-my-file="' + o.id + '">Download</button>' : '') +
+          '</div>';
+      }).join('') + '</div></div>' +
+        '<div class="shop-pkg-right">' + (due.length
+          ? '<div class="shop-pkg-price">' + money(dueTotal) + '</div><button class="shop-buy-btn invoice" style="margin-top:8px;" data-my-pay="' + esc(g.key) + '" data-co="' + (g.checkout ? '1' : '') + '">Pay by M-Pesa</button>'
+          : '') + '</div></div>';
     }).join('');
     box.querySelectorAll('[data-my-pay]').forEach(function(b){ b.addEventListener('click', function(){
+      if (!window.BNB_BILLING) return;
+      if (b.dataset.co){
+        const due = orders.filter(function(o){ return o.checkoutId === b.dataset.myPay && o.status === 'pending'; });
+        if (window.BNB_BILLING.payCheckout) window.BNB_BILLING.payCheckout(b.dataset.myPay, due.reduce(function(n, o){ return n + Number(o.total || 0); }, 0));
+        return;
+      }
       const o = orders.find(function(x){ return x.id === b.dataset.myPay; });
       if (o && window.BNB_BILLING.payOrder) window.BNB_BILLING.payOrder(o.id, o.total, o.productName);
+    }); });
+    box.querySelectorAll('[data-my-cancel]').forEach(function(b){ b.addEventListener('click', async function(){
+      const o = orders.find(function(x){ return x.id === b.dataset.myCancel; });
+      if (!o || !confirm('Cancel your order for ' + o.productName + '?' + (o.checkoutId ? ' The rest of that order stays.' : ''))) return;
+      const { error } = await bnbClient.rpc('cancel_my_order', { p_order: o.id });
+      if (error){ shopToast(error.message || 'Could not cancel that.'); return; }
+      shopToast('Cancelled.');
+      refreshOrdersFromSupabase();
     }); });
     box.querySelectorAll('[data-my-file]').forEach(function(b){ b.addEventListener('click', async function(){
       const { data, error } = await bnbClient.rpc('my_digital_link', { p_order: b.dataset.myFile });
@@ -553,6 +583,167 @@
       window.open(data, '_blank', 'noopener');
     }); });
   }
+
+  /* ---------------- BASKET (sql/135) ---------------- */
+  // Several items, from the gym and from sellers, ordered and paid together.
+  // Kept on this device until ordered; each seller's items (and the gym's)
+  // are collected or delivered together, with one delivery fee each.
+  const BASKET_KEY = 'bnb-basket-v1';
+  let basket = (function(){ try { const b = JSON.parse(localStorage.getItem(BASKET_KEY)); return Array.isArray(b) ? b : []; } catch(e){ return []; } })();
+  const basketChoices = {}, basketAddr = { address: '', phone: '' };
+  let basketState = { total: 0, problem: '', delivering: false };
+  function saveBasket(){ try { localStorage.setItem(BASKET_KEY, JSON.stringify(basket)); } catch(e){} renderBasketCount(); }
+  function renderBasketCount(){
+    const el = document.getElementById('shop-basket-count');
+    if (el) el.textContent = basket.reduce(function(n, l){ return n + Number(l.qty || 0); }, 0);
+  }
+  function addToBasket(p, opt, qty){
+    const line = basket.find(function(l){ return l.product === p.id && (l.option || '') === (opt ? opt.id : ''); });
+    if (line) line.qty += qty; else basket.push({ product: p.id, option: opt ? opt.id : '', qty: qty });
+    saveBasket();
+  }
+  // The basket's lines with their products; anything no longer on sale drops out.
+  function basketLines(){
+    return basket.map(function(l){
+      const p = products.find(function(x){ return x.id === l.product; });
+      if (!p || !isLive(p) || p.type === 'package') return null;
+      const o = l.option ? p.options.find(function(x){ return x.id === l.option; }) : null;
+      if (l.option && !o) return null;
+      return { l: l, p: p, o: o, unit: o && o.price != null ? o.price : Number(p.price), left: o ? o.stock : (p.options.length ? 0 : Number(p.stock || 0)) };
+    }).filter(Boolean);
+  }
+  // How every physical item from one seller (or the gym) can reach the buyer together.
+  function groupChoices(items){
+    const phys = items.filter(function(x){ return isPhysical(x.p); });
+    if (!phys.length) return [];
+    const out = [];
+    if (phys.every(function(x){ return x.p.pickup; })) out.push({ v: 'pickup', label: 'Collect at the gym (free)', fee: 0 });
+    if (phys.every(function(x){ return x.p.delivery === 'gym'; })) zones.filter(function(z){ return z.active; }).forEach(function(z){
+      out.push({ v: 'zone:' + z.id, label: 'Deliver to ' + z.name, fee: Number(z.fee) });
+    });
+    if (phys.every(function(x){ return x.p.delivery === 'retailer'; })) out.push({
+      v: 'seller', label: 'Delivered by ' + sellerName(phys[0].p), fee: Math.max.apply(null, phys.map(function(x){ return x.p.deliveryFee; }))
+    });
+    return out;
+  }
+  function renderBasket(){
+    const box = document.getElementById('shop-basket-body');
+    const lines = basketLines();
+    if (lines.length !== basket.length){ basket = lines.map(function(x){ return x.l; }); saveBasket(); }
+    const go = document.getElementById('shop-basket-checkout');
+    if (!lines.length){ box.innerHTML = '<div class="shop-empty" style="display:block;">Your basket is empty.</div>'; go.disabled = true; return; }
+    go.disabled = false;
+    const groups = {}, order = [];
+    lines.forEach(function(x){ const k = x.p.retailerId || 'gym'; if (!groups[k]){ groups[k] = []; order.push(k); } groups[k].push(x); });
+    let html = '', total = 0, delivering = false, problem = '';
+    order.forEach(function(k){
+      const items = groups[k], choices = groupChoices(items);
+      html += '<div class="basket-group"><div class="basket-seller">From ' + esc(sellerName(items[0].p)) + '</div>';
+      items.forEach(function(x){
+        const i = basket.indexOf(x.l);
+        total += x.unit * x.l.qty;
+        html += '<div class="basket-line">' + (x.p.images.length ? '<img src="' + esc(x.p.images[0]) + '" alt="">' : '<span class="basket-noimg">★</span>') +
+          '<div class="basket-name">' + esc(x.p.name) + (x.o ? ' <span class="field-hint">(' + esc(x.o.label) + ')</span>' : '') +
+            '<div class="field-hint">' + esc(moneyText(x.unit)) + ' each</div></div>' +
+          '<div class="basket-qty"><button type="button" data-bq="' + i + '" data-d="-1" aria-label="One fewer">−</button><span>' + x.l.qty + '</span>' +
+            '<button type="button" data-bq="' + i + '" data-d="1" aria-label="One more"' + (isPhysical(x.p) && x.l.qty >= x.left ? ' disabled' : '') + '>+</button></div>' +
+          '<div class="basket-amt">' + money(x.unit * x.l.qty) + '</div>' +
+          '<button type="button" class="ct-link basket-del" data-bdel="' + i + '" aria-label="Remove ' + esc(x.p.name) + '">×</button></div>';
+        if (isPhysical(x.p) && x.l.qty > x.left) problem = x.left > 0 ? 'Only ' + x.left + ' of ' + x.p.name + ' left: lower the quantity.' : x.p.name + ' has sold out: remove it.';
+      });
+      if (choices.length){
+        if (!choices.find(function(c){ return c.v === basketChoices[k]; })) basketChoices[k] = choices[0].v;
+        html += '<div class="basket-choices">' + choices.map(function(c){
+          return '<label><input type="radio" name="bc-' + esc(k) + '" data-bk="' + esc(k) + '" value="' + esc(c.v) + '"' + (basketChoices[k] === c.v ? ' checked' : '') + '> ' +
+            esc(c.label) + (c.fee ? ' (+' + esc(moneyText(c.fee)) + ')' : '') + '</label>';
+        }).join('') + '</div>';
+        const c = choices.find(function(c){ return c.v === basketChoices[k]; });
+        total += c.fee;
+        if (c.v !== 'pickup') delivering = true;
+      } else if (items.some(function(x){ return isPhysical(x.p); })){
+        problem = 'The items from ' + sellerName(items[0].p) + ' can\'t all be collected or delivered the same way. Order some of them separately.';
+      }
+      html += '</div>';
+    });
+    html += '<div id="basket-delivery"' + (delivering ? '' : ' style="display:none;"') + '>' +
+      '<div class="field"><label for="basket-address">Delivery address</label><textarea id="basket-address" rows="2" placeholder="Building, street and any directions">' + esc(basketAddr.address) + '</textarea></div>' +
+      '<div class="field"><label for="basket-phone">Phone number</label><input type="tel" id="basket-phone" placeholder="07XX XXX XXX" value="' + esc(basketAddr.phone) + '"></div></div>' +
+      '<div class="basket-total">Total ' + money(total) + '</div>' +
+      (problem ? '<div class="admin-notice">' + esc(problem) + '</div>' : '') +
+      '<label id="basket-terms-row" style="display:none; font-size:14px;"><input type="checkbox" id="basket-terms"> I\'ve read and accept the <a href="shop-terms.html" target="_blank" rel="noopener">Shop terms</a></label>' +
+      '<div class="field-hint">Your order is recorded now and marked paid once your M-Pesa payment is checked.</div>';
+    box.innerHTML = html;
+    basketState = { total: total, problem: problem, delivering: delivering };
+    const keepAddr = function(){
+      const a = document.getElementById('basket-address'), ph = document.getElementById('basket-phone');
+      if (a) basketAddr.address = a.value; if (ph) basketAddr.phone = ph.value;
+    };
+    box.querySelectorAll('[data-bq]').forEach(function(b){ b.addEventListener('click', function(){
+      keepAddr();
+      const l = basket[Number(b.dataset.bq)];
+      l.qty = Math.max(1, l.qty + Number(b.dataset.d));
+      saveBasket(); renderBasket(); checkShopTerms('basket-terms-row', 'basket-terms');
+    }); });
+    box.querySelectorAll('[data-bdel]').forEach(function(b){ b.addEventListener('click', function(){
+      keepAddr();
+      basket.splice(Number(b.dataset.bdel), 1);
+      saveBasket(); renderBasket(); checkShopTerms('basket-terms-row', 'basket-terms');
+    }); });
+    box.querySelectorAll('[data-bk]').forEach(function(r){ r.addEventListener('change', function(){
+      keepAddr();
+      basketChoices[r.dataset.bk] = r.value;
+      renderBasket(); checkShopTerms('basket-terms-row', 'basket-terms');
+    }); });
+  }
+  function openBasket(){
+    renderBasket();
+    if (basket.length) checkShopTerms('basket-terms-row', 'basket-terms');
+    document.getElementById('shop-basket-backdrop').classList.add('show');
+  }
+  function closeBasket(){ document.getElementById('shop-basket-backdrop').classList.remove('show'); }
+  if (HAS_READER){
+    document.getElementById('shop-basket-btn').addEventListener('click', openBasket);
+    document.getElementById('shop-basket-close').addEventListener('click', closeBasket);
+    document.getElementById('shop-basket-backdrop').addEventListener('click', function(e){ if (e.target.id === 'shop-basket-backdrop') closeBasket(); });
+    document.getElementById('shop-basket-checkout').addEventListener('click', async function(){
+      if (!(window.BNB_USERS && window.BNB_USERS.getSelf && window.BNB_USERS.getSelf())){ alert('Please log in to order.'); return; }
+      const lines = basketLines();
+      if (!lines.length) return;
+      if (basketState.problem){ alert(basketState.problem); return; }
+      const address = (document.getElementById('basket-address') || {}).value || '', phone = (document.getElementById('basket-phone') || {}).value || '';
+      if (basketState.delivering && (!address.trim() || !phone.trim())){ alert('Enter your delivery address and phone number.'); return; }
+      this.disabled = true;
+      if (!(await acceptShopTerms('basket-terms-row', 'basket-terms'))){ this.disabled = false; return; }
+      const choices = {};
+      lines.forEach(function(x){ const k = x.p.retailerId || 'gym'; if (basketChoices[k]) choices[k] = basketChoices[k]; });
+      const { data: checkout, error } = await bnbClient.rpc('place_shop_basket', {
+        p_items: lines.map(function(x){ return { product: x.p.id, option: x.l.option || '', qty: x.l.qty }; }),
+        p_choices: choices, p_address: basketState.delivering ? address.trim() : null, p_phone: basketState.delivering ? phone.trim() : null
+      });
+      this.disabled = false;
+      if (error){ alert(error.message || 'Could not place that order.'); return; }
+      basket = []; saveBasket(); closeBasket();
+      await refreshOrdersFromSupabase();
+      const due = orders.filter(function(o){ return o.checkoutId === checkout && o.status === 'pending'; }).reduce(function(n, o){ return n + Number(o.total || 0); }, 0);
+      if (window.BNB_BILLING && window.BNB_BILLING.payCheckout) window.BNB_BILLING.payCheckout(checkout, due);
+      else shopToast('Order placed. Pay at the front desk.');
+    });
+    // "Add to basket" in a product's panel.
+    document.getElementById('shop-order-add').addEventListener('click', function(){
+      const p = orderPanelProduct;
+      if (!p) return;
+      const physical = isPhysical(p), opt = selectedOption();
+      const qty = physical ? Math.max(1, Number(document.getElementById('shop-order-qty').value) || 1) : 1;
+      if (p.options.length && !opt){ alert('Choose an option first.'); return; }
+      const inBasket = (basket.find(function(l){ return l.product === p.id && (l.option || '') === (opt ? opt.id : ''); }) || { qty: 0 }).qty;
+      if (physical && qty + inBasket > stockLeft()){ alert('Only ' + stockLeft() + ' left' + (inBasket ? ', and ' + inBasket + ' already in your basket.' : '.')); return; }
+      if (!physical && inBasket){ shopToast('Already in your basket.'); return; }
+      addToBasket(p, opt, qty);
+      closeOrderPanel();
+      shopToast('Added to your basket.');
+    });
+  }
+
   const PROGRESS_LABELS = { ready: 'Ready to collect at the gym', sent: 'On its way', done: 'Complete' };
   function fulfilmentText(o){
     if (o.productType === 'digital') return 'Download';
@@ -614,7 +805,7 @@
   });
 
   /* ---------------- ADMIN: ORDERS ---------------- */
-  const ORDER_STATUS_LABELS = { pending:'Pending Payment', paid:'Paid', fulfilled:'Fulfilled', cancelled:'Cancelled' };
+  const ORDER_STATUS_LABELS = { pending:'Pending Payment', paid:'Paid', fulfilled:'Fulfilled', cancelled:'Cancelled', refunded:'Refunded' };
 
   // Shared with js/bells-n-barz-shop-admin.js (the editor, staff portal).
   window.BNB_SHOP_INT = {
@@ -627,6 +818,7 @@
   /* ---------------- INIT ---------------- */
   refreshOrdersFromSupabase();
   refreshZones();
+  renderBasketCount();
   renderTypeTabs();
   renderCatalog();
 
