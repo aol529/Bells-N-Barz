@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<!-- GYM TIMER — full screen on the gym TV (js/bells-n-barz-timer.js).
+     No sign-in; works offline after one visit (sw.js). The same interval
+     plans as the Android app's timer. Remote or keyboard: OK/Space play or
+     pause, ← → back/next, ↑ ↓ preset, R reset, F full screen, S setup. -->
+<meta name="theme-color" content="#121210"/>
+<meta name="robots" content="noindex"/>
+<link rel="icon" href="favicon.ico" sizes="48x48"/>
+<link rel="icon" href="favicon.svg" type="image/svg+xml"/>
+<link rel="manifest" href="manifest.json"/>
+<title>Gym Timer — Bell(e)s n' Barz</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&amp;family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="css/bells-n-barz.css?v=__BUILD__" rel="stylesheet"/>
+</head>
+<body class="gt">
+<header class="gt-top">
+  <div class="gt-brand"><img src="icon.svg" alt=""/> Bell(e)s n' Barz</div>
+  <nav class="gt-modes" role="tablist">
+    <button type="button" data-mode="intervals" role="tab">Intervals</button>
+    <button type="button" data-mode="stopwatch" role="tab">Stopwatch</button>
+    <button type="button" data-mode="clock" role="tab">Clock</button>
+  </nav>
+  <div class="gt-now" id="gt-now"></div>
+</header>
+
+<main class="gt-face" id="gt-face">
+  <div class="gt-phase" id="gt-phase">READY</div>
+  <div class="gt-digits" id="gt-digits">0:00</div>
+  <div class="gt-sub" id="gt-sub"></div>
+  <div class="gt-bar"><span id="gt-bar"></span></div>
+  <div class="gt-next" id="gt-next"></div>
+  <ol class="gt-laps" id="gt-laps"></ol>
+</main>
+
+<footer class="gt-controls" id="gt-controls">
+  <button type="button" class="gt-btn" id="gt-back" title="Back (←)">⏮</button>
+  <button type="button" class="gt-btn gt-play" id="gt-play" title="Play / pause (OK or Space)">▶</button>
+  <button type="button" class="gt-btn" id="gt-fwd" title="Next (→)">⏭</button>
+  <button type="button" class="gt-btn small" id="gt-reset" title="Start over (R)">Reset</button>
+  <button type="button" class="gt-btn small" id="gt-setup-btn" title="Setup (S)">Setup</button>
+  <button type="button" class="gt-btn small" id="gt-full" title="Full screen (F)">Full screen</button>
+</footer>
+
+<aside class="gt-setup" id="gt-setup" hidden>
+  <div class="gt-setup-card">
+    <h2>Interval setup</h2>
+    <div class="gt-presets" id="gt-presets"></div>
+    <div class="gt-steps" id="gt-steps"></div>
+    <div class="gt-total" id="gt-total"></div>
+    <h2>Sound</h2>
+    <div class="gt-opts" id="gt-opts"></div>
+    <p class="gt-keys">Remote or keyboard: <b>OK / Space</b> play or pause · <b>← →</b> back / next · <b>↑ ↓</b> preset · <b>R</b> reset · <b>F</b> full screen · <b>S</b> this setup</p>
+    <button type="button" class="btn2 primary" id="gt-setup-close">Done</button>
+  </div>
+</aside>
+
+<script src="js/bells-n-barz-timer.js?v=__BUILD__"></script>
+<script src="js/bells-n-barz-offline.js?v=__BUILD__"></script>
+</body>
+</html>

@@ -12,7 +12,7 @@
      pages and screens not opened yet also work offline.
      Skipped when the browser asks to save data.
    Loaded right after bells-n-barz-boot.js (kiosk.html: after its own
-   Supabase connection).
+   Supabase connection; timer.html: on its own, no sign-in).
    ========================================================================= */
 (function(){
   // This release's stamp, from this script's own ?v= link (kiosk.html has no BNB_BUILD).
@@ -21,7 +21,8 @@
   if (hasSW) navigator.serviceWorker.register('sw.js').catch(() => {});
 
   /* ---------------- OFFLINE BAR ---------------- */
-  const isKiosk = document.body && document.body.classList.contains('kiosk');
+  // No bar on the kiosk (it has its own message) or the TV timer (it needs no internet).
+  const isKiosk = document.body && (document.body.classList.contains('kiosk') || document.body.classList.contains('gt'));
   let bar = null;
   function showBar(){
     if (isKiosk) return;
@@ -57,7 +58,7 @@
   /* ---------------- WARM THE CACHE ---------------- */
   // The three pages, every script and stylesheet they load, and every lazy
   // module. Fetched through sw.js, which keeps a copy of each.
-  const PAGES = ['./', 'staff.html', 'kiosk.html'];
+  const PAGES = ['./', 'staff.html', 'kiosk.html', 'timer.html'];
   function controlled(){
     if (navigator.serviceWorker.controller) return Promise.resolve();
     return new Promise(r => navigator.serviceWorker.addEventListener('controllerchange', r, { once: true }));
