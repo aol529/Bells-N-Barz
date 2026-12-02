@@ -43,7 +43,7 @@
     <div class="k-brand" id="k-brand" title="Hold for 3 seconds for kiosk options"><img src="icon.svg" alt=""/> Bell(e)s n' Barz</div>
     <div class="k-clock" id="k-clock"></div>
   </header>
-  <div class="k-offline" id="k-offline" hidden>No internet connection. Check-in will work again once it's back.</div>
+  <div class="k-offline" id="k-offline" hidden>No internet right now. Phone + PIN check-ins are saved on this tablet and sent when it's back; the QR code needs the internet.</div>
   <div class="k-panels">
     <section class="k-panel">
       <h2>Scan with your phone</h2>
@@ -79,9 +79,11 @@
     <button type="button" class="btn2" id="k-fullscreen">Full screen</button>
     <button type="button" class="btn2" id="k-signout">Sign out of the kiosk</button>
     <button type="button" class="btn2 primary" id="k-exit-close">Back to check-in</button>
+    <div class="k-queue" id="k-queue"></div>
   </div>
 </div>
 
+<script src="js/bells-n-barz-offline.js?v=__BUILD__"></script>
 <script src="js/bells-n-barz-kiosk.js?v=__BUILD__"></script>
 </body>
 </html>

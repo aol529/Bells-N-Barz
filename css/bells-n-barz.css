@@ -3720,6 +3720,9 @@ body.kiosk{min-height:100vh;min-height:100dvh;font-family:'IBM Plex Sans',sans-s
 .k-result-msg{font-size:clamp(18px,2.4vw,28px);max-width:900px;margin-top:14px;line-height:1.4;}
 .k-exit{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px;}
 .k-exit-card{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:24px;width:100%;max-width:340px;display:flex;flex-direction:column;gap:10px;}
+.k-queue{font-size:13px;color:var(--muted);max-height:240px;overflow:auto;}
+.k-queue b{color:var(--text);}
+.k-queue .no{color:var(--accent-2);}
 .k-exit-card h2{font-family:'Oswald',sans-serif;text-transform:uppercase;margin:0 0 6px;}
 @media (max-width:860px), (orientation:portrait){
   .k-main{padding:12px 16px 16px;}
@@ -4095,3 +4098,7 @@ html[data-theme="light"] .site-backdrop-video{opacity:calc(var(--bd-op,.55) * .4
 .wall-tools{font-size:13px;color:var(--muted);}
 .wall-tools .danger{color:var(--accent-2);}
 .wall-big{display:block;width:100%;max-height:75vh;object-fit:contain;background:#000;}
+
+/* Offline bar (js/bells-n-barz-offline.js): pinned to the bottom while offline. */
+.bnb-offline-bar{position:fixed;left:0;right:0;bottom:0;z-index:9999;background:var(--accent-2);color:#fff;padding:8px 14px;text-align:center;font-weight:600;font-size:14px;box-shadow:0 -2px 8px rgba(0,0,0,.3);}
+.bnb-offline-bar[hidden]{display:none;}
