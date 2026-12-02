@@ -214,9 +214,9 @@
   }
   if (HAS_READER) document.getElementById('shop-back-btn').addEventListener('click', ()=>{ showShopCards(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
   window.bnbShopShowCards = showShopCards;
-  // "Selling through the gym?" opens Member > My shop (code entry for new sellers).
+  // "Want to sell through the gym?" opens Member > My shop: the steps, and
+  // (signed in) the application form or a seller code.
   if (HAS_READER) document.getElementById('shop-seller-link').addEventListener('click', function(){
-    if (typeof isSignedIn === 'function' && !isSignedIn()){ if (typeof goToLoginPrompt === 'function') goToLoginPrompt(); return; }
     if (typeof window.switchSite === 'function') window.switchSite('gym');
     if (typeof window.switchTab === 'function') window.switchTab('myshop');
   });

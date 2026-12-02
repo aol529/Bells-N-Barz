@@ -62,10 +62,13 @@
     if (countingApprovals) return;
     countingApprovals = Promise.all([
       bnbClient.from('products').select('id', { count: 'exact', head: true }).not('retailer_id', 'is', null).eq('status', 'pending'),
-      bnbClient.from('product_changes').select('product_id', { count: 'exact', head: true }).not('submitted_at', 'is', null)
+      bnbClient.from('product_changes').select('product_id', { count: 'exact', head: true }).not('submitted_at', 'is', null),
+      bnbClient.from('seller_applications').select('id', { count: 'exact', head: true }).eq('status', 'pending')
     ]).then(function(r){
       const n = (r[0].count || 0) + (r[1].count || 0), el = document.getElementById('shop-admin-approvals-count');
       if (el && !r[0].error && !r[1].error) el.textContent = n ? n + ' waiting' : '';
+      const a = document.getElementById('shop-admin-retailers-count');
+      if (a && !r[2].error) a.textContent = r[2].count ? r[2].count + ' applied' : '';
     }).finally(function(){ setTimeout(function(){ countingApprovals = null; }, 30000); });
   }
   function gymProducts(){ return I.products.filter(function(p){ return !p.retailerId; }); }

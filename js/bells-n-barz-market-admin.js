@@ -114,7 +114,21 @@
     const ok = await loadRetailers();
     if (!ok){ box.innerHTML = '<div class="admin-notice">Could not load sellers. Has sql/128-marketplace.sql been run?</div>'; return; }
     const { data: members } = await bnbClient.from('retailer_members').select('retailer_id, user_id, users(full_name)');
-    let html = '<div class="admin-notice">A seller is a partner shop, or a coach selling their own merchandise. Add them here, then give them an invite code: they sign in with their own account (or create one), open <b>My shop</b> in the member area and enter it. Before they can send products for approval, they sign their agreement (Agreements).</div>' +
+    // Applications from My shop (sql/132). Before that SQL this just comes back empty.
+    const apps = (await bnbClient.from('seller_applications').select('*, users!seller_applications_user_id_fkey(full_name)').eq('status', 'pending').order('created_at')).data || [];
+    let appsHtml = '';
+    if (apps.length) appsHtml = '<h3 class="ma-h">Applications (' + apps.length + ')</h3>' + apps.map(function(a){
+      return '<div class="ma-card"><div class="ma-card-head"><b>' + esc(a.shop_name) + '</b> from ' + esc((a.users && a.users.full_name) || 'a member') +
+        ' <span class="field-hint">· ' + esc(new Date(a.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })) + '</span></div>' +
+        '<p>' + esc(a.sells).replace(/\n/g, '<br>') + '</p>' +
+        '<div class="field-hint">Phone ' + esc(a.phone) + (a.email ? ' · ' + esc(a.email) : '') + ' · payouts to ' + esc(a.payout_phone || '(not given)') + '</div>' +
+        '<div class="ma-review"><label class="field-hint" for="ma-a-com-' + a.id + '">Commission %</label>' +
+        '<input type="number" id="ma-a-com-' + a.id + '" min="0" max="100" step="1" value="10" style="flex:0 0 80px;">' +
+        '<input type="text" id="ma-a-note-' + a.id + '" maxlength="500" placeholder="Note (sent to them if you decline)">' +
+        '<button class="btn2" data-app="' + a.id + '" data-ok="0">Decline</button>' +
+        '<button class="btn2 primary" data-app="' + a.id + '" data-ok="1">Approve</button></div></div>';
+    }).join('');
+    let html = appsHtml + '<div class="admin-notice">A seller is a partner shop, a coach or a member selling through the shop. Members can apply from My shop (applications appear above), or you add a seller here and give them an invite code: they sign in with their own account (or create one), open <b>My shop</b> in the member area and enter it. Before they can send products for approval, they sign their agreement (Agreements).</div>' +
       '<div class="admin-toolbar"><button class="btn2 primary" id="ma-new-retailer">+ Add seller</button></div>' +
       '<div id="ma-retailer-form"></div>' +
       '<table class="admin-grid-table"><thead><tr><th>Seller</th><th>Contact</th><th>Commission</th><th>Payouts</th><th>Status</th><th>Signed in as</th><th></th></tr></thead><tbody>' +
@@ -133,6 +147,18 @@
       '</tbody></table>';
     box.innerHTML = html;
     document.getElementById('ma-new-retailer').addEventListener('click', function(){ retailerForm(null); });
+    box.querySelectorAll('[data-app]').forEach(function(b){ b.addEventListener('click', async function(){
+      const id = b.dataset.app, ok = b.dataset.ok === '1';
+      const com = Number(document.getElementById('ma-a-com-' + id).value), note = document.getElementById('ma-a-note-' + id).value.trim();
+      if (ok && !(com >= 0 && com <= 100)){ alert('Set the commission (0 to 100).'); return; }
+      if (!confirm(ok ? 'Approve this shop with ' + com + '% commission? They\'re set up as a seller straight away and notified. Then send them their agreement from Agreements.'
+                      : 'Decline this application?' + (note ? '' : ' Add a note so they know why.'))) return;
+      b.disabled = true;
+      const { error } = await bnbClient.rpc('review_seller_application', { p_id: id, p_approve: ok, p_commission: com, p_note: note });
+      if (error){ b.disabled = false; fail(error); return; }
+      shopToast(ok ? 'Approved. Now send them their agreement.' : 'Declined; they\'ve been told.');
+      renderRetailers();
+    }); });
     box.querySelectorAll('[data-redit]').forEach(function(b){ b.addEventListener('click', function(){ retailerForm(retailers.find(function(r){ return r.id === b.dataset.redit; })); }); });
     box.querySelectorAll('[data-invite]').forEach(function(b){ b.addEventListener('click', function(){ invite(b.dataset.invite); }); });
     box.querySelectorAll('[data-unlink]').forEach(function(b){ b.addEventListener('click', async function(){

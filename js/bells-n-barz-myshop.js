@@ -30,7 +30,12 @@
   async function show(){
     const box = body();
     if (!box) return;
-    if (!me()){ box.innerHTML = '<div class="admin-notice">Sign in to open My shop.</div>'; return; }
+    if (!me()){
+      box.innerHTML = '<div class="ma-card myshop-join"><div class="ma-card-head"><b>Sell through the gym\'s shop</b></div>' +
+        '<p>Partner shops, coaches and members can sell their products to the gym\'s members here. Here\'s how it works:</p>' + stepsHtml() +
+        '<div class="admin-notice">Sign in (or create an account) to apply.</div></div>';
+      return;
+    }
     box.innerHTML = '<div class="field-hint">Loading…</div>';
     const { data, error } = await bnbClient.rpc('my_retailers');
     if (error){ box.innerHTML = '<div class="admin-notice">My shop isn\'t available yet.</div>'; return; }
@@ -60,14 +65,55 @@
   function agreementToSign(){ return contracts.find(function(c){ return c.status === 'sent' && !c.retailer_signed_at; }); }
 
   /* ---------------- JOINING ---------------- */
-  function renderJoin(){
+  // The steps from interest to selling, shown to anyone thinking of it.
+  const STEPS = [
+    ['Apply', 'Tell the gym your shop\'s name and what you\'d sell (below). Got a seller code from the gym already? Enter it instead.'],
+    ['The gym reviews it', 'You\'re notified when it\'s approved, with your commission and payout terms. Your shop is then set up on your own account.'],
+    ['Sign the agreement', 'The gym sends your seller agreement here in My shop. Read it and sign it with your name and a drawn signature.'],
+    ['Add your products', 'Photos, details, sizes or flavours, price and stock, and whether buyers collect at the gym or you deliver.'],
+    ['The gym approves them', 'Each product goes on sale once the gym has checked it. Changes to a product on sale are checked too.'],
+    ['Sell and get paid', 'Members order and pay the gym. You get the order (and the delivery address if you deliver), mark it ready or on its way, and the gym pays you by M-Pesa, less its commission.']
+  ];
+  function stepsHtml(){
+    return '<ol class="myshop-steps">' + STEPS.map(function(s){ return '<li><b>' + esc(s[0]) + '</b><span>' + esc(s[1]) + '</span></li>'; }).join('') + '</ol>';
+  }
+  async function renderJoin(){
+    const { data: apps } = await bnbClient.from('seller_applications').select('*').order('created_at', { ascending: false }).limit(1);
+    const last = (apps || [])[0];
+    const self = me() || {};
+    let status = '';
+    if (last && last.status === 'pending') status = '<div class="admin-notice myshop-alert">Your application for <b>' + esc(last.shop_name) + '</b> is with the gym. You\'ll be notified when they reply.</div>';
+    if (last && last.status === 'declined') status = '<div class="admin-notice">Your application for <b>' + esc(last.shop_name) + '</b> wasn\'t approved' + (last.note ? ': ' + esc(last.note) : '.') + ' You can apply again below.</div>';
+    const pending = last && last.status === 'pending';
     body().innerHTML = '<div class="ma-card myshop-join">' +
       '<div class="ma-card-head"><b>Sell through the gym\'s shop</b></div>' +
-      '<p>Partner shops and coaches can sell their products to the gym\'s members here. The gym takes the payment and pays you out, less its agreed commission.</p>' +
-      '<p>To start, ask the gym for a seller code, then enter it below.</p>' +
+      '<p>Partner shops, coaches and members can sell their products to the gym\'s members here. The gym takes the payment and pays you out, less an agreed commission. Here\'s how it works:</p>' +
+      stepsHtml() + status +
+      (pending ? '' :
+      '<div class="ma-card-head" style="margin-top:14px;"><b>Apply to sell</b></div>' +
+      '<div class="field"><label for="ap-shop">Shop name (shown to buyers as "Sold by")</label><input type="text" id="ap-shop" maxlength="80"></div>' +
+      '<div class="field"><label for="ap-sells">What would you sell?</label><textarea id="ap-sells" rows="3" maxlength="1000" placeholder="e.g. Protein and pre-workout from brands I stock; or my own training t-shirts"></textarea></div>' +
+      '<div class="field-row2"><div class="field"><label for="ap-phone">Phone</label><input type="tel" id="ap-phone" maxlength="30" value="' + esc(self.phone || '') + '"></div>' +
+      '<div class="field"><label for="ap-email">Email (optional)</label><input type="email" id="ap-email" maxlength="120" value="' + esc(self.email || '') + '"></div></div>' +
+      '<div class="field"><label for="ap-payout">M-Pesa number for payouts</label><input type="tel" id="ap-payout" maxlength="30"><div class="field-hint">Where the gym sends your money. You can change it later with the gym.</div></div>' +
+      '<div class="panel-actions"><button class="btn2 primary" id="ap-send">Send application</button></div>') +
+      '<div class="ma-card-head" style="margin-top:14px;"><b>Have a seller code?</b></div>' +
       '<div class="admin-toolbar"><input type="text" id="myshop-code" maxlength="12" placeholder="Seller code" autocomplete="off" aria-label="Seller code">' +
-      '<button class="btn2 primary" id="myshop-join">Join</button></div>' +
+      '<button class="btn2" id="myshop-join">Join with code</button></div>' +
       '<div class="field-hint">Read the <a href="shop-terms.html" target="_blank" rel="noopener">Shop terms</a> buyers agree to.</div></div>';
+    const send = document.getElementById('ap-send');
+    if (send) send.addEventListener('click', async function(){
+      const v = function(id){ return document.getElementById(id).value.trim(); };
+      if (v('ap-shop').length < 2){ alert('Give your shop a name.'); return; }
+      if (v('ap-sells').length < 3){ alert('Say what you\'d like to sell.'); return; }
+      if (v('ap-phone').replace(/\D/g, '').length < 9){ alert('Add a phone number the gym can reach you on.'); return; }
+      this.disabled = true;
+      const { error } = await bnbClient.rpc('apply_to_sell', { p_shop: v('ap-shop'), p_sells: v('ap-sells'), p_phone: v('ap-phone'), p_email: v('ap-email'), p_payout: v('ap-payout') });
+      this.disabled = false;
+      if (error){ alert(error.message || 'Could not send that.'); return; }
+      toast('Application sent. The gym will get back to you.');
+      renderJoin();
+    });
     document.getElementById('myshop-join').addEventListener('click', async function(){
       const code = document.getElementById('myshop-code').value.trim();
       if (!code){ alert('Enter the code the gym gave you.'); return; }

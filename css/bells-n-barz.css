@@ -4246,3 +4246,9 @@ html.bnb-ksh .cur-switch{display:none !important;}
   .shop-scope .ma-compare{grid-template-columns:1fr;}
   .ct-doc{padding:16px; font-size:14.5px;}
 }
+/* My shop: how selling works (js/bells-n-barz-myshop.js) */
+.shop-scope .myshop-steps{list-style:none; counter-reset:step; margin:10px 0 16px; padding:0; display:grid; gap:10px;}
+.shop-scope .myshop-steps li{counter-increment:step; display:grid; grid-template-columns:34px 1fr; column-gap:10px; align-items:start;}
+.shop-scope .myshop-steps li::before{content:counter(step); grid-row:span 2; width:28px; height:28px; border-radius:50%; background:var(--accent); color:var(--on-accent); font-weight:700; display:flex; align-items:center; justify-content:center; font-size:13px;}
+.shop-scope .myshop-steps b{color:var(--text);}
+.shop-scope .myshop-steps span{color:var(--muted); font-size:13.5px;}
