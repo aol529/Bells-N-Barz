@@ -4271,3 +4271,16 @@ html.bnb-ksh .cur-switch{display:none !important;}
 .shop-scope .basket-total{font-size:17px; font-weight:700; margin:10px 0; color:var(--text);}
 .shop-scope .my-order-line + .my-order-line{margin-top:8px; padding-top:8px; border-top:1px solid var(--line-soft);}
 .shop-scope .order-issue{color:var(--accent-2); font-size:12.5px; margin-top:4px;}
+/* Shop search (js/bells-n-barz-shop.js) */
+.shop-scope .shop-search{display:flex; gap:8px; flex-wrap:wrap; margin:6px 0 12px;}
+.shop-scope .shop-search input{flex:1 1 240px; background:var(--bg); border:1px solid var(--line); color:var(--text); padding:10px 12px; border-radius:20px; font:inherit; font-size:14px;}
+.shop-scope .shop-search select{flex:0 0 auto; background:var(--bg); border:1px solid var(--line); color:var(--text); padding:9px 12px; border-radius:20px; font:inherit; font-size:13px;}
+.shop-scope .shop-search-note{color:var(--muted); font-size:13px; margin-bottom:10px;}
+/* Receipts (sql/137) */
+.receipt{background:#fff; color:#111; border-radius:4px; padding:18px 20px; margin-bottom:12px; font:14px/1.45 Arial, Helvetica, sans-serif;}
+.receipt .rc-head{text-align:center; margin-bottom:8px;} .receipt .rc-gym{font-size:18px; font-weight:700;} .receipt .rc-addr{white-space:pre-line;}
+.receipt .rc-title{font-size:15px; font-weight:700; text-align:center; letter-spacing:.1em; text-transform:uppercase; margin:8px 0;}
+.receipt .rc-meta{display:grid; grid-template-columns:1fr 1fr; gap:2px 14px; margin-bottom:10px; font-size:13px;}
+.receipt table{width:100%; border-collapse:collapse;} .receipt th, .receipt td{padding:5px 3px; border-bottom:1px solid #ddd; text-align:left; vertical-align:top;}
+.receipt .rc-n{text-align:right; white-space:nowrap;} .receipt .rc-sub{font-size:12px; color:#555;} .receipt .rc-total td{font-weight:700; border-top:2px solid #111;}
+.receipt .rc-foot{font-size:12px; color:#555; margin:10px 0 0;}

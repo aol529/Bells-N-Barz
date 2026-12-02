@@ -329,6 +329,18 @@
     <!-- Shop opens on the category cards only; picking one adds .shop-browse
          (js/bells-n-barz-shop.js), which swaps the cards for that category's
          products plus this Back button. -->
+    <!-- Search and sort (js/bells-n-barz-shop.js): name, brand, category, description, seller. -->
+    <div class="shop-search">
+      <input type="search" id="shop-search" placeholder="Search the shop: protein, tee, a seller…" aria-label="Search the shop" autocomplete="off">
+      <select id="shop-sort" aria-label="Sort">
+        <option value="">Sort: usual order</option>
+        <option value="price-asc">Price: low to high</option>
+        <option value="price-desc">Price: high to low</option>
+        <option value="name">Name: A to Z</option>
+        <option value="new">Newest first</option>
+      </select>
+    </div>
+    <div class="shop-search-note" id="shop-search-note" hidden></div>
     <button class="shop-back-btn" id="shop-back-btn" type="button">&larr; Back to Shop</button>
     <div class="shop-type-tabs chip-filter cat-cards" id="shop-type-tabs"></div>
     <div id="shop-catalog-body"></div>

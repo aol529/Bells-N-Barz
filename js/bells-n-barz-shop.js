@@ -30,7 +30,7 @@
       category: r.category || '', brand: r.brand || '', details: r.details || '',
       specs: Array.isArray(r.specs) ? r.specs : [], images: Array.isArray(r.images) ? r.images : [],
       pickup: r.fulfil_pickup !== false, delivery: r.fulfil_delivery || 'gym',
-      deliveryFee: Number(r.retailer_delivery_fee || 0), options: []
+      deliveryFee: Number(r.retailer_delivery_fee || 0), options: [], createdAt: r.created_at || ''
     };
   }
   // On sale: switched on and approved. Staff and retailers can also read
@@ -198,7 +198,11 @@
     if (!HAS_READER) return;
     document.getElementById('shop-view-shop').classList.remove('shop-browse');
   }
-  if (HAS_READER) document.getElementById('shop-back-btn').addEventListener('click', ()=>{ showShopCards(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+  if (HAS_READER) document.getElementById('shop-back-btn').addEventListener('click', ()=>{
+    document.getElementById('shop-search').value = '';
+    document.getElementById('shop-search-note').hidden = true;
+    showShopCards(); window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
   window.bnbShopShowCards = showShopCards;
   // "Want to sell through the gym?" opens Member > My shop: the steps, and
   // (signed in) the application form or a seller code.
@@ -276,16 +280,65 @@
     '</div>';
   }
 
+  /* ---------------- SEARCH AND SORT ---------------- */
+  function searchQuery(){ const el = document.getElementById('shop-search'); return el ? el.value.trim() : ''; }
+  // Every word must appear in the name, brand, category, description, details or seller.
+  function matches(p, q){
+    if (!q) return true;
+    const hay = [p.name, p.brand, p.category, p.desc, p.details, sellerName(p), TYPE_LABELS[p.type] || p.type,
+      (p.options || []).map(function(o){ return o.label; }).join(' ')].join(' ').toLowerCase();
+    return q.toLowerCase().split(/\s+/).every(function(w){ return hay.indexOf(w) !== -1; });
+  }
+  function lowestPrice(p){
+    const prices = (p.options || []).map(function(o){ return o.price == null ? Number(p.price) : o.price; });
+    return prices.length ? Math.min.apply(null, prices) : Number(p.price || 0);
+  }
+  function sortProducts(list){
+    const how = (document.getElementById('shop-sort') || {}).value || '';
+    const out = list.slice();
+    if (how === 'price-asc') out.sort(function(a, b){ return lowestPrice(a) - lowestPrice(b); });
+    if (how === 'price-desc') out.sort(function(a, b){ return lowestPrice(b) - lowestPrice(a); });
+    if (how === 'name') out.sort(function(a, b){ return String(a.name).localeCompare(String(b.name)); });
+    if (how === 'new') out.sort(function(a, b){ return String(b.createdAt).localeCompare(String(a.createdAt)); });
+    return out;
+  }
+  if (HAS_READER){
+    let searchTimer = null;
+    document.getElementById('shop-search').addEventListener('input', function(){
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(function(){
+        // Searching shows results straight away, across every kind.
+        if (searchQuery()){ activeFilter = 'all'; document.getElementById('shop-view-shop').classList.add('shop-browse'); }
+        renderCatalog();
+      }, 150);
+    });
+    document.getElementById('shop-sort').addEventListener('change', function(){
+      if (!document.getElementById('shop-view-shop').classList.contains('shop-browse')){ activeFilter = 'all'; document.getElementById('shop-view-shop').classList.add('shop-browse'); }
+      renderCatalog();
+    });
+  }
+
   function renderCatalog(){
     if (!HAS_READER) return;
     renderTypeTabs(); // keeps the category card counts in step with the products
-    const visible = products.filter(function(p){ return isLive(p) && (activeFilter==='all' || p.type===activeFilter); });
+    const q = searchQuery();
+    const visible = sortProducts(products.filter(function(p){ return isLive(p) && (activeFilter==='all' || p.type===activeFilter) && matches(p, q); }));
     const body = document.getElementById('shop-catalog-body');
     document.getElementById('shop-empty-msg').style.display = visible.length ? 'none' : 'block';
+    const note = document.getElementById('shop-search-note');
+    note.hidden = !q;
+    if (q) note.textContent = visible.length ? visible.length + ' result' + (visible.length === 1 ? '' : 's') + ' for "' + q + '"' : 'Nothing found for "' + q + '". Try another word.';
 
     const groups = activeFilter === 'all' ? ['package','merch','supplement','gear','food','digital','other'] : [activeFilter];
     let html = '';
-    groups.forEach(function(type){
+    // Searching or sorting shows one list in that order, not one per kind.
+    const sorted = (document.getElementById('shop-sort') || {}).value;
+    if (q || sorted){
+      const packs = visible.filter(function(p){ return p.type === 'package'; }), rest = visible.filter(function(p){ return p.type !== 'package'; });
+      if (rest.length) html += '<div class="shop-grid">' + rest.map(productCardHtml).join('') + '</div>';
+      if (packs.length) html += '<div class="shop-section-label">' + TYPE_LABELS.package + '</div><div>' + packs.map(productCardHtml).join('') + '</div>';
+    }
+    if (!(q || sorted)) groups.forEach(function(type){
       const items = visible.filter(function(p){ return p.type===type; });
       if (!items.length) return;
       html += '<div class="shop-section-label">' + TYPE_LABELS[type] + '</div>';
@@ -330,7 +383,9 @@
       address: r.delivery_address || '', phone: r.delivery_phone || '',
       retailerId: r.retailer_id || null, optionLabel: r.option_label || '', progress: r.progress || '',
       // Basket (sql/135), refunds and sellers' problems (sql/134).
-      checkoutId: r.checkout_id || null, issue: r.issue || '', refundRef: r.refund_ref || '', refundReason: r.refund_reason || ''
+      checkoutId: r.checkout_id || null, issue: r.issue || '', refundRef: r.refund_ref || '', refundReason: r.refund_reason || '',
+      // For receipts (sql/137).
+      paidAt: r.paid_at || '', refundedAt: r.refunded_at || '', unitPrice: r.unit_price == null ? null : Number(r.unit_price)
     };
   }
   async function refreshOrdersFromSupabase(){
@@ -598,6 +653,7 @@
     box.innerHTML = !groups.length ? '' : '<div class="shop-section-label">Your orders</div>' + groups.map(function(g){
       const due = g.items.filter(function(o){ return o.status === 'pending'; });
       const dueTotal = due.reduce(function(n, o){ return n + Number(o.total || 0); }, 0);
+      const paidSome = g.items.some(function(o){ return o.status === 'paid' || o.status === 'fulfilled' || o.status === 'refunded'; });
       return '<div class="shop-pkg-card my-order"><div class="shop-pkg-left"><div>' + g.items.map(function(o){
         const paid = o.status === 'paid' || o.status === 'fulfilled';
         const state = o.status === 'refunded' ? 'Refunded' + (o.refundRef ? ' (M-Pesa ' + esc(o.refundRef) + ')' : '')
@@ -610,7 +666,8 @@
       }).join('') + '</div></div>' +
         '<div class="shop-pkg-right">' + (due.length
           ? '<div class="shop-pkg-price">' + money(dueTotal) + '</div><button class="shop-buy-btn invoice" style="margin-top:8px;" data-my-pay="' + esc(g.key) + '" data-co="' + (g.checkout ? '1' : '') + '">Pay by M-Pesa</button>'
-          : '') + '</div></div>';
+          : '') +
+        (paidSome ? '<button class="shop-buy-btn invoice" style="margin-top:8px;" data-my-receipt="' + esc(g.key) + '">Receipt</button>' : '') + '</div></div>';
     }).join('');
     box.querySelectorAll('[data-my-pay]').forEach(function(b){ b.addEventListener('click', function(){
       if (!window.BNB_BILLING) return;
@@ -622,6 +679,7 @@
       const o = orders.find(function(x){ return x.id === b.dataset.myPay; });
       if (o && window.BNB_BILLING.payOrder) window.BNB_BILLING.payOrder(o.id, o.total, o.productName);
     }); });
+    box.querySelectorAll('[data-my-receipt]').forEach(function(b){ b.addEventListener('click', function(){ showReceipt(b.dataset.myReceipt); }); });
     box.querySelectorAll('[data-my-cancel]').forEach(function(b){ b.addEventListener('click', async function(){
       const o = orders.find(function(x){ return x.id === b.dataset.myCancel; });
       if (!o || !confirm('Cancel your order for ' + o.productName + '?' + (o.checkoutId ? ' The rest of that order stays.' : ''))) return;
@@ -635,6 +693,79 @@
       if (error || !data){ shopToast((error && error.message) || 'That file isn\'t ready yet. Please ask the front desk.'); return; }
       window.open(data, '_blank', 'noopener');
     }); });
+  }
+
+  /* ---------------- RECEIPTS (sql/137) ---------------- */
+  // A receipt for what was paid in one order or basket: the gym's details
+  // (Admin > Gym details), each item and its seller, delivery, the M-Pesa
+  // code, and any refunds. Printable, or saved as a PDF from the print box.
+  async function showReceipt(key){
+    const items = orders.filter(function(o){ return (o.checkoutId || o.id) === key && (o.status === 'paid' || o.status === 'fulfilled' || o.status === 'refunded'); });
+    if (!items.length) return;
+    const [cfg, claims] = await Promise.all([
+      bnbClient.from('app_config').select('key,value').in('key', ['gym_name', 'gym_legal', 'gym_address', 'gym_phone', 'gym_email']),
+      bnbClient.from('mpesa_claims').select('code, status, reviewed_at, order_id, checkout_id').eq('status', 'confirmed')
+    ]);
+    const gym = {}; (cfg.data || []).forEach(function(r){ gym[r.key] = r.value; });
+    const ids = items.map(function(o){ return o.id; });
+    const codes = (claims.data || []).filter(function(c){ return (c.checkout_id && c.checkout_id === items[0].checkoutId) || ids.indexOf(c.order_id) !== -1; })
+      .map(function(c){ return c.code; });
+    const html = receiptHtml(key, items, gym, codes);
+    const m = window.BNB_UI.modal('Receipt', '<div class="receipt">' + html + '</div><button type="button" class="btn2 primary" id="receipt-print">Print or save as PDF</button>', { wide: true });
+    m.body.querySelector('#receipt-print').addEventListener('click', function(){ printReceipt(html); });
+  }
+  function receiptHtml(key, items, gym, codes){
+    const when = function(iso){ return iso ? new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''; };
+    const paidAt = items.map(function(o){ return o.paidAt; }).filter(Boolean).sort()[0] || items[0].createdAt;
+    const kes = function(n){ return 'KSh ' + Math.round(Number(n || 0)).toLocaleString('en-US'); };
+    let total = 0, refunded = 0, rows = '', refunds = '';
+    items.forEach(function(o){
+      const unit = o.unitPrice != null ? o.unitPrice : (Number(o.total) - Number(o.fee || 0)) / Math.max(1, o.qty);
+      const goods = unit * o.qty;
+      total += Number(o.total);
+      rows += '<tr><td>' + esc(o.productName) + (o.optionLabel ? ' (' + esc(o.optionLabel) + ')' : '') +
+        '<div class="rc-sub">Sold by ' + esc(sellerName({ retailerId: o.retailerId })) + ' · ' + esc(fulfilmentText(o)) + '</div></td>' +
+        '<td class="rc-n">' + o.qty + '</td><td class="rc-n">' + kes(unit) + '</td><td class="rc-n">' + kes(goods) + '</td></tr>';
+      if (Number(o.fee) > 0) rows += '<tr><td colspan="3">Delivery' + (o.zone ? ' (' + esc(o.zone) + ')' : '') + '</td><td class="rc-n">' + kes(o.fee) + '</td></tr>';
+      if (o.status === 'refunded'){
+        refunded += Number(o.total);
+        refunds += '<tr><td colspan="3">Refunded: ' + esc(o.productName) + (o.refundRef ? ' (M-Pesa ' + esc(o.refundRef) + ')' : '') + (o.refundedAt ? ', ' + esc(when(o.refundedAt)) : '') + '</td><td class="rc-n">−' + kes(o.total) + '</td></tr>';
+      }
+    });
+    const name = gym.gym_name || "Bell(e)s n' Barz";
+    return '<div class="rc-head"><div class="rc-gym">' + esc(name) + '</div>' +
+        (gym.gym_legal && gym.gym_legal !== name ? '<div>' + esc(gym.gym_legal) + '</div>' : '') +
+        (gym.gym_address ? '<div class="rc-addr">' + esc(gym.gym_address) + '</div>' : '') +
+        '<div>' + [gym.gym_phone, gym.gym_email].filter(Boolean).map(esc).join(' · ') + '</div></div>' +
+      '<div class="rc-title">Receipt</div>' +
+      '<div class="rc-meta"><div>No. <b>BNB-' + esc(String(key).replace(/-/g, '').slice(0, 8).toUpperCase()) + '</b></div><div>Paid ' + esc(when(paidAt)) + '</div>' +
+        '<div>Customer: ' + esc(items[0].buyerName) + '</div>' +
+        '<div>Payment: ' + (codes.length ? 'M-Pesa ' + codes.map(esc).join(', ') : 'at the gym') + '</div></div>' +
+      '<table class="rc-table"><thead><tr><th>Item</th><th class="rc-n">Qty</th><th class="rc-n">Price</th><th class="rc-n">Amount</th></tr></thead><tbody>' + rows +
+        '<tr class="rc-total"><td colspan="3">Total paid</td><td class="rc-n">' + kes(total) + '</td></tr>' + refunds +
+        (refunded ? '<tr class="rc-total"><td colspan="3">Net paid</td><td class="rc-n">' + kes(total - refunded) + '</td></tr>' : '') +
+      '</tbody></table>' +
+      '<p class="rc-foot">Items sold by other sellers are sold by them; ' + esc(name) + ' took the payment on their behalf (see the Shop terms). ' +
+        'Prices include VAT where it applies. This is a receipt, not a tax invoice.</p>';
+  }
+  // Prints through a hidden frame, so no pop-up is needed.
+  function printReceipt(html){
+    const frame = document.createElement('iframe');
+    frame.style.cssText = 'position:fixed; right:0; bottom:0; width:0; height:0; border:0;';
+    document.body.appendChild(frame);
+    const d = frame.contentDocument;
+    d.open();
+    d.write('<!doctype html><html><head><meta charset="utf-8"><title>Receipt</title><style>' +
+      'body{font:11pt/1.45 Arial, Helvetica, sans-serif; color:#000; margin:14mm; max-width:170mm;}' +
+      '.rc-head{text-align:center; margin-bottom:10pt;} .rc-gym{font-size:16pt; font-weight:bold;} .rc-addr{white-space:pre-line;}' +
+      '.rc-title{font-size:14pt; font-weight:bold; text-align:center; margin:8pt 0; letter-spacing:.1em; text-transform:uppercase;}' +
+      '.rc-meta{display:grid; grid-template-columns:1fr 1fr; gap:2pt 12pt; margin-bottom:10pt;}' +
+      'table{width:100%; border-collapse:collapse;} th,td{padding:4pt 2pt; border-bottom:1px solid #ccc; text-align:left; vertical-align:top;}' +
+      '.rc-n{text-align:right; white-space:nowrap;} .rc-sub{font-size:9pt; color:#444;} .rc-total td{font-weight:bold; border-top:2px solid #000;}' +
+      '.rc-foot{font-size:9pt; color:#444; margin-top:12pt;}' +
+      '</style></head><body>' + html + '</body></html>');
+    d.close();
+    setTimeout(function(){ frame.contentWindow.focus(); frame.contentWindow.print(); setTimeout(function(){ frame.remove(); }, 1000); }, 300);
   }
 
   /* ---------------- BASKET (sql/135) ---------------- */
