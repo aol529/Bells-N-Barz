@@ -38,9 +38,9 @@
     tbody.innerHTML = mine.map(function(p){
       const secondary = p.type === 'package' ? (p.credits||0) + ' credits'
         : p.type === 'digital' ? ((p.fileUrl && p.fileUrl.trim()) ? 'Link set' : 'Link not set')
-        : (p.stock||0) + ' in stock';
+        : I.stockOf(p) + ' in stock' + (p.options && p.options.length ? ' (' + p.options.length + ' options)' : '');
       return '<tr>' +
-        '<td>' + esc(p.name) + '</td>' +
+        '<td>' + (p.images && p.images.length ? '<img class="shop-admin-thumb" src="' + esc(p.images[0]) + '" alt="">' : '') + esc(p.name) + '</td>' +
         '<td>' + TYPE_LABELS[p.type] + '</td>' +
         '<td class="mono">' + money(p.price) + '</td>' +
         '<td>' + secondary + '</td>' +
@@ -73,9 +73,112 @@
   }
   function gymProducts(){ return I.products.filter(function(p){ return !p.retailerId; }); }
 
+  // Photos, options and specs being edited (written back on Save).
+  let fImages = [], fOptions = [], fSpecs = [];
+  const PHYSICAL = function(type){ return type !== 'package' && type !== 'digital'; };
+  function readRows(){
+    fOptions = Array.from(document.querySelectorAll('#shop-f-options [data-opt-row]')).map(function(r){
+      return { id: r.dataset.optRow, label: r.querySelector('[data-k="label"]').value.trim(), stock: r.querySelector('[data-k="stock"]').value, price: r.querySelector('[data-k="price"]').value };
+    });
+    fSpecs = Array.from(document.querySelectorAll('#shop-f-specs [data-spec-row]')).map(function(r){
+      return { label: r.querySelector('[data-k="label"]').value.trim(), value: r.querySelector('[data-k="value"]').value.trim() };
+    });
+  }
+  function renderRows(){
+    document.getElementById('shop-f-photos').innerHTML = fImages.map(function(u, i){
+      return '<div class="myshop-photo"><img src="' + esc(u) + '" alt="Photo ' + (i + 1) + '">' +
+        (i ? '<button type="button" data-cover="' + i + '" title="Make main photo">★</button>' : '') +
+        '<button type="button" data-drop-img="' + i + '" title="Remove">×</button></div>';
+    }).join('') + (fImages.length < 6 ? '<label class="myshop-photo add"><input type="file" accept="image/*" multiple id="shop-f-photo-input" hidden>+ Add</label>' : '');
+    document.getElementById('shop-f-options').innerHTML = fOptions.map(function(o, i){
+      return '<div class="myshop-row" data-opt-row="' + esc(o.id || '') + '">' +
+        '<input type="text" data-k="label" maxlength="40" placeholder="e.g. Large, or Chocolate" value="' + esc(o.label) + '" aria-label="Option ' + (i + 1) + '">' +
+        '<input type="number" data-k="stock" min="0" step="1" placeholder="Stock" value="' + esc(o.stock == null ? '' : o.stock) + '" aria-label="Stock">' +
+        '<input type="number" data-k="price" min="0" step="1" placeholder="Price if different" value="' + esc(o.price == null ? '' : o.price) + '" aria-label="Price if different">' +
+        '<button type="button" class="ct-link" data-drop-opt="' + i + '" aria-label="Remove option">×</button></div>';
+    }).join('');
+    document.getElementById('shop-f-specs').innerHTML = fSpecs.map(function(x, i){
+      return '<div class="myshop-row" data-spec-row>' +
+        '<input type="text" data-k="label" maxlength="40" placeholder="e.g. Weight" value="' + esc(x.label) + '" aria-label="Detail name">' +
+        '<input type="text" data-k="value" maxlength="200" placeholder="e.g. 2 kg" value="' + esc(x.value) + '" aria-label="Detail">' +
+        '<button type="button" class="ct-link" data-drop-spec="' + i + '" aria-label="Remove">×</button></div>';
+    }).join('');
+    syncFieldsForType();
+  }
+  document.getElementById('shop-panel-backdrop').addEventListener('click', function(e){
+    const t = e.target.closest('[data-drop-img],[data-cover],[data-drop-opt],[data-drop-spec]');
+    if (!t) return;
+    readRows();
+    if (t.dataset.dropImg != null) fImages.splice(Number(t.dataset.dropImg), 1);
+    if (t.dataset.cover != null) fImages.unshift(fImages.splice(Number(t.dataset.cover), 1)[0]);
+    if (t.dataset.dropOpt != null) fOptions.splice(Number(t.dataset.dropOpt), 1);
+    if (t.dataset.dropSpec != null) fSpecs.splice(Number(t.dataset.dropSpec), 1);
+    renderRows();
+  });
+  document.getElementById('shop-f-add-option').addEventListener('click', function(){ readRows(); fOptions.push({ id: '', label: '', stock: 0, price: '' }); renderRows(); });
+  document.getElementById('shop-f-add-spec').addEventListener('click', function(){ readRows(); fSpecs.push({ label: '', value: '' }); renderRows(); });
+  document.getElementById('shop-f-photos').addEventListener('change', async function(e){
+    if (e.target.id !== 'shop-f-photo-input') return;
+    readRows();
+    const files = Array.from(e.target.files || []).slice(0, 6 - fImages.length);
+    if (files.length) shopToast('Uploading ' + files.length + ' photo' + (files.length === 1 ? '' : 's') + '…');
+    for (const f of files){
+      try { fImages.push(await uploadGymPhoto(f)); }
+      catch (err){ alert('A photo could not be uploaded: ' + (err.message || err)); }
+    }
+    renderRows();
+  });
+  // Shrinks a photo to at most 1600 px on its long side (JPEG) and uploads
+  // it to product-images/gym/ (sql/128). Returns its public link.
+  async function uploadGymPhoto(file){
+    if (!/^image\//.test(file.type)) throw new Error('that file isn\'t a picture');
+    const bmp = await createImageBitmap(file).catch(function(){ throw new Error('that picture can\'t be read here; try a JPEG or PNG'); });
+    const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(bmp.width * scale); cv.height = Math.round(bmp.height * scale);
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.drawImage(bmp, 0, 0, cv.width, cv.height);
+    const blob = await new Promise(function(r){ cv.toBlob(r, 'image/jpeg', 0.85); });
+    const path = 'gym/' + window.BNB_UUID() + '.jpg';
+    const { error } = await bnbClient.storage.from('product-images').upload(path, blob, { contentType: 'image/jpeg' });
+    if (error) throw error;
+    return bnbClient.storage.from('product-images').getPublicUrl(path).data.publicUrl;
+  }
+  // Options: changed in place, new ones added, dropped ones switched off
+  // (past orders point at them), like a seller's (bnb_write_product).
+  async function saveOptions(productId, opts){
+    const { data: existing, error: loadErr } = await bnbClient.from('product_options').select('id').eq('product_id', productId);
+    if (loadErr) throw loadErr;
+    const keep = [];
+    for (let i = 0; i < opts.length; i++){
+      const o = opts[i];
+      const row = { product_id: productId, label: o.label, stock: Math.max(0, parseInt(o.stock, 10) || 0),
+        price: o.price === '' || o.price == null ? null : Math.max(0, Math.round(Number(o.price))), sort: i + 1, active: true };
+      if (o.id){
+        const { error } = await bnbClient.from('product_options').update(row).eq('id', o.id);
+        if (error) throw error;
+        keep.push(o.id);
+      } else {
+        const { data, error } = await bnbClient.from('product_options').insert([row]).select('id').single();
+        if (error) throw error;
+        keep.push(data.id);
+      }
+    }
+    const drop = (existing || []).map(function(r){ return r.id; }).filter(function(id){ return keep.indexOf(id) === -1; });
+    if (drop.length){
+      const { error } = await bnbClient.from('product_options').update({ active: false }).in('id', drop);
+      if (error) throw error;
+    }
+  }
+
   function syncFieldsForType(){
     const type = document.getElementById('shop-f-type').value;
-    document.getElementById('shop-f-stock-wrap').style.display = (type==='package' || type==='digital') ? 'none' : '';
+    const physical = PHYSICAL(type), hasOptions = document.querySelectorAll('#shop-f-options [data-opt-row]').length > 0;
+    document.getElementById('shop-f-options-wrap').style.display = physical ? '' : 'none';
+    document.getElementById('shop-f-specs-wrap').style.display = physical ? '' : 'none';
+    document.getElementById('shop-f-fulfil-wrap').style.display = physical ? '' : 'none';
+    document.getElementById('shop-f-stock-wrap').style.display = (!physical || hasOptions) ? 'none' : '';
     document.getElementById('shop-f-credits-wrap').style.display = (type==='package') ? '' : 'none';
     document.getElementById('shop-f-checkout-wrap').style.display = (type==='package' || type==='digital') ? 'none' : '';
     document.getElementById('shop-f-download-wrap').style.display = (type==='digital') ? '' : 'none';
@@ -96,7 +199,15 @@
     document.getElementById('shop-f-checkout').value = p ? (p.checkoutUrl||'') : '';
     document.getElementById('shop-f-download').value = p ? (p.fileUrl||'') : '';
     document.getElementById('shop-f-active').value = (!p || p.active) ? '1' : '0';
-    syncFieldsForType();
+    document.getElementById('shop-f-brand').value = p ? (p.brand || '') : '';
+    document.getElementById('shop-f-category').value = p ? (p.category || '') : '';
+    document.getElementById('shop-f-details').value = p ? (p.details || '') : '';
+    document.getElementById('shop-f-pickup').checked = !p || p.pickup !== false;
+    document.getElementById('shop-f-delivery').checked = !p || p.delivery !== 'none';
+    fImages = p && p.images ? p.images.slice() : [];
+    fOptions = p && p.options ? p.options.map(function(o){ return { id: o.id, label: o.label, stock: o.stock, price: o.price }; }) : [];
+    fSpecs = p && p.specs ? p.specs.map(function(x){ return { label: x.label, value: x.value }; }) : [];
+    renderRows();
     document.getElementById('shop-panel-backdrop').classList.add('show');
   }
   function closeProductPanel(){ document.getElementById('shop-panel-backdrop').classList.remove('show'); editingProductId = null; }
@@ -106,19 +217,33 @@
     const name = document.getElementById('shop-f-name').value.trim();
     if (!name){ alert('Give the product a name.'); return; }
     const price = Number(document.getElementById('shop-f-price').value) || 0;
+    readRows();
+    // The options it had before this edit, so dropping them all still switches them off.
+    const hadOptions = editingProductId ? ((I.products.find(function(x){ return x.id === editingProductId; }) || {}).options || []) : [];
+    const physical = PHYSICAL(type);
+    const opts = physical ? fOptions.filter(function(o){ return o.label; }) : [];
+    const pickup = document.getElementById('shop-f-pickup').checked, delivery = document.getElementById('shop-f-delivery').checked;
+    if (physical && !pickup && !delivery){ alert('Choose at least one way for buyers to get it.'); return; }
     const data = {
       type: type,
       name: name,
       desc: document.getElementById('shop-f-desc').value.trim(),
       price: price,
-      active: document.getElementById('shop-f-active').value === '1'
+      active: document.getElementById('shop-f-active').value === '1',
+      brand: document.getElementById('shop-f-brand').value.trim(),
+      category: document.getElementById('shop-f-category').value.trim(),
+      details: document.getElementById('shop-f-details').value,
+      images: fImages.slice(),
+      specs: physical ? fSpecs.filter(function(x){ return x.label; }) : [],
+      pickup: !physical || pickup, delivery: physical && !delivery ? 'none' : 'gym',
+      options: opts.map(function(o){ return { id: o.id, label: o.label, stock: Math.max(0, parseInt(o.stock, 10) || 0), price: o.price === '' || o.price == null ? null : Number(o.price) }; })
     };
     if (type === 'package'){
       data.credits = Math.max(1, Number(document.getElementById('shop-f-credits').value) || 1);
     } else if (type === 'digital'){
       data.fileUrl = document.getElementById('shop-f-download').value.trim();
     } else {
-      data.stock = Math.max(0, Number(document.getElementById('shop-f-stock').value) || 0);
+      data.stock = opts.length ? 0 : Math.max(0, Number(document.getElementById('shop-f-stock').value) || 0);
       data.checkoutUrl = document.getElementById('shop-f-checkout').value.trim();
     }
     if (editingProductId){
@@ -128,7 +253,16 @@
       I.products.push(Object.assign({ id: window.BNB_UUID() }, data));
     }
     const saved = editingProductId ? I.products.find(function(x){ return x.id===editingProductId; }) : I.products[I.products.length - 1];
-    Promise.resolve(saveProducts()).then(function(){ if (type === 'digital') saveProductFile(saved.id, data.fileUrl); });
+    Promise.resolve(saveProducts()).then(async function(ok){
+      if (type === 'digital') saveProductFile(saved.id, data.fileUrl);
+      if (ok === false) return;
+      // Options need the product saved first; then everything is re-read.
+      if (opts.length || hadOptions.length){
+        try { await saveOptions(saved.id, opts); }
+        catch (err){ alert('The product saved, but its options could not be: ' + (err.message || err)); }
+      }
+      await I.refreshProductsFromSupabase();
+    });
     closeProductPanel();
     renderAdminTable();
     renderCatalog();

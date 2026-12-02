@@ -6,29 +6,17 @@
 
   const PRODUCTS_KEY = 'bnb-shop-products-v1';
 
-  const SEED_PRODUCTS = [
-    { id:'prod1', type:'package', name:'10-Session Pack', desc:"10 one-on-one session credits · never expires", price:480, credits:10, active:true },
-    { id:'prod2', type:'package', name:'5-Session Pack', desc:"5 one-on-one session credits · never expires", price:260, credits:5, active:true },
-    { id:'prod9', type:'package', name:'Intro Session', desc:'1 one-on-one taster session with a coach · new members', price:35, credits:1, active:true },
-    { id:'prod10', type:'package', name:'Starter 3-Pack', desc:'3 sessions: assessment, program walkthrough and technique check · never expires', price:150, credits:3, active:true },
-    { id:'prod11', type:'package', name:'20-Session Pack', desc:'20 one-on-one session credits · best per-session price · never expires', price:880, credits:20, active:true },
-    { id:'prod12', type:'package', name:'Partner Pack', desc:'10 sessions for two people training together · booked by the buyer · never expires', price:720, credits:10, active:true },
-    { id:'prod13', type:'package', name:'Transformation 12-Week', desc:'24 sessions (2 a week for 12 weeks) with body-fat and measurement checks at start and finish', price:1080, credits:24, active:true },
-    { id:'prod3', type:'merch', name:"Bell(e)s N' Barz Tee", desc:'Heavyweight cotton, gold logo print', price:32, stock:14, checkoutUrl:'', active:true },
-    { id:'prod4', type:'merch', name:'Gym Tote Bag', desc:'Canvas, reinforced straps', price:24, stock:3, checkoutUrl:'', active:true },
-    { id:'prod5', type:'merch', name:'Lifting Straps', desc:'Cotton, gold-stitched', price:18, stock:22, checkoutUrl:'', active:true },
-    { id:'prod6', type:'supplement', name:'Whey Isolate — Vanilla', desc:'900g · 30 servings', price:45, stock:9, checkoutUrl:'', active:true },
-    { id:'prod7', type:'supplement', name:'Creatine Monohydrate', desc:'300g · unflavored', price:22, stock:2, checkoutUrl:'', active:true },
-    { id:'prod8', type:'digital', name:'Off-Season Nutrition Guide', desc:'28-page PDF — fuelling strategy between blocks', price:15, fileUrl:'', active:true }
-  ];
-
   function productToRow(p){
     return {
       id: (p.id && p.id.length === 36) ? p.id : undefined,
       type: p.type, name: p.name, description: p.desc, price: p.price,
       credits: p.credits || null, stock: (p.stock === undefined ? null : p.stock),
       checkout_url: p.checkoutUrl || null,
-      active: p.active !== false
+      active: p.active !== false,
+      // Photos, details and delivery (sql/128). Options are saved separately (product_options).
+      brand: p.brand || '', category: p.category || '', details: p.details || '',
+      specs: p.specs || [], images: p.images || [],
+      fulfil_pickup: p.pickup !== false, fulfil_delivery: p.delivery === 'none' ? 'none' : 'gym'
     };
   }
   function rowToProduct(r){
@@ -60,35 +48,19 @@
     return products.filter(function(p){ return p.id && p.id.length === 36 && !p.retailerId; }).map(productToRow);
   }
 
-  async function migrateSeedProducts(){
-    let ok = 0;
-    for (const p of SEED_PRODUCTS){
-      const { data: existing } = await bnbClient.from('products').select('id').eq('name', p.name);
-      if (existing && existing.length) continue; // already migrated
-      const row = productToRow(p);
-      delete row.id;
-      const { error } = await bnbClient.from('products').insert([row]);
-      if (error){ console.warn('Seed migration: product failed', p.name, error); continue; }
-      ok++;
-    }
-    return ok;
-  }
+  // The demo products the shop started with were removed (sql/133), so the
+  // one-time seed migration no longer adds any.
+  async function migrateSeedProducts(){ return 0; }
   window.BNB_MIGRATE = window.BNB_MIGRATE || {};
   window.BNB_MIGRATE.products = migrateSeedProducts;
 
-  function loadProducts(){
-    // Instant first paint using seed data; real rows replace it once
-    // Supabase responds (see refreshProductsFromSupabase below).
-    return SEED_PRODUCTS.map(function(p){
-      return Object.assign({ retailerId: null, status: 'live', category: '', brand: '', details: '', specs: [], images: [],
-        pickup: true, delivery: 'gym', deliveryFee: 0, options: [] }, p);
-    });
-  }
+  // Nothing shows until the real products arrive (refreshProductsFromSupabase).
+  function loadProducts(){ return []; }
   async function refreshProductsFromSupabase(){
     const { data, error } = await bnbClient.from('products').select('*');
     if (error) { console.error('Supabase load products failed:', error); return; }
-    if (data && data.length) {
-      products = data.map(rowToProduct);
+    {
+      products = (data || []).map(rowToProduct);
       productsSync.reset(gymRows());
       await Promise.all([loadProductFiles(), loadOptionsAndSellers()]);
       if (window.bnbShopAdmin) window.bnbShopAdmin.render();

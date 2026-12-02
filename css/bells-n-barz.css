@@ -4252,3 +4252,4 @@ html.bnb-ksh .cur-switch{display:none !important;}
 .shop-scope .myshop-steps li::before{content:counter(step); grid-row:span 2; width:28px; height:28px; border-radius:50%; background:var(--accent); color:var(--on-accent); font-weight:700; display:flex; align-items:center; justify-content:center; font-size:13px;}
 .shop-scope .myshop-steps b{color:var(--text);}
 .shop-scope .myshop-steps span{color:var(--muted); font-size:13.5px;}
+.shop-scope .shop-admin-thumb{width:34px; height:34px; object-fit:cover; border-radius:3px; vertical-align:middle; margin-right:8px; background:#fff;}

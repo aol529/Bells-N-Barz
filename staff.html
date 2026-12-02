@@ -724,6 +724,9 @@
       <select id="shop-f-type">
         <option value="merch">Merch</option>
         <option value="supplement">Supplement</option>
+        <option value="gear">Gear</option>
+        <option value="food">Food &amp; Drink</option>
+        <option value="other">Other</option>
         <option value="package">Session Package</option>
         <option value="digital">Digital / Ebook</option>
       </select>
@@ -735,6 +738,36 @@
     <div class="field">
       <label>Description</label>
       <textarea id="shop-f-desc" rows="2" placeholder="Short line — e.g. Heavyweight cotton, gold logo print"></textarea>
+    </div>
+    <!-- Photos, details, options, specs and delivery: the same as sellers have (sql/128). -->
+    <div class="field">
+      <label>Photos (up to 6; the first is the main one)</label>
+      <div class="myshop-photos" id="shop-f-photos"></div>
+      <div class="field-hint">Large photos are made smaller before uploading.</div>
+    </div>
+    <div class="field-row2">
+      <div class="field"><label for="shop-f-brand">Brand</label><input type="text" id="shop-f-brand" maxlength="60"></div>
+      <div class="field"><label for="shop-f-category">Category</label><input type="text" id="shop-f-category" maxlength="40" placeholder="e.g. T-shirts, Protein"></div>
+    </div>
+    <div class="field">
+      <label for="shop-f-details">Full details</label>
+      <textarea id="shop-f-details" rows="5" maxlength="6000" placeholder="What it is, ingredients, sizing, care…"></textarea>
+    </div>
+    <div class="field" id="shop-f-options-wrap">
+      <label>Options (sizes, flavours…), each with its own stock</label>
+      <div id="shop-f-options"></div>
+      <button type="button" class="btn2" id="shop-f-add-option">+ Add option</button>
+      <div class="field-hint">Leave "Price if different" empty to use the main price. With options, stock is kept per option.</div>
+    </div>
+    <div class="field" id="shop-f-specs-wrap">
+      <label>Details table (weight, size, material…)</label>
+      <div id="shop-f-specs"></div>
+      <button type="button" class="btn2" id="shop-f-add-spec">+ Add detail</button>
+    </div>
+    <div class="field" id="shop-f-fulfil-wrap">
+      <label>How buyers get it</label>
+      <div><label><input type="checkbox" id="shop-f-pickup" checked> Collect at the gym</label></div>
+      <div><label><input type="checkbox" id="shop-f-delivery" checked> Delivery to the areas under Delivery</label></div>
     </div>
     <div class="field-row2">
       <div class="field" id="shop-f-price-wrap">
