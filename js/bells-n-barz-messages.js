@@ -60,16 +60,26 @@
   // (then bubbles get no reaction button).
   function messageListHtml(messages, meIsStaff, reactions, meId){
     if (!messages.length) return '<div class="empty-msg">No messages yet — say hello.</div>';
-    return messages.map(m => {
+    const X = window.bnbChatX;
+    return messages.map((m, i) => {
       const mine = m.sender_is_staff === meIsStaff;
       const who = m.sender_is_staff ? 'Staff' : 'Member';
-      return `<div class="msg-bubble ${mine ? 'mine' : 'theirs'}" data-msg-id="${escAttr(m.id)}">
-        <div class="msg-meta">${esc(who)} &middot; ${esc(fmtWhen(m.created_at))}</div>
-        ${m.body ? `<div class="msg-body">${esc(m.body)}</div>` : ''}
-        ${m.attachment && window.bnbAttach ? window.bnbAttach.bubbleHtml(m.attachment) : ''}
-        ${reactions && window.bnbReactions ? window.bnbReactions.bubbleExtrasHtml(reactions[m.id], meId) : ''}
+      const gone = X ? X.deletedHtml(m) : null;
+      // Unsend is only for the person who sent it, not their colleagues.
+      return (X ? X.dayHtml(messages[i - 1], m) : '') + `<div class="msg-bubble ${mine ? 'mine' : 'theirs'}" data-msg-id="${escAttr(m.id)}">
+        <div class="msg-meta">${esc(who)} &middot; ${esc(fmtWhen(m.created_at))}${X ? X.actionsHtml(m, m.sender_id === meId) : ''}</div>
+        ${X ? X.quoteHtml(m, messages, q => q.sender_is_staff ? 'Staff' : 'Member') : ''}
+        ${gone !== null ? gone : (m.body ? `<div class="msg-body">${esc(m.body)}</div>` : '')}
+        ${!gone && m.attachment && window.bnbAttach ? window.bnbAttach.bubbleHtml(m.attachment) : ''}
+        ${!gone && reactions && window.bnbReactions ? window.bnbReactions.bubbleExtrasHtml(reactions[m.id], meId) : ''}
       </div>`;
     }).join('');
+  }
+  // Replies (sql/142): the message being answered in each view.
+  let memberReply = null, staffReply = null, memberMsgs = [], staffMsgs = [];
+  function replyBar(id, reply){
+    const box = document.getElementById(id);
+    if (box && window.bnbChatX) box.innerHTML = window.bnbChatX.replyBarHtml(reply, q => q.sender_is_staff ? 'Staff' : 'the member');
   }
   // Reactions for a set of messages, grouped by message; null if the
   // table isn't there yet (sql/58).
@@ -89,7 +99,7 @@
   const staffAttach = { get: () => staffPending[selectedMemberId] || null,
                         set: v => { if (v) staffPending[selectedMemberId] = v; else delete staffPending[selectedMemberId]; } };
   // Upload a picked file (if any) and send; returns true when sent.
-  async function sendWithAttachment(sendBtn, body, state, memberId){
+  async function sendWithAttachment(sendBtn, body, state, memberId, replyId){
     const pending = state.get();
     if (!body && !pending) return false;
     const me = window.BNB_USERS && window.BNB_USERS.getSelf && window.BNB_USERS.getSelf();
@@ -102,13 +112,19 @@
       return false;
     };
     const args = { p_member_id: memberId, p_body: body };
+    if (replyId) args.p_reply_to = replyId;
     if (pending){
       sendBtn.textContent = 'Uploading…';
       try { args.p_attachment = await window.bnbAttach.upload(pending, me.id); }
       catch(err){ console.error('Upload failed:', err); return fail((err && err.message) || 'Could not upload that file — check your connection and try again.'); }
     }
     const { error } = await bnbClient.rpc('send_message', args);
-    if (error){ console.error('Supabase send_message failed:', error); return fail(error.message || 'Could not send — check your connection and try again.'); }
+    if (error){
+      console.error('Supabase send_message failed:', error);
+      // The message stays in the box, so Send tries again.
+      return fail(!navigator.onLine || /fetch|network/i.test(error.message || '') ? 'Not sent: no connection. Your message is still here; tap Send to try again.'
+        : (error.message || 'Could not send — check your connection and try again.'));
+    }
     sendBtn.disabled = false; sendBtn.textContent = label;
     state.set(null);
     return true;
@@ -167,13 +183,24 @@
       }
     }
 
+    memberMsgs = messages;
+    // "Usually replies within …" from the member's coach (sql/142), and mute.
+    const X = window.bnbChatX;
+    const muted = X && thread ? await X.isMuted('coach:' + thread.id) : false;
+    let replyTime = '';
+    if (me.trainerId){
+      const { data: cp } = await bnbClient.from('coach_profiles').select('*').eq('user_id', me.trainerId).maybeSingle();
+      if (cp && cp.reply_time) replyTime = 'Your coach usually replies ' + cp.reply_time + '.';
+    }
+    if (seq !== memberRenderSeq) return;
     memberBody.innerHTML = `
       <div class="day-head"><h2>Messages — Staff</h2></div>
-      <div class="day-focus">A direct line to your coaches and admin — any staff member can see and reply here.</div>
-      ${messages.length ? '<div style="text-align:right;margin-bottom:6px;"><button type="button" class="btn2" id="msg-member-clear">Clear chat</button></div>' : ''}
+      <div class="day-focus">A direct line to your coaches and admin — any staff member can see and reply here.${replyTime ? ' ' + esc(replyTime) : ''}</div>
+      <div class="cx-head">${X && thread ? X.muteButtonHtml(muted) : ''}${messages.length ? '<button type="button" class="btn2" id="msg-member-clear">Clear chat</button>' : ''}</div>
       <div class="msg-thread" id="msg-member-thread">${messageListHtml(messages, false, memberReactions, me.id)}</div>
       ${receiptLineHtml('msg-member-receipt')}
       ${typingLineHtml('msg-member-typing')}
+      <div id="msg-member-replybar"></div>
       ${window.bnbAttach ? window.bnbAttach.pendingHtml('msg-member') : ''}
       <div class="msg-compose">
         ${window.bnbAttach ? window.bnbAttach.composeExtrasHtml('msg-member') : ''}
@@ -207,8 +234,16 @@
         if (!fresh || !memberReactions) return;
         memberReactions[messageId] = fresh[messageId] || [];
         window.bnbReactions.redraw(memberBody, messageId, memberReactions[messageId], me.id);
-      });
+      },
+      () => renderMemberView());
     showReceipt('msg-member-receipt', receipt, 'Seen by staff');
+    if (X){
+      X.attach(memberBody, { kind: () => 'coach', messages: () => memberMsgs, nameOf: q => q.sender_is_staff ? 'Staff' : 'You',
+        setReply: m => { memberReply = m || null; replyBar('msg-member-replybar', memberReply); }, refresh: () => renderMemberView(),
+        sent: () => { if (memberTyping) memberTyping.sent(); } });
+      if (thread) X.wireMute(memberBody, 'coach:' + thread.id, () => renderMemberView());
+    }
+    replyBar('msg-member-replybar', memberReply);
     if (memberTyping && markedAt !== undefined) memberTyping.read('member', markedAt);
     if (draft && draft.text){
       input.value = draft.text;
@@ -217,8 +252,9 @@
 
     if (window.bnbAttach){ window.bnbAttach.wire('msg-member', memberAttach); window.bnbAttach.fill(memberBody); }
     sendBtn.addEventListener('click', async () => {
-      if (!await sendWithAttachment(sendBtn, input.value.trim(), memberAttach, null)) return;
-      if (memberTyping) memberTyping.stop('member');
+      if (!await sendWithAttachment(sendBtn, input.value.trim(), memberAttach, null, memberReply && memberReply.id)) return;
+      memberReply = null;
+      if (memberTyping){ memberTyping.stop('member'); memberTyping.sent(); }
       input.value = '';
       renderMemberView();
     });
@@ -283,6 +319,7 @@
         if (error) { console.error('Supabase load messages failed:', error); return; }
         if (seq !== staffRenderSeq) return;
         messages = data || [];
+        staffMsgs = messages;
         staffReactions = await loadReactions(messages.map(m => m.id));
         if (seq !== staffRenderSeq) return;
         const last = messages[messages.length - 1];
@@ -295,10 +332,15 @@
       // Compose box shows even with no existing thread yet — lets staff
       // proactively start a conversation (e.g. via the Roster "Message"
       // button) rather than only replying to members who already wrote in.
+      const openT = (threads || []).find(t => t.member_id === selectedMemberId);
+      const mutedStaff = window.bnbChatX && openT ? await window.bnbChatX.isMuted('coach:' + openT.id) : false;
+      if (seq !== staffRenderSeq) return;
       detailHtml = `
+        <div class="cx-head">${window.bnbChatX && openT ? window.bnbChatX.muteButtonHtml(mutedStaff) : ''}</div>
         <div class="msg-thread" id="msg-staff-thread">${messageListHtml(messages, true, staffReactions, me.id)}</div>
         ${receiptLineHtml('msg-staff-receipt')}
         ${typingLineHtml('msg-staff-typing')}
+        <div id="msg-staff-replybar"></div>
         ${window.bnbAttach ? window.bnbAttach.pendingHtml('msg-staff') : ''}
         <div class="msg-compose">
           ${window.bnbAttach ? window.bnbAttach.composeExtrasHtml('msg-staff') : ''}
@@ -318,6 +360,7 @@
     staffBody.querySelectorAll('.msg-thread-row').forEach(row => {
       row.addEventListener('click', () => {
         selectedMemberId = row.getAttribute('data-member-id');
+        staffReply = null;
         renderStaffView();
       });
     });
@@ -333,8 +376,16 @@
         if (!fresh || !staffReactions) return;
         staffReactions[messageId] = fresh[messageId] || [];
         window.bnbReactions.redraw(staffBody, messageId, staffReactions[messageId], me.id);
-      });
+      },
+      () => renderStaffView());
     showReceipt('msg-staff-receipt', receipt, 'Seen');
+    if (window.bnbChatX){
+      window.bnbChatX.attach(staffBody, { kind: () => 'coach', messages: () => staffMsgs, nameOf: q => q.sender_is_staff ? 'Staff' : nameFor(selectedMemberId),
+        setReply: m => { staffReply = m || null; replyBar('msg-staff-replybar', staffReply); }, refresh: () => renderStaffView(),
+        sent: () => { if (staffTyping) staffTyping.sent(); } });
+      if (openThread) window.bnbChatX.wireMute(staffBody, 'coach:' + openThread.id, () => renderStaffView());
+    }
+    replyBar('msg-staff-replybar', staffReply);
     if (staffTyping && markedAt !== undefined) staffTyping.read('staff', markedAt);
 
     const newInput = document.getElementById('msg-staff-input');
@@ -348,8 +399,9 @@
       const input = document.getElementById('msg-staff-input');
       if (window.bnbAttach){ window.bnbAttach.wire('msg-staff', staffAttach); window.bnbAttach.fill(staffBody); }
       sendBtn.addEventListener('click', async () => {
-        if (!await sendWithAttachment(sendBtn, input.value.trim(), staffAttach, selectedMemberId)) return;
-        if (staffTyping) staffTyping.stop('staff');
+        if (!await sendWithAttachment(sendBtn, input.value.trim(), staffAttach, selectedMemberId, staffReply && staffReply.id)) return;
+        staffReply = null;
+        if (staffTyping){ staffTyping.stop('staff'); staffTyping.sent(); }
         input.value = '';
         renderStaffView();
       });

@@ -74,15 +74,23 @@
   // conversation's reactions table isn't there yet (no ☺ button then).
   function messageListHtml(messages, meId, nameOf, reactions){
     if (!messages.length) return '<div class="empty-msg">No messages yet — say hello.</div>';
-    return messages.map(m => {
-      if (!m.sender_id) return `<div class="msg-system">${esc(m.body)}</div>`;
+    const X = window.bnbChatX;
+    const quoteName = q => q.sender_id === meId ? 'You' : nameOf(q.sender_id);
+    return messages.map((m, i) => {
+      const day = X ? X.dayHtml(messages[i - 1], m) : '';
+      if (!m.sender_id) return day + `<div class="msg-system">${esc(m.body)}</div>`;
       const mine = m.sender_id === meId;
       const who = mine ? 'You' : nameOf(m.sender_id);
-      return `<div class="msg-bubble ${mine ? 'mine' : 'theirs'}" data-msg-id="${escAttr(m.id)}">
-        <div class="msg-meta">${esc(who)} &middot; ${esc(fmtWhen(m.created_at))}<button type="button" class="msg-hide-link" data-msg-hide="${escAttr(m.id)}" title="Delete for me">Delete</button></div>
-        ${m.body ? `<div class="msg-body">${esc(m.body)}</div>` : ''}
-        ${m.attachment && window.bnbAttach ? window.bnbAttach.bubbleHtml(m.attachment) : ''}
-        ${reactions && window.bnbReactions ? window.bnbReactions.bubbleExtrasHtml(reactions[m.id], meId) : ''}
+      // Someone I blocked, in a group: folded away (sql/142).
+      if (!mine && sel && sel.kind === 'group' && blockedSet && blockedSet.has(m.sender_id))
+        return day + `<div class="msg-bubble theirs msg-blocked" data-msg-id="${escAttr(m.id)}"><div class="msg-body msg-deleted">Message from someone you blocked</div></div>`;
+      const gone = X ? X.deletedHtml(m) : null;
+      return day + `<div class="msg-bubble ${mine ? 'mine' : 'theirs'}" data-msg-id="${escAttr(m.id)}">
+        <div class="msg-meta">${esc(who)} &middot; ${esc(fmtWhen(m.created_at))}${X ? X.actionsHtml(m, mine) : ''}<button type="button" class="msg-hide-link" data-msg-hide="${escAttr(m.id)}" title="Delete for me">Delete</button></div>
+        ${X ? X.quoteHtml(m, messages, quoteName) : ''}
+        ${gone !== null ? gone : (m.body ? `<div class="msg-body">${esc(m.body)}</div>` : '')}
+        ${!gone && m.attachment && window.bnbAttach ? window.bnbAttach.bubbleHtml(m.attachment) : ''}
+        ${!gone && reactions && window.bnbReactions ? window.bnbReactions.bubbleExtrasHtml(reactions[m.id], meId) : ''}
       </div>`;
     }).join('');
   }
@@ -118,6 +126,10 @@
   //   { kind: 'dm', userId, name, threadId }   (threadId null until the first message)
   //   { kind: 'group', groupId, name }
   let sel = null;
+  let replyTo = null;          // the message being replied to (sql/142)
+  let openMessages = [];       // the open conversation's messages (for replies)
+  let blockedSet = null;       // people I've blocked
+  let mutedOpen = false;       // the open conversation is muted
   let receipt = null;          // see showReceipt()
   let reactions = null;        // reactions for the open conversation
   let members = [];            // open group's members [{user_id, full_name, role, read_at}]
@@ -127,6 +139,7 @@
   const attachState = { get: () => pendingFiles[convKey(sel)] || null,
                         set: v => { const k = convKey(sel); if (v) pendingFiles[k] = v; else delete pendingFiles[k]; } };
 
+  function muteKey(){ return !sel ? null : sel.kind === 'group' ? 'grp:' + sel.groupId : (sel.threadId ? 'dm:' + sel.threadId : null); }
   function convKey(s){ return !s ? null : s.kind === 'dm' ? 'dm-user:' + s.userId : 'grp:' + s.groupId; }
   function memberName(id){ const m = members.find(x => x.user_id === id); return m ? m.full_name : 'Former member'; }
 
@@ -148,6 +161,7 @@
     return row.kind === 'dm' ? window.bnbDmIsUnread(row.t, meId) : window.bnbDmIsUnread(window.bnbGroupAsThread(row.g), meId);
   }
   function selectRow(row){
+    replyTo = null;
     if (!row){ sel = null; return; }
     sel = row.kind === 'dm'
       ? { kind: 'dm', userId: row.t.other_user_id, name: row.t.other_user_name, threadId: row.t.thread_id }
@@ -176,6 +190,11 @@
 
     if (!await loadLists()) return;
     if (seq !== renderSeq) return; // a newer render started meanwhile
+    if (window.bnbChatX){
+      blockedSet = await window.bnbChatX.blocked();
+      mutedOpen = await window.bnbChatX.isMuted(muteKey());
+      if (seq !== renderSeq) return;
+    }
     lastSignature = signatureOf();
 
     // Deep link: a "Message" button elsewhere in the app opens a DM with
@@ -229,12 +248,16 @@
         }
       }
       const otherName = sel.name;
+      openMessages = messages;
+      const iBlocked = blockedSet && blockedSet.has(sel.userId);
       detailHtml = `
-        ${clearChatHtml(messages.map(m => m.id))}
+        <div class="cx-head">${sel.threadId && window.bnbChatX ? window.bnbChatX.muteButtonHtml(mutedOpen) : ''}
+          ${window.bnbChatX && !sel.isStaff ? `<button type="button" class="btn2 small" id="cx-block">${iBlocked ? 'Unblock' : 'Block'}</button>` : ''}
+          ${clearChatHtml(messages.map(m => m.id))}</div>
         <div class="msg-thread" id="inbox-thread">${messageListHtml(messages, me.id, () => otherName, reactions)}</div>
         ${receiptLineHtml('inbox-receipt')}
         ${typingLineHtml('inbox-typing')}
-        ${composeHtml('Message ' + sel.name + '...')}
+        ${iBlocked ? `<div class="admin-notice">You blocked ${esc(otherName)}. Unblock them to send a message.</div>` : composeHtml('Message ' + sel.name + '...', me.id, n => n === me.id ? 'You' : otherName)}
       `;
     } else if (sel && sel.kind === 'group'){
       const [msgs, mem] = await Promise.all([
@@ -258,13 +281,14 @@
         if (g) g.unread = false;
         markedReadAt = g ? g.updated_at : null;
       }
+      openMessages = messages;
       detailHtml = `
         ${groupHeaderHtml(me, keepRename)}
-        ${clearChatHtml(messages.map(m => m.id))}
+        <div class="cx-head">${window.bnbChatX ? window.bnbChatX.muteButtonHtml(mutedOpen) : ''}${clearChatHtml(messages.map(m => m.id))}</div>
         <div class="msg-thread" id="inbox-thread">${messageListHtml(messages, me.id, memberName, reactions)}</div>
         ${receiptLineHtml('inbox-receipt')}
         ${typingLineHtml('inbox-typing')}
-        ${composeHtml('Message ' + sel.name + '...')}
+        ${composeHtml('Message ' + sel.name + '...', me.id, memberName)}
       `;
     }
 
@@ -287,6 +311,7 @@
           <p class="field-hint">Search for anyone — a member, trainer, or admin — to start a new conversation.</p>
           <input type="text" id="inbox-search-input" placeholder="Search people by name…" autocomplete="off">
           <div id="inbox-search-results"></div>
+          ${window.bnbChatX ? '<input type="search" id="inbox-msg-search" placeholder="Search your messages…" autocomplete="off" aria-label="Search your messages"><div id="inbox-msg-results" class="cx-hits"></div>' : ''}
         </div>
         ${groupsAvailable ? '<button type="button" class="btn2 primary" id="grp-new-btn">👥 New group</button>' : ''}
       </div>
@@ -344,17 +369,55 @@
         if (!fresh || !reactions) return;
         reactions[messageId] = fresh[messageId] || [];
         window.bnbReactions.redraw(body, messageId, reactions[messageId], me.id);
-      });
+      },
+      () => renderInbox());
     showReceipt('inbox-receipt', receipt);
     if (typing && markedReadAt !== undefined) typing.read('user', markedReadAt);
     if (window.bnbAttach) window.bnbAttach.fill(body);
 
+    // Reply / unsend / report / photos, mute, block and message search (sql/142).
+    const X = window.bnbChatX;
+    if (X){
+      X.attach(body, { kind: () => sel && sel.kind === 'group' ? 'group' : 'dm', messages: () => openMessages,
+        nameOf: m => m.sender_id === me.id ? 'You' : (sel && sel.kind === 'group' ? memberName(m.sender_id) : sel ? sel.name : ''),
+        setReply: m => { replyTo = m || null; drawReplyBar(); }, refresh: () => renderInbox(), sent: () => { if (typing) typing.sent(); } });
+      X.wireMute(body, muteKey(), () => renderInbox());
+      const blockBtn = document.getElementById('cx-block');
+      if (blockBtn) blockBtn.onclick = async () => { if (await X.setBlocked(sel.userId, sel.name, !(blockedSet && blockedSet.has(sel.userId)))) renderInbox(); };
+      const ms = document.getElementById('inbox-msg-search');
+      if (ms){
+        if (msgSearchQ){ ms.value = msgSearchQ; X.search(msgSearchQ, document.getElementById('inbox-msg-results'), openHit); }
+        ms.addEventListener('input', () => { msgSearchQ = ms.value; X.search(ms.value, document.getElementById('inbox-msg-results'), openHit); });
+      }
+    }
+    drawReplyBar();
     wireCompose();
+  }
+  let msgSearchQ = '';
+  // A search hit opens its chat: a DM (conv_id is the other person), a group, or coach Messages.
+  function openHit(r){
+    msgSearchQ = '';
+    if (r.kind === 'coach'){ if (typeof window.switchTab === 'function') window.switchTab('messages'); return; }
+    if (r.kind === 'group'){
+      const g = groupCache.find(x => x.group_id === r.conv_id);
+      if (g) sel = { kind: 'group', groupId: g.group_id, name: g.name };
+    } else {
+      const t = dmCache.find(x => x.other_user_id === r.conv_id);
+      if (t) sel = { kind: 'dm', userId: t.other_user_id, name: t.other_user_name, threadId: t.thread_id };
+    }
+    replyTo = null; groupForm = null;
+    renderInbox();
+  }
+  function drawReplyBar(){
+    const box = document.getElementById('inbox-replybar');
+    if (!box || !window.bnbChatX) return;
+    const me = selfUser();
+    box.innerHTML = window.bnbChatX.replyBarHtml(replyTo, m => m.sender_id === (me && me.id) ? 'yourself' : (sel && sel.kind === 'group' ? memberName(m.sender_id) : sel ? sel.name : ''));
   }
 
   function composeHtml(placeholder){
     const att = window.bnbAttach;
-    return `${att ? att.pendingHtml('inbox') : ''}<div class="msg-compose">
+    return `<div id="inbox-replybar"></div>${att ? att.pendingHtml('inbox') : ''}<div class="msg-compose">
       ${att ? att.composeExtrasHtml('inbox') : ''}
       <textarea class="msg-input" id="inbox-input" placeholder="${escAttr(placeholder)}"></textarea>
       <button class="weight-submit" id="inbox-send" type="button">Send</button>
@@ -384,15 +447,19 @@
       }
       const args = sel.kind === 'group' ? { p_group_id: sel.groupId, p_body: text } : { p_recipient_id: sel.userId, p_body: text };
       if (attachment) args.p_attachment = attachment;
+      if (replyTo) args.p_reply_to = replyTo.id;
       const { error } = await bnbClient.rpc(sel.kind === 'group' ? 'send_group_message' : 'send_direct_message', args);
       sendBtn.disabled = false; sendBtn.textContent = label;
       if (error){
         console.error('Supabase send failed:', error);
-        toast(error.message || 'Could not send — check your connection and try again.');
+        // The message stays in the box, so Send tries again.
+        toast(!navigator.onLine || /fetch|network/i.test(error.message || '') ? 'Not sent: no connection. Your message is still here; tap Send to try again.'
+          : (error.message || 'Could not send — check your connection and try again.'));
         return;
       }
       attachState.set(null);
-      if (typing) typing.stop('user');
+      replyTo = null;
+      if (typing){ typing.stop('user'); typing.sent(); }
       input.value = '';
       renderInbox();
     });

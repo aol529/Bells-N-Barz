@@ -159,7 +159,7 @@ document.querySelectorAll('table').forEach(t => {
 
 /* ---------------- TAB SWITCHING ---------------- */
 const plates = document.querySelectorAll('.plate');
-const tabLabels = {overview:'Overview', mon:'Monday', tue:'Tuesday', wed:'Wednesday', thu:'Thursday', fri:'Friday', sat:'Saturday', sun:'Sunday', appendix:'Appendix', log:'Log', tools:'Tools', session:'Session Log', glance:'Exercise Glance', coach:'Coach', schedule:'Booking', billing:'Billing', me:'Me', accountability:'My Teams', messages:'Messages', reports:'Reports', content:'Content', switchboard:'Switchboard', 'gym-details':'Gym details', parking:'Parking', myshop:'My shop'};
+const tabLabels = {overview:'Overview', mon:'Monday', tue:'Tuesday', wed:'Wednesday', thu:'Thursday', fri:'Friday', sat:'Saturday', sun:'Sunday', appendix:'Appendix', log:'Log', tools:'Tools', session:'Session Log', glance:'Exercise Glance', coach:'Coach', schedule:'Booking', billing:'Billing', me:'Me', accountability:'My Teams', messages:'Messages', reports:'Reports', content:'Content', switchboard:'Switchboard', 'gym-details':'Gym details', 'chat-reports':'Chat reports', parking:'Parking', myshop:'My shop'};
 
 /* ---------------- MANUAL SECTION HIGHLIGHT ---------------- */
 // The top-level MANUAL button shares data-tab="overview" with the side-rack's own
@@ -177,12 +177,12 @@ const manualTabs = ['overview','mon','tue','wed','thu','fri','sat','sun','append
 const navMemberBtn = document.getElementById('nav-member-btn');
 const navAdminBtn = document.getElementById('nav-admin-btn');
 const memberSectionTabs = ['session','me','leaderboard','wall','accountability','messages','schedule'];
-const adminSectionTabs = ['billing', 'users', 'sessions', 'reports', 'content', 'edit-blog', 'edit-shop', 'edit-library', 'edit-gallery', 'gym-details', 'switchboard', 'backdrops', 'parking'];
+const adminSectionTabs = ['billing', 'users', 'sessions', 'reports', 'content', 'edit-blog', 'edit-shop', 'edit-library', 'edit-gallery', 'gym-details', 'chat-reports', 'switchboard', 'backdrops', 'parking'];
 // Clicking the rack's MEMBER/ADMIN pill should land on that page's default
 // sub-tab, not a page of its own — so 'member'/'admin' are aliases, resolved
 // before anything else runs.
 const TAB_ALIASES = { member: 'session', admin: 'billing' };
-const NESTED_TAB_PARENT = { session: 'tab-member', me: 'tab-member', leaderboard: 'tab-member', wall: 'tab-member', accountability: 'tab-member', messages: 'tab-member', myshop: 'tab-member', schedule: 'tab-member', billing: 'tab-admin', users: 'tab-admin', sessions: 'tab-admin', reports: 'tab-admin', content: 'tab-admin', 'edit-blog': 'tab-admin', 'edit-shop': 'tab-admin', 'edit-library': 'tab-admin', 'edit-gallery': 'tab-admin', switchboard: 'tab-admin', 'gym-details': 'tab-admin', backdrops: 'tab-admin', parking: 'tab-admin' };
+const NESTED_TAB_PARENT = { session: 'tab-member', me: 'tab-member', leaderboard: 'tab-member', wall: 'tab-member', accountability: 'tab-member', messages: 'tab-member', myshop: 'tab-member', schedule: 'tab-member', billing: 'tab-admin', users: 'tab-admin', sessions: 'tab-admin', reports: 'tab-admin', content: 'tab-admin', 'edit-blog': 'tab-admin', 'edit-shop': 'tab-admin', 'edit-library': 'tab-admin', 'edit-gallery': 'tab-admin', switchboard: 'tab-admin', 'gym-details': 'tab-admin', 'chat-reports': 'tab-admin', backdrops: 'tab-admin', parking: 'tab-admin' };
 
 /* ---------------- WEEKDAY DROPDOWN (phone-width stand-in for the Mon–Sun plates) ---------------- */
 const weekdayDropdown = document.getElementById('weekday-dropdown');
@@ -247,7 +247,7 @@ const TAB_TITLES = {
   overview: 'Training Manual', mon: 'Training Manual', tue: 'Training Manual',
   wed: 'Training Manual', thu: 'Training Manual', fri: 'Training Manual', sun: 'Training Manual', sat: 'Training Manual',
   appendix: 'Appendix', glance: 'At a Glance', points: 'How Points Work',
-  schedule: 'Booking', coach: 'Coach', billing: 'Billing', users: 'Members — Admin', sessions: 'Sessions — Admin', reports: 'Reports — Admin', content: 'Content — Admin', 'edit-blog': 'Blog — Admin', 'edit-shop': 'Shop — Admin', 'edit-library': 'Library — Admin', 'edit-gallery': 'Gallery — Admin', switchboard: 'Switchboard — Admin', 'gym-details': 'Gym details — Admin', backdrops: 'Backgrounds — Admin', parking: 'Parking — Admin',
+  schedule: 'Booking', coach: 'Coach', billing: 'Billing', users: 'Members — Admin', sessions: 'Sessions — Admin', reports: 'Reports — Admin', content: 'Content — Admin', 'edit-blog': 'Blog — Admin', 'edit-shop': 'Shop — Admin', 'edit-library': 'Library — Admin', 'edit-gallery': 'Gallery — Admin', switchboard: 'Switchboard — Admin', 'gym-details': 'Gym details — Admin', 'chat-reports': 'Chat reports — Admin', backdrops: 'Backgrounds — Admin', parking: 'Parking — Admin',
   session: 'Live Session Log', tools: 'Tools', 'member-preview': 'Member Area', me: 'Me', accountability: 'My Teams', leaderboard: 'Leaderboard', wall: 'Wall', messages: 'Messages', inbox: 'Inbox', myshop: 'My shop'
 };
 
@@ -431,6 +431,7 @@ function switchTab(rawTab, scrollTop){
   // Switchboard: a switch may have been flipped on another device.
   if (tab === 'switchboard' && typeof window.bnbSwitchboardOnTabShown === 'function') window.bnbSwitchboardOnTabShown();
   if (tab === 'gym-details' && typeof window.bnbGymDetailsOnTabShown === 'function') window.bnbGymDetailsOnTabShown();
+  if (tab === 'chat-reports' && typeof window.bnbChatReportsOnTabShown === 'function') window.bnbChatReportsOnTabShown();
   // Parking: cars come and go all day.
   // Backgrounds: an admin may have swapped a picture on another device.
   if (tab === 'backdrops' && typeof window.bnbBackdropsOnTabShown === 'function') window.bnbBackdropsOnTabShown();
@@ -2164,7 +2165,7 @@ createIntervalTimer(
 window.bnbTyping = function(){
   const SEND_EVERY = 2000;  // at most one "typing" signal per 2s while typing
   const SHOW_FOR = 5000;    // hide if nothing heard for 5s (never gets stuck)
-  let ch = null, key = null, meId = null, onUpdate = null, onReadCb = null, onReactCb = null, clearTimer = null, lastSent = 0, current = null;
+  let ch = null, key = null, meId = null, onUpdate = null, onReadCb = null, onReactCb = null, onMsgCb = null, clearTimer = null, lastSent = 0, current = null;
   function set(who){
     current = who;
     clearTimeout(clearTimer);
@@ -2177,10 +2178,13 @@ window.bnbTyping = function(){
   return {
     // Call after every render: same conversation keeps the channel and
     // just re-applies the current state to the freshly drawn page.
-    join(newKey, myId, cb, readCb, reactCb){
+    // msgCb: someone sent, unsent or changed a message here (sql/142):
+    // the view refetches straight away instead of waiting for its refresh.
+    join(newKey, myId, cb, readCb, reactCb, msgCb){
       onUpdate = cb;
       onReadCb = readCb || null;
       onReactCb = reactCb || null;
+      onMsgCb = msgCb || null;
       if (newKey && newKey === key && ch){ cb(current); return; }
       this.leave();
       if (!newKey) return;
@@ -2194,6 +2198,11 @@ window.bnbTyping = function(){
       ch.on('broadcast', { event: 'react' }, ({ payload }) => {
         if (!payload || payload.uid === meId) return;
         if (onReactCb) onReactCb(payload.messageId);
+      });
+      ch.on('broadcast', { event: 'msg' }, ({ payload }) => {
+        if (!payload || payload.uid === meId) return;
+        set(null); // they sent it, so they've stopped typing
+        if (onMsgCb) onMsgCb(payload);
       });
       ch.on('broadcast', { event: 'read' }, ({ payload }) => {
         if (!payload || payload.uid === meId) return;
@@ -2221,6 +2230,10 @@ window.bnbTyping = function(){
       if (!ch) return;
       const at = new Date(Math.max(Date.now(), lastMessageAt ? new Date(lastMessageAt).getTime() : 0)).toISOString();
       ch.send({ type: 'broadcast', event: 'read', payload: { uid: meId, role, at } });
+    },
+    // "I sent (or unsent) a message": only the sender's id goes out, never the text.
+    sent(){
+      if (ch) ch.send({ type: 'broadcast', event: 'msg', payload: { uid: meId } });
     },
     reacted(messageId){
       if (ch) ch.send({ type: 'broadcast', event: 'react', payload: { uid: meId, messageId } });

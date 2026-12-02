@@ -103,10 +103,12 @@ const BNB_MODULES = {
   billing:      { file: 'js/bells-n-barz-billing.js' },
   migrate:      { file: 'js/bells-n-barz-migrate.js' },
   accountability: { file: 'js/bells-n-barz-accountability.js' },
-  messages:     { file: 'js/bells-n-barz-messages.js' },
+  // Reply, unsend, report, mute, block, search and photos for both chats (sql/142).
+  chatExtras:   { file: 'js/bells-n-barz-chat-extras.js' },
+  messages:     { file: 'js/bells-n-barz-messages.js', deps: ['chatExtras'] },
   // Coach > Scheduled: staff-written notices on a schedule (sql/118).
   scheduled:    { file: 'js/bells-n-barz-scheduled.js' },
-  inbox:        { file: 'js/bells-n-barz-inbox.js' },
+  inbox:        { file: 'js/bells-n-barz-inbox.js', deps: ['chatExtras'] },
   // Meal Plan loads its data layer, the diets module and each diet first.
   mealplanStore: { file: 'js/bells-n-barz-mealplan-store.js', deps: ['targets'] },
   diets:        { file: 'js/bells-n-barz-diets.js', deps: ['mealplanStore'] },

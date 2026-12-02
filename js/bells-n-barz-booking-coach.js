@@ -1367,11 +1367,13 @@
     const ini = name.split(/\s+/).filter(Boolean).slice(0, 2).map(w=> w[0].toUpperCase()).join('');
     return '<span class="coach-avatar" style="--av:' + size + 'px">' + (url ? '<img src="' + esc(url) + '" alt="" loading="lazy">' : esc(ini || '?')) + '</span>';
   }
+  let hasReplyTime = false; // the reply_time column (sql/142)
   async function refreshCoachProfiles(){
-    const { data, error } = await bnbClient.from('coach_profiles').select('user_id, bio, specialties');
+    const { data, error } = await bnbClient.from('coach_profiles').select('*');
     if (error) return; // before sql/65, or signed out — profiles just don't show
     coachProfiles = {};
-    (data || []).forEach(r=>{ coachProfiles[r.user_id] = { bio: r.bio || '', specialties: r.specialties || [] }; });
+    hasReplyTime = !(await bnbClient.from('coach_profiles').select('reply_time').limit(1)).error;
+    (data || []).forEach(r=>{ coachProfiles[r.user_id] = { bio: r.bio || '', specialties: r.specialties || [], reply_time: r.reply_time || '' }; });
     renderBody();
   }
   function coachProfileCardHtml(id){
@@ -1590,6 +1592,13 @@
     let html = '<div class="admin-notice">This is what members see when they pick you in Book a Trainer. Your photo is your account photo.</div>';
     html += '<div class="coach-profile-edit"><div class="field"><label for="coach-prof-specialties">Specialties (comma-separated, up to 12)</label><input type="text" id="coach-prof-specialties" maxlength="300" placeholder="e.g. Strength, Mobility, Pre/postnatal" value="' + esc(prof.specialties.join(', ')) + '"></div>';
     html += '<div class="field"><label for="coach-prof-bio">Bio</label><textarea id="coach-prof-bio" rows="5" maxlength="800" placeholder="A few lines about you and how you coach">' + esc(prof.bio) + '</textarea><div class="field-hint"><span id="coach-prof-count">' + prof.bio.length + '</span>/800</div></div>';
+    // "Usually replies within …" under your name in members' chat (sql/142).
+    if (hasReplyTime){
+      const RT = ['', 'within an hour', 'within a few hours', 'the same day', 'within a day', 'within 2 days'];
+      html += '<div class="field"><label for="coach-prof-reply">How quickly you usually reply to messages</label><select id="coach-prof-reply">' +
+        RT.map(function(v){ return '<option value="' + esc(v) + '"' + ((prof.reply_time || '') === v ? ' selected' : '') + '>' + (v ? 'Usually ' + esc(v) : 'Don\'t show') + '</option>'; }).join('') +
+        '</select><div class="field-hint">Members see this in chat, so they know what to expect.</div></div>';
+    }
     html += '<div class="crud-actions" style="padding:0;"><button class="btn2 primary" id="coach-prof-save">Save Profile</button></div></div>';
     html += '<div class="section-sub-head"><h3>Preview</h3></div>' + coachProfileCardHtml(selfTrainerId);
     return html;
@@ -1597,9 +1606,12 @@
   async function saveCoachProfile(){
     const specialties = document.getElementById('coach-prof-specialties').value.split(',').map(t=> t.trim()).filter(Boolean).slice(0, 12).map(t=> t.slice(0, 40));
     const bio = document.getElementById('coach-prof-bio').value.trim().slice(0, 800);
-    const { error } = await bnbClient.from('coach_profiles').upsert([{ user_id: selfTrainerId, bio, specialties, updated_at: new Date().toISOString() }]);
+    const row = { user_id: selfTrainerId, bio, specialties, updated_at: new Date().toISOString() };
+    const rt = document.getElementById('coach-prof-reply');
+    if (rt) row.reply_time = rt.value;
+    const { error } = await bnbClient.from('coach_profiles').upsert([row]);
     if (error){ toast(error.message || 'Could not save your profile.'); return; }
-    coachProfiles[selfTrainerId] = { bio, specialties };
+    coachProfiles[selfTrainerId] = { bio, specialties, reply_time: rt ? rt.value : '' };
     toast('Profile saved.');
     renderCoachBody();
   }
