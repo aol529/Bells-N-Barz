@@ -6,7 +6,7 @@
 (function(){
   const I = window.BNB_SHOP_INT;
   if (!I) return;
-  const { productToRow, saveProductFile, productsSync, saveProducts, TYPE_LABELS, money, moneyText, esc, shopToast, scrollBelowHeaders, renderCatalog, setOrderStatus, refreshZones, renderMyOrders, fulfilmentText, ORDER_STATUS_LABELS } = I;
+  const { productToRow, gymRows, sellerName, refreshProductsFromSupabase, saveProductFile, productsSync, saveProducts, TYPE_LABELS, money, moneyText, esc, shopToast, scrollBelowHeaders, renderCatalog, setOrderStatus, refreshZones, renderMyOrders, fulfilmentText, ORDER_STATUS_LABELS } = I;
 
   /* ---------------- ADMIN CRUD ---------------- */
   function statusPillHtml(active){
@@ -25,12 +25,17 @@
     const admin = isAdmin();
     document.getElementById('shop-admin-only-note').style.display = admin ? 'none' : '';
     document.getElementById('shop-new-product-btn').style.display = admin ? '' : 'none';
+    // Approvals, Sellers, Payouts and Agreements are for admins only.
+    document.querySelectorAll('#shop-admin-subtabs [data-admin-only]').forEach(function(c){ c.style.display = admin ? '' : 'none'; });
+    if (admin) countApprovals();
     const tbody = document.getElementById('shop-admin-tbody');
-    if (!I.products.length){
+    // The gym's own products. Retailers' products are in Approvals.
+    const mine = gymProducts();
+    if (!mine.length){
       tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:30px 0; color:var(--muted);">No products yet — add your first one above.</td></tr>';
       return;
     }
-    tbody.innerHTML = I.products.map(function(p){
+    tbody.innerHTML = mine.map(function(p){
       const secondary = p.type === 'package' ? (p.credits||0) + ' credits'
         : p.type === 'digital' ? ((p.fileUrl && p.fileUrl.trim()) ? 'Link set' : 'Link not set')
         : (p.stock||0) + ' in stock';
@@ -51,6 +56,19 @@
   }
 
   let editingProductId = null;
+  // Sellers' products and changes waiting for approval (sql/128).
+  let countingApprovals = null;
+  function countApprovals(){
+    if (countingApprovals) return;
+    countingApprovals = Promise.all([
+      bnbClient.from('products').select('id', { count: 'exact', head: true }).not('retailer_id', 'is', null).eq('status', 'pending'),
+      bnbClient.from('product_changes').select('product_id', { count: 'exact', head: true }).not('submitted_at', 'is', null)
+    ]).then(function(r){
+      const n = (r[0].count || 0) + (r[1].count || 0), el = document.getElementById('shop-admin-approvals-count');
+      if (el && !r[0].error && !r[1].error) el.textContent = n ? n + ' waiting' : '';
+    }).finally(function(){ setTimeout(function(){ countingApprovals = null; }, 30000); });
+  }
+  function gymProducts(){ return I.products.filter(function(p){ return !p.retailerId; }); }
 
   function syncFieldsForType(){
     const type = document.getElementById('shop-f-type').value;
@@ -155,7 +173,8 @@
       }
       return '<tr>' +
         '<td>' + esc(o.buyerName) + '<div class="field-hint">' + esc(o.buyerEmail) + '</div></td>' +
-        '<td>' + esc(o.productName) + '<div class="field-hint">' + esc(fulfilmentText(o)) +
+        '<td>' + esc(o.productName) + (o.optionLabel ? ' (' + esc(o.optionLabel) + ')' : '') +
+          '<div class="field-hint">' + (o.retailerId ? 'Sold by ' + esc(sellerName({ retailerId: o.retailerId })) + ' · ' : '') + esc(fulfilmentText(o)) +
           (o.fulfilment === 'delivery' ? ' · fee ' + moneyText(o.fee) + '<br>' + esc(o.address) + '<br>' + esc(o.phone) : '') + '</div></td>' +
         '<td>' + o.qty + '</td>' +
         '<td class="mono">' + money(o.total) + '</td>' +
@@ -171,34 +190,25 @@
 
   // Stock only decrements here — the moment payment is actually confirmed —
   // not when the order is first placed. Keeps an unpaid "reservation" from
-  // blocking someone else from buying the last unit.
-  // Goes through shop_take_stock() so coaches (who can't edit products)
-  // can still mark orders paid.
-  async function takeStock(p, qty){
-    if (!(p.id && p.id.length === 36)){ p.stock = Math.max(0, Number(p.stock||0) - qty); return; }
-    const { data, error } = await bnbClient.rpc('shop_take_stock', { p_product: p.id, p_qty: qty });
-    if (error){
-      console.error('shop_take_stock failed:', error);
-      // Before sql/80-shop-admin-only.sql runs there's no function yet:
-      // an admin can still save the stock directly, as before.
-      if (isAdmin()){ p.stock = Math.max(0, Number(p.stock||0) - qty); saveProducts(); }
-      else shopToast('Order marked paid, but the stock could not be updated. Ask an admin to check it.');
-      return;
-    }
-    p.stock = data;
-    productsSync.reset(I.products.filter(x => x.id && x.id.length === 36).map(productToRow));
-  }
+  // blocking someone else from buying the last unit. shop_take_order_stock
+  // (sql/128) takes it from the order's option when it has one, and works
+  // for coaches and the front desk, who can't edit products.
   async function markOrderPaid(id){
     const o = I.orders.find(function(x){ return x.id===id; });
     if (!o) return;
     const p = I.products.find(function(x){ return x.id===o.productId; });
-    if (p && p.type !== 'package' && p.type !== 'digital') await takeStock(p, o.qty);
+    const physical = p && p.type !== 'package' && p.type !== 'digital';
     if (!await setOrderStatus(o, 'paid')) return;
+    if (physical){
+      const { error } = await bnbClient.rpc('shop_take_order_stock', { p_order: o.id });
+      if (error){ console.error('shop_take_order_stock failed:', error); shopToast('Order marked paid, but the stock could not be updated. Ask an admin to check it.'); }
+      await refreshProductsFromSupabase();
+    }
     renderOrdersTable();
     renderMyOrders();
     renderAdminTable();
     renderCatalog();
-    shopToast('Marked paid — stock updated.');
+    shopToast(physical ? 'Marked paid — stock updated.' : 'Marked paid.');
   }
 
   async function markOrderFulfilled(id){
@@ -224,7 +234,8 @@
   function updateAdminCounts(){
     const p = document.getElementById('shop-admin-products-count');
     const o = document.getElementById('shop-admin-orders-count');
-    if (p) p.textContent = I.products.length + ' product' + (I.products.length===1?'':'s');
+    const n = gymProducts().length;
+    if (p) p.textContent = n + ' product' + (n===1?'':'s');
     if (o) o.textContent = I.orders.length + ' order' + (I.orders.length===1?'':'s');
   }
 
@@ -233,11 +244,15 @@
     btn.addEventListener('click', function(){
       adminSubtabs.querySelectorAll('button').forEach(function(b){ b.classList.toggle('active', b===btn); });
       const tab = btn.dataset.adminTab;
-      ['products', 'orders', 'delivery'].forEach(function(t){
-        document.getElementById('shop-admin-' + t + '-panel').style.display = t === tab ? '' : 'none';
+      ['products', 'orders', 'delivery', 'approvals', 'retailers', 'payouts', 'agreements'].forEach(function(t){
+        const el = document.getElementById('shop-admin-' + t + '-panel');
+        if (el) el.style.display = t === tab ? '' : 'none';
       });
       if (tab === 'orders') renderOrdersTable();
       if (tab === 'delivery') renderZonesTable();
+      // Retailers, approvals, payouts and agreements (js/bells-n-barz-market-admin.js).
+      if (['approvals', 'retailers', 'payouts', 'agreements'].indexOf(tab) !== -1)
+        bnbLoadModule('marketAdmin').then(function(){ window.bnbMarketAdmin.show(tab); }).catch(function(e){ console.error(e); });
       scrollBelowHeaders(document.getElementById('shop-admin-' + tab + '-panel'));
     });
   });

@@ -120,6 +120,11 @@ const BNB_MODULES = {
   galleryAdmin: { file: 'js/bells-n-barz-gallery-admin.js', deps: ['gallery'] },
   libraryAdmin: { file: 'js/bells-n-barz-library-admin.js', deps: ['library'] },
   shopAdmin:    { file: 'js/bells-n-barz-shop-admin.js', deps: ['shop'] },
+  // Marketplace (sql/128): Admin > Shop > Approvals/Sellers/Payouts/Agreements,
+  // and Member > My shop for sellers. Both use the agreement viewer/signer.
+  contract:     { file: 'js/bells-n-barz-contract.js' },
+  marketAdmin:  { file: 'js/bells-n-barz-market-admin.js', deps: ['shopAdmin', 'contract'] },
+  myshop:       { file: 'js/bells-n-barz-myshop.js', deps: ['contract'] },
   // Admin > Content: the owner's overview of the blog, library, gallery and shop.
   content:      { file: 'js/bells-n-barz-content.js' },
   // Member > Leaderboard and Me > Photos.

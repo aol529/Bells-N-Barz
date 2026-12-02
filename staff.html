@@ -664,6 +664,10 @@
       <button type="button" class="cat-card active" data-admin-tab="products"><span class="cat-card-icon" aria-hidden="true">📦</span><span class="cat-card-name">Products</span><span class="cat-card-desc">Add, edit and hide shop items</span><span class="cat-card-count" id="shop-admin-products-count"></span></button>
       <button type="button" class="cat-card" data-admin-tab="orders"><span class="cat-card-icon" aria-hidden="true">🧾</span><span class="cat-card-name">Orders</span><span class="cat-card-desc">Review and update customer orders</span><span class="cat-card-count" id="shop-admin-orders-count"></span></button>
       <button type="button" class="cat-card" data-admin-tab="delivery"><span class="cat-card-icon" aria-hidden="true">🚚</span><span class="cat-card-name">Delivery</span><span class="cat-card-desc">Areas and fees</span></button>
+      <button type="button" class="cat-card" data-admin-tab="approvals" data-admin-only><span class="cat-card-icon" aria-hidden="true">✅</span><span class="cat-card-name">Approvals</span><span class="cat-card-desc">Sellers' new products and changes</span><span class="cat-card-count" id="shop-admin-approvals-count"></span></button>
+      <button type="button" class="cat-card" data-admin-tab="retailers" data-admin-only><span class="cat-card-icon" aria-hidden="true">🏪</span><span class="cat-card-name">Sellers</span><span class="cat-card-desc">Partner shops and coaches, invite codes</span></button>
+      <button type="button" class="cat-card" data-admin-tab="payouts" data-admin-only><span class="cat-card-icon" aria-hidden="true">💸</span><span class="cat-card-name">Payouts</span><span class="cat-card-desc">What each seller is owed</span></button>
+      <button type="button" class="cat-card" data-admin-tab="agreements" data-admin-only><span class="cat-card-icon" aria-hidden="true">✍️</span><span class="cat-card-name">Agreements</span><span class="cat-card-desc">Seller agreements to write, send and sign</span></button>
     </div>
 
     <div id="shop-admin-products-panel">
@@ -694,6 +698,12 @@
         <tbody id="shop-zones-tbody"></tbody>
       </table>
     </div>
+
+    <!-- Filled by js/bells-n-barz-market-admin.js -->
+    <div id="shop-admin-approvals-panel" class="market-admin" style="display:none;"></div>
+    <div id="shop-admin-retailers-panel" class="market-admin" style="display:none;"></div>
+    <div id="shop-admin-payouts-panel" class="market-admin" style="display:none;"></div>
+    <div id="shop-admin-agreements-panel" class="market-admin" style="display:none;"></div>
 
     <div id="shop-admin-orders-panel" style="display:none;">
       <table class="admin-grid-table">

@@ -159,7 +159,7 @@ document.querySelectorAll('table').forEach(t => {
 
 /* ---------------- TAB SWITCHING ---------------- */
 const plates = document.querySelectorAll('.plate');
-const tabLabels = {overview:'Overview', mon:'Monday', tue:'Tuesday', wed:'Wednesday', thu:'Thursday', fri:'Friday', sat:'Saturday', sun:'Sunday', appendix:'Appendix', log:'Log', tools:'Tools', session:'Session Log', glance:'Exercise Glance', coach:'Coach', schedule:'Booking', billing:'Billing', me:'Me', accountability:'My Teams', messages:'Messages', reports:'Reports', content:'Content', switchboard:'Switchboard', 'gym-details':'Gym details', parking:'Parking'};
+const tabLabels = {overview:'Overview', mon:'Monday', tue:'Tuesday', wed:'Wednesday', thu:'Thursday', fri:'Friday', sat:'Saturday', sun:'Sunday', appendix:'Appendix', log:'Log', tools:'Tools', session:'Session Log', glance:'Exercise Glance', coach:'Coach', schedule:'Booking', billing:'Billing', me:'Me', accountability:'My Teams', messages:'Messages', reports:'Reports', content:'Content', switchboard:'Switchboard', 'gym-details':'Gym details', parking:'Parking', myshop:'My shop'};
 
 /* ---------------- MANUAL SECTION HIGHLIGHT ---------------- */
 // The top-level MANUAL button shares data-tab="overview" with the side-rack's own
@@ -182,7 +182,7 @@ const adminSectionTabs = ['billing', 'users', 'sessions', 'reports', 'content', 
 // sub-tab, not a page of its own — so 'member'/'admin' are aliases, resolved
 // before anything else runs.
 const TAB_ALIASES = { member: 'session', admin: 'billing' };
-const NESTED_TAB_PARENT = { session: 'tab-member', me: 'tab-member', leaderboard: 'tab-member', wall: 'tab-member', accountability: 'tab-member', messages: 'tab-member', schedule: 'tab-member', billing: 'tab-admin', users: 'tab-admin', sessions: 'tab-admin', reports: 'tab-admin', content: 'tab-admin', 'edit-blog': 'tab-admin', 'edit-shop': 'tab-admin', 'edit-library': 'tab-admin', 'edit-gallery': 'tab-admin', switchboard: 'tab-admin', 'gym-details': 'tab-admin', backdrops: 'tab-admin', parking: 'tab-admin' };
+const NESTED_TAB_PARENT = { session: 'tab-member', me: 'tab-member', leaderboard: 'tab-member', wall: 'tab-member', accountability: 'tab-member', messages: 'tab-member', myshop: 'tab-member', schedule: 'tab-member', billing: 'tab-admin', users: 'tab-admin', sessions: 'tab-admin', reports: 'tab-admin', content: 'tab-admin', 'edit-blog': 'tab-admin', 'edit-shop': 'tab-admin', 'edit-library': 'tab-admin', 'edit-gallery': 'tab-admin', switchboard: 'tab-admin', 'gym-details': 'tab-admin', backdrops: 'tab-admin', parking: 'tab-admin' };
 
 /* ---------------- WEEKDAY DROPDOWN (phone-width stand-in for the Mon–Sun plates) ---------------- */
 const weekdayDropdown = document.getElementById('weekday-dropdown');
@@ -248,7 +248,7 @@ const TAB_TITLES = {
   wed: 'Training Manual', thu: 'Training Manual', fri: 'Training Manual', sun: 'Training Manual', sat: 'Training Manual',
   appendix: 'Appendix', glance: 'At a Glance', points: 'How Points Work',
   schedule: 'Booking', coach: 'Coach', billing: 'Billing', users: 'Members — Admin', sessions: 'Sessions — Admin', reports: 'Reports — Admin', content: 'Content — Admin', 'edit-blog': 'Blog — Admin', 'edit-shop': 'Shop — Admin', 'edit-library': 'Library — Admin', 'edit-gallery': 'Gallery — Admin', switchboard: 'Switchboard — Admin', 'gym-details': 'Gym details — Admin', backdrops: 'Backgrounds — Admin', parking: 'Parking — Admin',
-  session: 'Live Session Log', tools: 'Tools', 'member-preview': 'Member Area', me: 'Me', accountability: 'My Teams', leaderboard: 'Leaderboard', wall: 'Wall', messages: 'Messages', inbox: 'Inbox'
+  session: 'Live Session Log', tools: 'Tools', 'member-preview': 'Member Area', me: 'Me', accountability: 'My Teams', leaderboard: 'Leaderboard', wall: 'Wall', messages: 'Messages', inbox: 'Inbox', myshop: 'My shop'
 };
 
 // Resolves the precise current tab key — checking for an active nested
@@ -292,6 +292,7 @@ function switchTab(rawTab, scrollTop){
     wall: 'wall',
     messages: 'messages',
     inbox: 'inbox',
+    myshop: 'myshop',
     schedule: 'bookingCoach',
     coach: 'bookingCoach',
     sessions: 'bookingCoach',
@@ -409,6 +410,10 @@ function switchTab(rawTab, scrollTop){
   if (tab === 'wall' && typeof window.bnbWallOnTabShown === 'function') window.bnbWallOnTabShown();
   // Member's card screen: the Today card (js/bells-n-barz-today.js).
   if (rawTab === 'member' && typeof window.bnbMemberTodayRender === 'function') window.bnbMemberTodayRender();
+  // My shop: the plate shows for sellers (the 'retailer' role, sql/128).
+  { const plate = document.getElementById('myshop-plate'), self = window.BNB_USERS && window.BNB_USERS.getSelf && window.BNB_USERS.getSelf();
+    if (plate) plate.style.display = self && self.roles && self.roles.indexOf('retailer') !== -1 ? '' : 'none'; }
+  if (tab === 'myshop' && typeof window.bnbMyShopOnTabShown === 'function') window.bnbMyShopOnTabShown();
   // Messages: same reasoning as My Teams above — refresh on tab-open so a
   // reply sent from elsewhere (or by staff) doesn't sit stale in the DOM.
   if (tab === 'messages' && typeof window.bnbMessagesOnTabShown === 'function') window.bnbMessagesOnTabShown();
@@ -1190,6 +1195,11 @@ async function loadNotificationList(){
           photos: ['me', '#me-section-switch [data-me-section="photos"]'],
           roster: ['coach', '#coach-section-switch [data-coach-section="roster"]']
         };
+        if (link === 'shop'){
+          if (document.getElementById('tab-edit-shop')) window.switchTab('edit-shop');
+          else window.switchSite('shop');
+          return;
+        }
         const sub = SUB_SECTION_LINKS[link];
         window.switchTab(sub ? sub[0] : link);
         if (sub){ const b = document.querySelector(sub[1]); if (b) b.click(); }

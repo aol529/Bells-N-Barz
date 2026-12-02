@@ -331,6 +331,7 @@
     <div class="shop-type-tabs chip-filter cat-cards" id="shop-type-tabs"></div>
     <div id="shop-catalog-body"></div>
     <div id="shop-my-orders"></div>
+    <div class="shop-seller-link"><button type="button" class="ct-link" id="shop-seller-link">Selling through the gym? Open My shop</button></div>
     <div class="shop-empty" id="shop-empty-msg" style="display:none;">Nothing here yet — check back soon.</div>
   </div>
 </section>
@@ -341,9 +342,15 @@
 <div class="panel-backdrop" id="shop-order-panel-backdrop">
   <div class="panel">
     <h2>Complete Your Order</h2>
+    <!-- Photos, seller, details and specs (js/bells-n-barz-shop.js). -->
+    <div id="shop-order-product-info"></div>
     <div class="field" style="margin-bottom:18px;">
       <label>Item</label>
       <div id="shop-order-product-summary" style="font-size:14px; color:var(--text); font-weight:600;"></div>
+    </div>
+    <div class="field" id="shop-order-option-field" style="display:none;">
+      <label for="shop-order-option">Choose</label>
+      <select id="shop-order-option"></select>
     </div>
     <div class="field-row2">
       <div class="field" id="shop-order-qty-field">
@@ -358,11 +365,12 @@
     <div id="shop-order-fulfil">
       <div class="field">
         <label>How would you like to get it?</label>
-        <div><label><input type="radio" name="shop-fulfil" id="shop-fulfil-pickup" checked> Pick up at the gym (free)</label></div>
+        <div id="shop-fulfil-pickup-row"><label><input type="radio" name="shop-fulfil" id="shop-fulfil-pickup" checked> Pick up at the gym (free)</label></div>
         <div id="shop-fulfil-delivery-row"><label><input type="radio" name="shop-fulfil" id="shop-fulfil-delivery"> Deliver to me</label></div>
+        <div id="shop-fulfil-seller-row"><label><input type="radio" name="shop-fulfil" id="shop-fulfil-seller"> <span id="shop-fulfil-seller-text">Delivered by the seller</span></label></div>
       </div>
       <div id="shop-order-delivery-fields" style="display:none;">
-        <div class="field">
+        <div class="field" id="shop-order-zone-field">
           <label for="shop-order-zone">Delivery area</label>
           <select id="shop-order-zone"></select>
         </div>
@@ -1188,6 +1196,7 @@
     <button class="plate" data-tab="accountability"><span class="plate-title">My Teams</span><span class="plate-desc">Your accountability groups and streaks</span></button>
     <button class="plate" data-tab="messages"><span class="plate-title">Messages</span><span class="plate-desc">Chat with your coach</span></button>
     <button class="plate" data-tab="schedule"><span class="plate-title">Booking</span><span class="plate-desc">Book classes and 1-on-1 sessions</span></button>
+    <button class="plate" data-tab="myshop" id="myshop-plate" style="display:none;"><span class="plate-title">My shop</span><span class="plate-desc">Sell through the gym: products, orders, money</span></button>
   </div>
 
 
@@ -2401,6 +2410,12 @@
 <!-- ================= MESSAGES ================= -->
 <section class="member-section" id="tab-messages">
 <div id="messages-body"></div>
+</section>
+
+<!-- ================= MY SHOP (sellers: partner shops and coaches, sql/128) ================= -->
+<section class="member-section" id="tab-myshop">
+  <div class="day-head"><h2>My shop</h2><span class="day-sub">Sell through the gym's shop: your products, orders, money and agreement</span></div>
+  <div class="shop-scope myshop"><div id="myshop-body"></div></div>
 </section>
 
 <!-- ================= BOOKING (moved under Member) ================= -->

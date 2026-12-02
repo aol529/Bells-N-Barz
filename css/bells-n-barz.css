@@ -4158,3 +4158,91 @@ body.gt.gt-quiet{cursor:none;}
 
 /* Amounts are stored in shillings (sql/127): no USD/KES switch. */
 html.bnb-ksh .cur-switch{display:none !important;}
+
+/* ===== MARKETPLACE (sql/128-131): storefront photos and sellers, the
+   agreement sheet (js/bells-n-barz-contract.js), Admin > Shop sellers
+   sections (market-admin.js) and Member > My shop (myshop.js). ===== */
+.shop-scope .shop-card-img{border:0; width:100%; padding:0; cursor:pointer; overflow:hidden;}
+.shop-scope .shop-card-img.has-photo{opacity:1; background:#fff;}
+.shop-scope .shop-card-img img{width:100%; height:100%; object-fit:cover; display:block;}
+.shop-scope .shop-card-seller{font-size:11.5px; color:var(--muted-2); margin-bottom:4px;}
+.shop-scope .shop-gallery{margin-bottom:14px;}
+.shop-scope .shop-gallery-main{width:100%; max-height:360px; object-fit:contain; background:#fff; border-radius:6px; display:block;}
+.shop-scope .shop-gallery-thumbs{display:flex; gap:6px; margin-top:8px; flex-wrap:wrap;}
+.shop-scope .shop-gallery-thumbs button{padding:0; border:2px solid transparent; border-radius:4px; background:none; cursor:pointer; width:56px; height:56px; overflow:hidden;}
+.shop-scope .shop-gallery-thumbs button.active{border-color:var(--accent);}
+.shop-scope .shop-gallery-thumbs img{width:100%; height:100%; object-fit:cover; display:block;}
+.shop-scope .shop-info-name{font-size:18px; font-weight:700; color:var(--text);}
+.shop-scope .shop-info-seller{font-size:12.5px; color:var(--muted); margin:2px 0 10px;}
+.shop-scope .shop-info-desc{margin:0 0 8px; color:var(--text);}
+.shop-scope .shop-info-details{font-size:13.5px; color:var(--muted); margin-bottom:10px; line-height:1.55;}
+.shop-scope .shop-info-specs{border-collapse:collapse; font-size:13px; margin:0 0 16px;}
+.shop-scope .shop-info-specs th{text-align:left; color:var(--muted-2); font-weight:500; padding:3px 14px 3px 0; vertical-align:top;}
+.shop-scope .shop-info-specs td{color:var(--text); padding:3px 0;}
+.shop-scope .shop-seller-link{text-align:center; margin:26px 0 8px;}
+.ct-link{background:none; border:0; padding:0; color:var(--accent); cursor:pointer; font:inherit; text-decoration:underline;}
+
+.ct-overlay{position:fixed; inset:0; background:rgba(0,0,0,.65); z-index:250; display:flex; align-items:flex-start; justify-content:center; padding:30px 12px; overflow-y:auto;}
+.ct-sheet{background:var(--surface); border:1px solid var(--line); border-radius:6px; max-width:780px; width:100%; padding:20px 22px; box-shadow:0 20px 60px rgba(0,0,0,.5);}
+.ct-sheet-head{display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px;}
+.ct-sheet-head h2{font-size:19px; margin:0;}
+.ct-close{background:none; border:0; color:var(--muted); font-size:26px; line-height:1; cursor:pointer;}
+.ct-status{font-size:12px; color:var(--muted-2); margin-bottom:12px; font-family:'IBM Plex Mono',monospace;}
+.ct-doc{background:#fbfaf6; color:#1a1a1a; border-radius:4px; padding:22px 24px; font:15px/1.6 Georgia, 'Times New Roman', serif;}
+.ct-doc h2{font-size:21px; margin:0 0 12px; color:#111; text-transform:none; letter-spacing:0;}
+.ct-doc h3{font-size:16px; margin:18px 0 6px; color:#111; text-transform:none; letter-spacing:0;}
+.ct-doc p{margin:0 0 6px; color:#1a1a1a;}
+.ct-sigs{display:flex; gap:16px; margin-top:16px; flex-wrap:wrap;}
+.ct-sig{flex:1 1 240px; background:var(--surface-2); border:1px solid var(--line); border-radius:4px; padding:12px;}
+.ct-sig-who{font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted-2); font-family:'IBM Plex Mono',monospace; margin-bottom:6px;}
+.ct-sig-img{max-width:100%; max-height:90px; background:#fff; border-radius:3px; display:block;}
+.ct-sig-name{font-weight:600; margin-top:6px;}
+.ct-sig-at, .ct-hash{font-size:11.5px; color:var(--muted-2);}
+.ct-sig-empty{color:var(--muted-2); padding:22px 0;}
+.ct-hash{margin-top:12px; word-break:break-all; font-family:'IBM Plex Mono',monospace;}
+.ct-intro{color:var(--muted); margin:0 0 12px;}
+.ct-pad{width:100%; height:auto; aspect-ratio:3/1; background:#fff; border:1px solid var(--line); border-radius:4px; touch-action:none; cursor:crosshair; display:block;}
+
+.shop-scope .ma-card{background:var(--surface); border:1px solid var(--line); border-radius:6px; padding:14px 16px; margin-bottom:14px;}
+.shop-scope .ma-card-head{margin-bottom:10px; color:var(--text);}
+.shop-scope .ma-imgs{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;}
+.shop-scope .ma-imgs img{width:72px; height:72px; object-fit:cover; border-radius:4px; background:#fff; display:block;}
+.shop-scope .ma-prod-name{font-weight:700; color:var(--text);}
+.shop-scope .ma-price{font-weight:700; margin:4px 0; color:var(--text);}
+.shop-scope .ma-details{font-size:13px; color:var(--muted); margin:6px 0; max-height:180px; overflow:auto;}
+.shop-scope .ma-compare{display:grid; grid-template-columns:1fr 1fr; gap:16px;}
+.shop-scope .ma-col-head{font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted-2); font-family:'IBM Plex Mono',monospace; margin-bottom:6px; display:block;}
+.shop-scope .ma-review{display:flex; gap:8px; margin-top:12px; flex-wrap:wrap;}
+.shop-scope .ma-review input, .shop-scope .admin-toolbar input, .shop-scope .admin-toolbar select{flex:1 1 220px; background:var(--bg); border:1px solid var(--line); color:var(--text); padding:8px 10px; border-radius:2px; font:inherit; font-size:13.5px;}
+.shop-scope .ma-code{font:700 34px/1.2 'IBM Plex Mono',monospace; letter-spacing:.15em; text-align:center; color:var(--accent); padding:14px 0;}
+.shop-scope .ma-h{font-size:15px; margin:24px 0 10px;}
+.shop-scope .ma-wrap{flex-wrap:wrap; margin-top:8px;}
+.shop-scope .ma-preview{max-height:560px; overflow:auto; font-size:14px;}
+.shop-scope .myshop-head{margin-bottom:12px;}
+.shop-scope .myshop-name{font-size:20px; font-weight:700; color:var(--text);}
+.shop-scope .myshop-alert .btn2{margin-left:8px;}
+.shop-scope .myshop-prod{display:flex; gap:14px; align-items:flex-start;}
+.shop-scope .myshop-thumb{width:76px; height:76px; object-fit:cover; border-radius:4px; background:#fff; flex:none;}
+.shop-scope .myshop-thumb.empty{background:var(--surface-2); color:var(--muted-2); font-size:11px; display:flex; align-items:center; justify-content:center; text-align:center;}
+.shop-scope .myshop-prod-main{flex:1; min-width:0; display:flex; flex-direction:column; gap:4px;}
+.shop-scope .myshop-row{display:flex; gap:6px; margin-bottom:6px; align-items:center;}
+.shop-scope .myshop-row input{flex:1 1 0; min-width:0; background:var(--bg); border:1px solid var(--line); color:var(--text); padding:8px 10px; border-radius:2px; font:inherit; font-size:13.5px;}
+.shop-scope .myshop-row input:first-child{flex:2 1 0;}
+.shop-scope .myshop-row .ct-link{font-size:20px; text-decoration:none; padding:0 6px;}
+.shop-scope .myshop-photos{display:flex; gap:8px; flex-wrap:wrap;}
+.shop-scope .myshop-photo{position:relative; width:96px; height:96px; border-radius:4px; overflow:hidden; background:#fff; border:1px solid var(--line);}
+.shop-scope .myshop-photo img{width:100%; height:100%; object-fit:cover; display:block;}
+.shop-scope .myshop-photo button{position:absolute; top:3px; width:24px; height:24px; border-radius:50%; border:0; background:rgba(0,0,0,.65); color:#fff; cursor:pointer; font-size:14px; line-height:24px; padding:0;}
+.shop-scope .myshop-photo button[data-drop-img]{right:3px;}
+.shop-scope .myshop-photo button[data-cover]{left:3px;}
+.shop-scope .myshop-photo.add{display:flex; align-items:center; justify-content:center; background:var(--surface-2); color:var(--muted); cursor:pointer; font-size:13px; border-style:dashed;}
+.shop-scope .myshop-address{background:var(--surface-2); border-radius:4px; padding:8px 10px; margin:6px 0; white-space:pre-line;}
+.shop-scope .myshop-tiles{display:grid; grid-template-columns:repeat(auto-fill, minmax(160px, 1fr)); gap:10px; margin-bottom:10px;}
+.shop-scope .myshop-tile{background:var(--surface); border:1px solid var(--line); border-radius:6px; padding:12px;}
+.shop-scope .myshop-tile.strong{border-color:var(--accent);}
+.shop-scope .myshop-tile-v{font-size:19px; font-weight:700; color:var(--text);}
+.shop-scope.myshop{padding:0 0 30px;}
+@media (max-width:640px){
+  .shop-scope .ma-compare{grid-template-columns:1fr;}
+  .ct-doc{padding:16px; font-size:14.5px;}
+}
