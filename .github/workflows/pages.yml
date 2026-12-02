@@ -41,6 +41,8 @@ jobs:
           cp shop-terms.html _site/shop-terms.html
           # Android app download page; the APK itself is the latest GitHub release's BellsNBarz.apk.
           cp app.html _site/app.html
+          # Cham-Chuma's download page and its icon.
+          cp chuma.html chuma-icon.svg _site/
           cp pay.html _site/pay.html
           cp -r css _site/css
           cp -r js _site/js
