@@ -4494,3 +4494,22 @@ html.bnb-ksh .cur-switch{display:none !important;}
 .pp-share-row{display:flex; flex-wrap:wrap; gap:8px;}
 .pp-wa{background:#25D366 !important; border-color:#25D366 !important; color:#06260f !important; font-weight:600;}
 .pp-wa::before{content:"💬 ";}
+
+/* Admin > Documents (staff-docs.js) */
+.sd-bar{display:flex; flex-wrap:wrap; gap:8px; margin:10px 0;}
+.sd-file{cursor:pointer;}
+.sd-list{display:grid; gap:8px;}
+.sd-item{display:flex; justify-content:space-between; gap:10px; text-align:left; cursor:pointer; width:100%;}
+.sd-doc{max-width:860px; line-height:1.55;}
+.sd-doc h2,.sd-doc h3,.sd-doc h4{margin:18px 0 6px;} .sd-doc hr{border:none; border-top:1px solid var(--line-soft); margin:16px 0;}
+.sd-doc code{background:var(--surface-2); padding:1px 4px; border-radius:3px;}
+.sd-doc blockquote{border-left:3px solid var(--accent); margin:8px 0; padding:4px 12px; color:var(--muted);}
+.sd-table{width:100%; border-collapse:collapse; margin:8px 0; font-size:14px;}
+.sd-table th,.sd-table td{border:1px solid var(--line-soft); padding:6px 8px; text-align:left; vertical-align:top;}
+.sd-edit textarea{width:100%; font-family:ui-monospace, monospace; font-size:13px; background:var(--bg); color:var(--text); border:1px solid var(--line-soft); padding:8px;}
+.sd-edit input{width:100%;}
+@media print{
+  body.sd-printing *{visibility:hidden !important;}
+  body.sd-printing .sd-doc, body.sd-printing .sd-doc *{visibility:visible !important; color:#000 !important;}
+  body.sd-printing .sd-doc{position:absolute; left:0; top:0; width:100%; background:#fff;}
+}
