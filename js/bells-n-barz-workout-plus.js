@@ -34,7 +34,7 @@
   const NOT_BAR = /dumbbell|\bDB\b|goblet|kettlebell|\bKB\b|machine|smith|cable|band|split squat|cossack|sumo squat|deep squat|landmine|bodyweight|jump/i;
   function onBar(name){ return BARBELL.test(name) && !NOT_BAR.test(name); }
   function platesLine(name, wt){
-    if (!onBar(name) || !(wt > 20) || !window.BNB_PLATES) return '';
+    if (!onBar(name) || !(wt > 20) || !window.BNB_PLATES || (window.BNB_MORE && window.BNB_MORE.unit() === 'lb')) return '';
     const p = window.BNB_PLATES.platesFor(wt, 20, [25, 20, 15, 10, 5, 2.5, 1.25]);
     return p && p.plates.length && !p.left ? 'Each side: ' + p.plates.join(' + ') : '';
   }
@@ -50,6 +50,7 @@
       if (!ex) continue;
       let best = null, bestScore = -1;
       (ex.sets || []).forEach(s => {
+        if (s && s.type === 'w') return; // warm-ups don't set the bar
         const wt = L.parseWt(s.wt), reps = L.parseReps(s.reps) || 1;
         if (wt == null || wt <= 0) return;
         const score = wt * (1 + reps / 30);
@@ -74,8 +75,8 @@
     const box = document.createElement('div');
     box.className = 'wp-extras';
     const plates = platesLine(name, s.wt);
-    box.innerHTML = '<div class="wp-last">Last time: ' + esc(L.fmtKg(last.wt)) + ' kg × ' + last.reps + ', ' + esc(prettyDate(last.date)) + '</div>' +
-      '<div class="wp-try"><div><b>Try ' + esc(L.fmtKg(s.wt)) + ' kg' + (s.reps ? ' × ' + s.reps : '') + '</b>' +
+    box.innerHTML = '<div class="wp-last">Last time: ' + esc(L.fmtW(last.wt)) + ' × ' + last.reps + ', ' + esc(prettyDate(last.date)) + '</div>' +
+      '<div class="wp-try"><div><b>Try ' + esc(L.fmtW(s.wt)) + (s.reps ? ' × ' + s.reps : '') + '</b>' +
       '<span>' + esc([s.why, plates].filter(Boolean).join(' · ')) + '</span></div>' +
       '<button type="button" class="btn2 wp-fill">Fill sets</button></div>';
     box.querySelector('.wp-fill').onclick = () => onFill(s);
@@ -266,7 +267,11 @@
   }
 
   /* ---------------- FINISH ---------------- */
-  function kg(n){ return n >= 1000 ? Math.round(n).toLocaleString('en').replace(/,/g, ' ') : L.fmtKg(n); }
+  function kg(n){
+    const lb = window.BNB_MORE && window.BNB_MORE.unit() === 'lb';
+    const v = lb ? n * 2.20462 : n;
+    return (v >= 1000 ? Math.round(v).toLocaleString('en').replace(/,/g, ' ') : L.fmtKg(v)) + (lb ? ' lb' : ' kg');
+  }
 
   /* exercises: the day's snapshot ({name, sets:[{done,wt,reps}]}); bests:
      training-core's bestsFrom() before today, keyed by key(). */
@@ -276,7 +281,7 @@
     exercises.forEach(ex => {
       let any = false, best = null, bestScore = -1;
       (ex.sets || []).forEach(s => {
-        if (!s.done) return;
+        if (!s.done || s.type === 'w') return; // warm-ups aren't counted
         any = true; sets++;
         const r = L.parseReps(s.reps) || 0, w = L.parseWt(s.wt) || 0;
         reps += r; load += w * r;
@@ -296,7 +301,7 @@
 
   function stats(s){
     return [s.minutes != null ? [Math.floor(s.minutes / 60) + ':' + String(s.minutes % 60).padStart(2, '0'), 'Time'] : null,
-      [String(s.exercises), 'Exercises'], [String(s.sets), 'Sets'], [kg(s.kg) + ' kg', 'Moved']].filter(Boolean);
+      [String(s.exercises), 'Exercises'], [String(s.sets), 'Sets'], [kg(s.kg), 'Moved']].filter(Boolean);
   }
 
   function finish(s, title, note){
@@ -306,7 +311,7 @@
       UI.modal('Nothing ticked yet', '<p>Tick each set as you finish it. Then this shows your time, sets, kilos moved and any records.</p>');
       return;
     }
-    const line = t => esc(t.name) + ': ' + esc(L.fmtKg(t.wt)) + ' kg × ' + t.reps;
+    const line = t => esc(t.name) + ': ' + esc(L.fmtW(t.wt)) + ' × ' + t.reps;
     const others = s.tops.filter(t => !t.record).slice(0, 3);
     const m = UI.modal(s.records.length ? 'Session done. New records.' : 'Session done.',
       '<p class="wp-muted">' + esc(title) + '</p>' +
@@ -345,12 +350,12 @@
       t(l.toUpperCase(), px, y + 50, 30, muted, body, 500);
     });
     let y = 980;
-    const lines = s.records.map(r => ['★ ' + r.name + '  ' + L.fmtKg(r.wt) + ' kg × ' + r.reps, gold])
-      .concat(s.tops.filter(r => !r.record).map(r => [r.name + '  ' + L.fmtKg(r.wt) + ' kg × ' + r.reps, text]));
+    const lines = s.records.map(r => ['★ ' + r.name + '  ' + L.fmtW(r.wt) + ' × ' + r.reps, gold])
+      .concat(s.tops.filter(r => !r.record).map(r => [r.name + '  ' + L.fmtW(r.wt) + ' × ' + r.reps, text]));
     if (lines.length){ t(s.records.length ? 'NEW RECORDS' : 'TOP SETS', 80, y, 30, muted, body, 500); y += 70; }
     lines.slice(0, 4).forEach(([str, col]) => { t(str.slice(0, 42), 80, y, 44, col, body, 500); y += 66; });
 
-    const caption = 'Session done at Bells n Barz: ' + s.sets + ' sets, ' + kg(s.kg) + ' kg moved' +
+    const caption = 'Session done at Bells n Barz: ' + s.sets + ' sets, ' + kg(s.kg) + ' moved' +
       (s.records.length ? ', ' + s.records.length + ' new record' + (s.records.length > 1 ? 's' : '') : '') + '.';
     const blob = await new Promise(r => c.toBlob(r, 'image/png'));
     if (!blob) return UI.toast('Couldn\'t make the picture on this browser.');

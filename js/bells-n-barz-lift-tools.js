@@ -98,7 +98,12 @@
   }
   function fmtKg(n){ return (Math.round(n * 10) / 10).toString(); }
 
-  window.BNB_LIFT = { parseWt, parseReps, e1rm, parseRest, fmtKg };
+  // A kg amount for people to read, in their kg/lb choice, with the unit (BNB_MORE).
+  function fmtW(n){
+    const lb = window.BNB_MORE && window.BNB_MORE.unit() === 'lb';
+    return (lb ? (Math.round(n * 2.20462 * 10) / 10).toString() : fmtKg(n)) + (lb ? ' lb' : ' kg');
+  }
+  window.BNB_LIFT = { parseWt, parseReps, e1rm, parseRest, fmtKg, fmtW };
 
   /* ---------------- REST TIMER ----------------
      One bar for the whole page, so ticking sets in quick succession just

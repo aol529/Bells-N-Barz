@@ -660,6 +660,22 @@
     }
   }
   let mlsStore = loadMlsStore();
+  // Set types, notes, routines, kg/lb and the progress card (js/bells-n-barz-workout-more.js).
+  if (window.BNB_MORE) window.BNB_MORE.init({
+    store: () => mlsStore,
+    save: () => saveMlsStore(),
+    rerender: () => { renderMlsDay(); renderMlsGraph(); },
+    liftKey: n => liftKey(n),
+    // The newest saved session (not a coach's), for "Repeat last workout".
+    lastSession: () => {
+      const member = mlsSignedInMember();
+      if (!member) return null;
+      const h = memberHistory(member).filter(x => x.mode !== 'coach' && (x.exercises || []).length).sort((a, b) => b.dateIso.localeCompare(a.dateIso))[0];
+      if (!h) return null;
+      const d = new Date(h.dateIso + 'T12:00:00');
+      return { exercises: h.exercises, label: d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) };
+    }
+  });
   refreshMlsStoreFromSupabase(); // async — reconciles with the server once it responds
   // That first call usually runs before the Supabase session is restored
   // and fails; try again once sign-in has finished (and on every later
@@ -809,6 +825,10 @@
       const head = document.createElement('div');
       head.className = 'ls-block-head';
       head.textContent = block.name;
+      if (window.BNB_MORE && window.BNB_MORE.isSuperset(block.name)){
+        bDiv.classList.add('wm-superset');
+        head.insertAdjacentHTML('beforeend', ' <span class="wm-superset-tag">⛓ one set of each, then rest</span>');
+      }
       bDiv.appendChild(head);
 
       block.exercises.forEach((ex, eIdx)=>{
@@ -823,6 +843,7 @@
           saveMlsStore(); renderMlsDay();
         });
         exDiv.appendChild(exHead);
+        const MORE = window.BNB_MORE;
         const ml = metaLine(ex);
         if (ml){
           const metaDiv = document.createElement('div');
@@ -837,6 +858,12 @@
           for (let s = 0; s < nSets; s++) fillFromSuggestion(sg, mlsKey(day,bIdx,eIdx,s,'wt'), mlsKey(day,bIdx,eIdx,s,'reps'));
           saveMlsStore(); renderMlsDay();
         }) : null;
+        if (MORE){
+          MORE.noteRow(exDiv, exName);
+          const work = sug ? sug.wt : window.BNB_LIFT.parseWt(mlsStore[mlsKey(day,bIdx,eIdx,0,'wt')]);
+          MORE.warmupRow(exDiv, exName, work);
+        }
+        const superset = MORE && MORE.isSuperset(block.name);
         const setsDiv = document.createElement('div');
         setsDiv.className = 'ls-sets';
         for(let s=0; s<nSets; s++){
@@ -848,7 +875,7 @@
           setDiv.innerHTML = `
             <input type="checkbox" ${mlsStore[doneKey] ? 'checked' : ''}>
             <span class="ls-set-label">S${s+1}</span>
-            <input type="text" inputmode="decimal" placeholder="${sug ? esc(window.BNB_LIFT.fmtKg(sug.wt)) : 'wt or BW'}" value="${esc(mlsStore[wtKey]||'')}">
+            <input type="text" inputmode="decimal" placeholder="${sug ? esc(MORE ? MORE.fmtNum(sug.wt) : window.BNB_LIFT.fmtKg(sug.wt)) : (MORE ? MORE.placeholder() : 'wt or BW')}" value="${esc(MORE ? MORE.toInput(mlsStore[wtKey]||'') : (mlsStore[wtKey]||''))}">
             <span class="ls-slash">/</span>
             <input type="text" inputmode="numeric" placeholder="${sug && sug.reps ? sug.reps : 'reps'}" value="${esc(mlsStore[repsKey]||'')}">
           `;
@@ -858,18 +885,25 @@
             // Ticking an empty set means "did what was suggested".
             if (cb.checked && sug){
               fillFromSuggestion(sug, wtKey, repsKey);
-              inputs[0].value = mlsStore[wtKey] || ''; inputs[1].value = mlsStore[repsKey] || '';
+              inputs[0].value = MORE ? MORE.toInput(mlsStore[wtKey] || '') : (mlsStore[wtKey] || ''); inputs[1].value = mlsStore[repsKey] || '';
             }
             mlsStore[doneKey]=cb.checked; setDiv.classList.toggle('done', cb.checked); saveMlsStore();
             if (cb.checked){
               if (window.BNB_PLUS) window.BNB_PLUS.markStart(mlsDay);
               const name = programExName(ex, mlsStore[swapKey]);
-              startRest(ex, name);
-              checkForPr(name, mlsStore[wtKey], mlsStore[repsKey]);
+              const names = block.exercises.map((x, i) => splitAltFromName(programExName(x, mlsStore[mlsKey(day,bIdx,i,'swap')])).name);
+              const nextEl = () => { const all = bDiv.querySelectorAll('.ls-exercise'); const n = all[eIdx + 1]; if (n) n.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+              if (!(superset && MORE.afterTick(names, eIdx, s, nextEl))) startRest(ex, name);
+              if (mlsStore[mlsKey(day,bIdx,eIdx,s,'type')] !== 'w') checkForPr(name, mlsStore[wtKey], mlsStore[repsKey]);
             }
           };
-          inputs[0].oninput = ()=>{ mlsStore[wtKey]=inputs[0].value; saveMlsStore(); };
+          inputs[0].oninput = ()=>{ mlsStore[wtKey]=MORE ? MORE.fromInput(inputs[0].value) : inputs[0].value; saveMlsStore(); };
           inputs[1].oninput = ()=>{ mlsStore[repsKey]=inputs[1].value; saveMlsStore(); };
+          if (MORE) MORE.decorateSet(setDiv, s, k => mlsStore[mlsKey(day,bIdx,eIdx,s,k)], (k, v) => {
+            const key = mlsKey(day,bIdx,eIdx,s,k);
+            if (v == null) delete mlsStore[key]; else mlsStore[key] = v;
+            saveMlsStore();
+          });
           setsDiv.appendChild(setDiv);
         }
         exDiv.appendChild(setsDiv);
@@ -882,6 +916,8 @@
   function renderMlsFreeformBlocks(wrap, day){
     const list = getMlsFreeformExercises(day);
 
+    const MORE = window.BNB_MORE;
+    if (MORE && mlsSignedInMember()) MORE.routinesBar(wrap, list, fresh => { saveMlsFreeformExercises(day, fresh.length ? fresh : [ blankMlsFreeformExercise() ]); renderMlsDay(); });
     const bDiv = document.createElement('div');
     bDiv.className = 'ls-block';
     const head = document.createElement('div');
@@ -917,8 +953,20 @@
         saveMlsFreeformExercises(day, list);
         renderMlsDay();
       };
+      if (MORE && eIdx < list.length - 1){
+        const linked = MORE.isSuperset(ex.group) && list[eIdx + 1].group === ex.group;
+        const linkBtn = document.createElement('button');
+        linkBtn.type = 'button';
+        linkBtn.className = 'cs-freeform-remove-ex wm-link-btn' + (linked ? ' on' : '');
+        linkBtn.title = linked ? 'Unlink from the next exercise' : 'Superset with the next exercise';
+        linkBtn.setAttribute('aria-label', linkBtn.title);
+        linkBtn.textContent = '⛓';
+        linkBtn.onclick = () => { MORE.toggleLink(list, eIdx); saveMlsFreeformExercises(day, list); renderMlsDay(); };
+        exHead.appendChild(linkBtn);
+      }
       exHead.appendChild(removeExBtn);
       exDiv.appendChild(exHead);
+      if (MORE && MORE.isSuperset(ex.group)) exDiv.classList.add('wm-in-superset');
       if (ex.presc){
         const prescDiv = document.createElement('div');
         prescDiv.className = 'ls-ex-presc cs-freeform-presc';
@@ -926,6 +974,7 @@
         exDiv.appendChild(prescDiv);
       }
       function fillSet(set, sg){
+        if (set.type === 'w') return; // the suggestion is for working sets
         if (!String(set.wt || '').trim()) set.wt = window.BNB_LIFT.fmtKg(sg.wt);
         if (!String(set.reps || '').trim() && sg.reps) set.reps = String(sg.reps);
       }
@@ -934,6 +983,15 @@
         saveMlsFreeformExercises(day, list); renderMlsDay();
       }) : null;
 
+      if (MORE){
+        MORE.noteRow(exDiv, ex.name);
+        const firstWork = ex.sets.find(x => x.type !== 'w');
+        const work = sug ? sug.wt : window.BNB_LIFT.parseWt(firstWork && firstWork.wt);
+        if (!ex.sets.some(x => x.type === 'w')) MORE.warmupRow(exDiv, ex.name, work, ramp => {
+          ex.sets = ramp.map(w => ({ wt: window.BNB_LIFT.fmtKg(w.wt), reps: String(w.reps), done: false, type: 'w' })).concat(ex.sets);
+          saveMlsFreeformExercises(day, list); renderMlsDay();
+        });
+      }
       const setsDiv = document.createElement('div');
       setsDiv.className = 'ls-sets';
       ex.sets.forEach((set, sIdx)=>{
@@ -942,19 +1000,35 @@
         setDiv.innerHTML = `
           <input type="checkbox" ${set.done ? 'checked' : ''}>
           <span class="ls-set-label">S${sIdx+1}</span>
-          <input type="text" inputmode="decimal" placeholder="${sug ? esc(window.BNB_LIFT.fmtKg(sug.wt)) : 'wt or BW'}" value="${esc(set.wt||'')}">
+          <input type="text" inputmode="decimal" placeholder="${sug && set.type !== 'w' ? esc(MORE ? MORE.fmtNum(sug.wt) : window.BNB_LIFT.fmtKg(sug.wt)) : (MORE ? MORE.placeholder() : 'wt or BW')}" value="${esc(MORE ? MORE.toInput(set.wt||'') : (set.wt||''))}">
           <span class="ls-slash">/</span>
           <input type="text" inputmode="numeric" placeholder="${sug && sug.reps ? sug.reps : 'reps'}" value="${esc(set.reps||'')}">
         `;
         const cb = setDiv.querySelector('input[type=checkbox]');
         const inputs = setDiv.querySelectorAll('input[type=text]');
         cb.onchange = ()=>{
-          if (cb.checked && sug){ fillSet(set, sug); inputs[0].value = set.wt || ''; inputs[1].value = set.reps || ''; }
+          if (cb.checked && sug){ fillSet(set, sug); inputs[0].value = MORE ? MORE.toInput(set.wt || '') : (set.wt || ''); inputs[1].value = set.reps || ''; }
           set.done = cb.checked; setDiv.classList.toggle('done', cb.checked); saveMlsFreeformExercises(day, list);
-          if (cb.checked){ if (PLUS) PLUS.markStart(mlsDay); startRest(null, ex.name); checkForPr(ex.name, set.wt, set.reps); }
+          if (cb.checked){
+            if (PLUS) PLUS.markStart(mlsDay);
+            // Superset: straight on to the next exercise in the group; rest after the last.
+            let handled = false;
+            if (MORE && MORE.isSuperset(ex.group)){
+              let a = eIdx; while (a > 0 && list[a - 1].group === ex.group) a--;
+              let z = eIdx; while (z < list.length - 1 && list[z + 1].group === ex.group) z++;
+              const names = list.slice(a, z + 1).map(x => x.name || 'the next exercise');
+              handled = MORE.afterTick(names, eIdx - a, sIdx, () => { const all = bDiv.querySelectorAll('.cs-freeform-exercise'); if (all[eIdx + 1]) all[eIdx + 1].scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+            }
+            if (!handled) startRest(null, ex.name);
+            if (set.type !== 'w') checkForPr(ex.name, set.wt, set.reps);
+          }
         };
-        inputs[0].oninput = ()=>{ set.wt = inputs[0].value; saveMlsFreeformExercises(day, list); };
+        inputs[0].oninput = ()=>{ set.wt = MORE ? MORE.fromInput(inputs[0].value) : inputs[0].value; saveMlsFreeformExercises(day, list); };
         inputs[1].oninput = ()=>{ set.reps = inputs[1].value; saveMlsFreeformExercises(day, list); };
+        if (MORE) MORE.decorateSet(setDiv, sIdx, k => set[k], (k, v) => {
+          if (v == null) delete set[k]; else set[k] = v;
+          saveMlsFreeformExercises(day, list);
+        });
 
         if (ex.sets.length > 1){
           const rmSetBtn = document.createElement('button');
@@ -1045,6 +1119,13 @@
     updateMlsIdentityUI();
   }
 
+  // Set type (w/d/f) and reps in reserve go into history only when set.
+  function withExtras(o, type, rir){
+    if (type) o.type = type;
+    if (rir != null && rir !== '') o.rir = String(rir);
+    return o;
+  }
+
   /* Same shape as the Coach Live Session's snapshotSessionDay(), minus the
      trainee/slot concept, so it can reuse the same md/txt export builders. */
   function snapshotMlsDay(day){
@@ -1059,7 +1140,8 @@
           name: ex.name,
           presc: '',
           meta: '',
-          sets: (ex.sets||[]).map(s => ({ done: !!s.done, wt: s.wt||'', reps: s.reps||'' }))
+          group: ex.group || undefined,
+          sets: (ex.sets||[]).map(s => withExtras({ done: !!s.done, wt: s.wt||'', reps: s.reps||'' }, s.type, s.rir))
         }))
       }];
     } else {
@@ -1069,11 +1151,11 @@
           const nSets = parseInt(ex.sets,10) || 3;
           const sets = [];
           for(let s=0;s<nSets;s++){
-            sets.push({
+            sets.push(withExtras({
               done: !!mlsStore[mlsKey(day,bIdx,eIdx,s,'done')],
               wt: mlsStore[mlsKey(day,bIdx,eIdx,s,'wt')] || '',
               reps: mlsStore[mlsKey(day,bIdx,eIdx,s,'reps')] || ''
-            });
+            }, mlsStore[mlsKey(day,bIdx,eIdx,s,'type')], mlsStore[mlsKey(day,bIdx,eIdx,s,'rir')]));
           }
           return { name: programExName(ex, mlsStore[mlsKey(day,bIdx,eIdx,'swap')]), presc: prescString(ex), meta: metaLine(ex).replace(/&nbsp;/g,' ').replace(/•/g,'|'), sets };
         })
@@ -1205,6 +1287,7 @@
         const key = liftKey(ex.name || '');
         if (!key) return;
         (ex.sets || []).forEach(st => {
+          if (st && st.type === 'w') return; // warm-ups aren't records
           const wt = L.parseWt(st.wt), reps = L.parseReps(st.reps);
           if (wt == null || !reps) return;
           const b = bests[key] || (bests[key] = { name: splitAltFromName(ex.name).name, wt: -Infinity, wtReps: 0, e1: -Infinity });
@@ -1231,8 +1314,8 @@
     const seen = prAnnounced[key] || { wt: prev.wt, e1: prev.e1 };
     const e = L.e1rm(wt, reps);
     let msg = '';
-    if (wt > seen.wt) msg = '🏆 New PR! ' + prev.name + ' ' + L.fmtKg(wt) + ' × ' + reps + ' (best was ' + L.fmtKg(prev.wt) + ')';
-    else if (e != null && e > seen.e1 + 0.01) msg = '🏆 New PR! ' + prev.name + ' ' + L.fmtKg(wt) + ' × ' + reps + ', est. 1RM ' + L.fmtKg(e);
+    if (wt > seen.wt) msg = '🏆 New PR! ' + prev.name + ' ' + L.fmtW(wt) + ' × ' + reps + ' (best was ' + L.fmtW(prev.wt) + ')';
+    else if (e != null && e > seen.e1 + 0.01) msg = '🏆 New PR! ' + prev.name + ' ' + L.fmtW(wt) + ' × ' + reps + ', est. 1RM ' + L.fmtW(e);
     if (!msg) return;
     prAnnounced[key] = { wt: Math.max(seen.wt, wt), e1: Math.max(seen.e1, e == null ? -Infinity : e) };
     window.BNB_UI.toast(msg, 5000);
@@ -1250,8 +1333,8 @@
     el.innerHTML = '<h3 class="pr-head">Personal Records</h3>' +
       '<table class="weight-history-table pr-table"><thead><tr><th>Exercise</th><th>Heaviest set</th><th>Best est. 1RM</th></tr></thead><tbody>' +
       bests.map(b => '<tr><td>' + esc(b.name) + '</td>' +
-        '<td class="mono">' + L.fmtKg(b.wt) + ' × ' + b.wtReps + ' <span class="field-hint">' + day(b.wtDate) + '</span></td>' +
-        '<td class="mono">' + (b.e1 > 0 ? L.fmtKg(b.e1) + ' <span class="field-hint">' + L.fmtKg(b.e1Wt) + ' × ' + b.e1Reps + ', ' + day(b.e1Date) + '</span>' : '—') + '</td></tr>').join('') +
+        '<td class="mono">' + L.fmtW(b.wt) + ' × ' + b.wtReps + ' <span class="field-hint">' + day(b.wtDate) + '</span></td>' +
+        '<td class="mono">' + (b.e1 > 0 ? L.fmtW(b.e1) + ' <span class="field-hint">' + L.fmtW(b.e1Wt) + ' × ' + b.e1Reps + ', ' + day(b.e1Date) + '</span>' : '—') + '</td></tr>').join('') +
       '</tbody></table><div class="field-hint">Est. 1RM is a guide (Epley formula, from sets of 12 reps or fewer), not a max to test.</div>';
   }
 
@@ -1265,6 +1348,10 @@
   const GRAPH_METRICS = { top: 'Heaviest set', e1rm: 'Estimated 1RM', volume: 'Volume (weight × reps)' };
   function renderMlsGraph(){
     renderMlsPrBoard();
+    if (window.BNB_MORE){
+      const member = mlsSignedInMember();
+      window.BNB_MORE.renderProgress(document.getElementById('mls-more-progress'), member ? memberHistory(member) : null);
+    }
     const svg = document.getElementById('mls-graph-svg');
     const empty = document.getElementById('mls-graph-empty');
     const exSel = document.getElementById('mls-graph-exercise');
@@ -1287,6 +1374,7 @@
         if (liftKey(ex.name||'') !== key) return;
         let v = null;
         (ex.sets||[]).forEach(st=>{
+          if (st && st.type === 'w') return;
           const wt = L.parseWt(st.wt), reps = L.parseReps(st.reps);
           if (wt == null) return;
           const val = metric === 'e1rm' ? L.e1rm(wt, reps) : metric === 'volume' ? (reps ? wt * reps : null) : wt;
@@ -1310,7 +1398,9 @@
     const xStep = (W-padL-padR) / Math.max(points.length-1,1);
     const xAt = i => padL + i*xStep;
     const yAt = v => H-padB - ((v-minY)/yRange)*(H-padT-padB);
-    const fmt = v => metric === 'volume' ? Math.round(v).toLocaleString() : v.toFixed(1);
+    // Chart values follow the kg/lb choice; the data stays in kg.
+    const toU = v => (window.BNB_MORE && window.BNB_MORE.unit() === 'lb') ? v * 2.20462 : v;
+    const fmt = v => metric === 'volume' ? Math.round(toU(v)).toLocaleString() : toU(v).toFixed(1);
 
     let gridSvg = '';
     for(let i=0;i<=4;i++){
