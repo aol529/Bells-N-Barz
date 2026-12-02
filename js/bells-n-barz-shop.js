@@ -319,6 +319,33 @@
 
   let orderPanelProduct = null;
 
+  // Shop terms (shop-terms.html, sql/130): a tick the first time, and again
+  // whenever the version in app_config changes.
+  let termsVersion = null, termsAccepted = false;
+  async function checkShopTerms(){
+    const row = document.getElementById('shop-order-terms-row');
+    document.getElementById('shop-order-terms').checked = false;
+    row.style.display = 'none';
+    if (termsAccepted) return;
+    const [ok, ver] = await Promise.all([
+      bnbClient.rpc('shop_terms_ok'),
+      bnbClient.from('app_config').select('value').eq('key', 'shop_terms_version').maybeSingle()
+    ]);
+    if (ok.error || ver.error || !ver.data) return; // terms not set up yet
+    termsVersion = Number(ver.data.value);
+    termsAccepted = ok.data === true;
+    row.style.display = termsAccepted ? 'none' : '';
+  }
+  async function acceptShopTerms(){
+    const row = document.getElementById('shop-order-terms-row');
+    if (row.style.display === 'none') return true;
+    if (!document.getElementById('shop-order-terms').checked){ alert('Please read and accept the Shop terms first.'); return false; }
+    const { error } = await bnbClient.rpc('accept_shop_terms', { p_version: termsVersion });
+    if (error){ alert(error.message || 'Could not save that. Please try again.'); return false; }
+    termsAccepted = true;
+    return true;
+  }
+
   function renderOrderSummary(){
     const p = orderPanelProduct;
     document.getElementById('shop-order-product-summary').textContent = p.name + ' — ' + moneyText(p.price) + ' each';
@@ -341,6 +368,7 @@
     document.getElementById('shop-order-address').value = '';
     document.getElementById('shop-order-phone').value = '';
     syncFulfilment();
+    checkShopTerms();
     document.getElementById('shop-order-panel-backdrop').classList.add('show');
   }
   function closeOrderPanel(){ document.getElementById('shop-order-panel-backdrop').classList.remove('show'); orderPanelProduct = null; }
@@ -377,6 +405,7 @@
     if (z && !phone){ alert('Enter a phone number for delivery.'); return; }
 
     this.disabled = true;
+    if (!(await acceptShopTerms())){ this.disabled = false; return; }
     // The database works out the total, so what's shown here can't decide the price.
     const { data: id, error } = await bnbClient.rpc('place_shop_order', {
       p_product: p.id, p_qty: qty, p_zone: z ? z.id : null, p_address: z ? address : null, p_phone: z ? phone : null

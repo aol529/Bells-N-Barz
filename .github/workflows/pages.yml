@@ -38,6 +38,7 @@ jobs:
           # Staff portal: Admin and Coach on their own page.
           cp staff.html _site/staff.html
           cp privacy.html _site/privacy.html
+          cp shop-terms.html _site/shop-terms.html
           # Android app download page; the APK itself is the latest GitHub release's BellsNBarz.apk.
           cp app.html _site/app.html
           cp pay.html _site/pay.html
