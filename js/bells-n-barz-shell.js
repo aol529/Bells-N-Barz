@@ -2264,7 +2264,9 @@ window.bnbAttach = (function(){
     'application/pdf':1, 'text/plain':1, 'text/csv':1,
     'application/msword':1, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document':1,
     'application/vnd.ms-excel':1, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':1,
-    'application/vnd.ms-powerpoint':1, 'application/vnd.openxmlformats-officedocument.presentationml.presentation':1
+    'application/vnd.ms-powerpoint':1, 'application/vnd.openxmlformats-officedocument.presentationml.presentation':1,
+    // Voice notes (sql/143).
+    'audio/webm':1, 'audio/ogg':1, 'audio/mp4':1, 'audio/mpeg':1, 'audio/aac':1, 'audio/x-m4a':1, 'audio/m4a':1, 'audio/3gpp':1, 'audio/wav':1
   };
   // Some systems report '' for these; go by the extension instead.
   const BY_EXT = { csv:'text/csv', txt:'text/plain', heic:'image/heic', heif:'image/heif', pdf:'application/pdf',
@@ -2280,6 +2282,7 @@ window.bnbAttach = (function(){
     if (/sheet|excel|csv/.test(type)) return '📊';
     if (/presentation|powerpoint/.test(type)) return '📽️';
     if (/^image\//.test(type)) return '🖼️';
+    if (/^audio\//.test(type)) return '🎤';
     return '📄';
   }
   function toast(msg){
@@ -2317,16 +2320,30 @@ window.bnbAttach = (function(){
     return { blob, name, type, size: blob.size };
   }
   async function upload(pending, meId){
+    if (pending.recording) throw new Error('Stop the recording first, then send.');
     const safe = pending.name.replace(/[^\w.\-]+/g, '_').slice(-80) || 'file';
     const path = meId + '/' + (window.BNB_UUID ? window.BNB_UUID() : Date.now()) + '-' + safe;
     const { error } = await bnbClient.storage.from('message-files').upload(path, pending.blob, { contentType: pending.type, upsert: false });
     if (error) throw error;
-    return { path, name: pending.name, size: pending.size, type: pending.type };
+    const att = { path, name: pending.name, size: pending.size, type: pending.type };
+    if (pending.secs) att.secs = pending.secs;
+    return att;
+  }
+  const fmtSecs = s => Math.floor(s / 60) + ':' + String(Math.round(s) % 60).padStart(2, '0');
+
+  // ---- Voice notes: hold-free tap to record, tap again to stop (max 3 minutes) ----
+  const VOICE_MAX = 180;
+  const canRecord = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+  function pickAudioType(){
+    for (const t of ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'])
+      if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) return t;
+    return '';
   }
 
   // ---- Compose: 📎 button, hidden file input, picked-file chip ----
   function composeExtrasHtml(p){
     return '<button type="button" class="msg-attach-btn" id="' + p + '-attach" title="Attach a photo or file" aria-label="Attach a photo or file">📎</button>'
+      + (canRecord() ? '<button type="button" class="msg-attach-btn msg-mic-btn" id="' + p + '-mic" title="Record a voice note" aria-label="Record a voice note">🎤</button>' : '')
       + '<input type="file" id="' + p + '-file" accept="' + ACCEPT + '" hidden>';
   }
   function pendingHtml(p){ return '<div class="msg-pending" id="' + p + '-pending" hidden></div>'; }
@@ -2335,8 +2352,16 @@ window.bnbAttach = (function(){
     if (!box) return;
     box.hidden = !pending;
     if (!pending){ box.innerHTML = ''; return; }
+    if (pending.recording){
+      box.innerHTML = '<span class="msg-rec-dot" aria-hidden="true"></span><span class="msg-pending-name">Recording… <b class="msg-rec-time">0:00</b></span>'
+        + '<button type="button" class="btn2 primary msg-rec-stop">Stop</button><button type="button" class="msg-pending-clear" aria-label="Cancel recording">×</button>';
+      box.querySelector('.msg-pending-clear').addEventListener('click', onClear);
+      return;
+    }
+    const voice = /^audio\//.test(pending.type);
     box.innerHTML = '<span class="msg-pending-icon" aria-hidden="true">' + fileIcon(pending.type) + '</span>'
-      + '<span class="msg-pending-name">' + esc(pending.name) + '</span><span class="msg-pending-size">' + fmtSize(pending.size) + '</span>'
+      + (voice ? '<span class="msg-pending-name">Voice note</span><audio class="msg-pending-audio" controls src="' + esc(pending.url || '') + '"></audio><span class="msg-pending-size">' + fmtSecs(pending.secs || 0) + '</span>'
+               : '<span class="msg-pending-name">' + esc(pending.name) + '</span><span class="msg-pending-size">' + fmtSize(pending.size) + '</span>')
       + '<button type="button" class="msg-pending-clear" aria-label="Remove attachment">×</button>';
     box.querySelector('.msg-pending-clear').addEventListener('click', onClear);
   }
@@ -2345,8 +2370,49 @@ window.bnbAttach = (function(){
   function wire(p, state){
     const btn = document.getElementById(p + '-attach'), input = document.getElementById(p + '-file');
     if (!btn || !input) return;
-    const clear = () => { state.set(null); drawPending(p, null); };
-    drawPending(p, state.get(), clear);
+    let rec = null; // the recording in progress
+    const clear = () => {
+      if (rec){ rec.cancelled = true; try { rec.mr.stop(); } catch(e){} }
+      const cur = state.get(); if (cur && cur.url) URL.revokeObjectURL(cur.url);
+      state.set(null); drawPending(p, null);
+    };
+    drawPending(p, state.get() && state.get().recording ? null : state.get(), clear);
+    const mic = document.getElementById(p + '-mic');
+    if (mic) mic.addEventListener('click', async () => {
+      if (rec) return;
+      let stream;
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+      catch(e){ toast('Allow the microphone for this site to record a voice note.'); return; }
+      const type = pickAudioType();
+      const mr = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 32000 } : undefined);
+      const chunks = [], started = Date.now();
+      rec = { mr, cancelled: false };
+      mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+      mr.onstop = () => {
+        stream.getTracks().forEach(t => t.stop());
+        clearInterval(rec.tick);
+        const r = rec; rec = null; mic.disabled = false;
+        if (r.cancelled) return;
+        const secs = Math.max(1, Math.round((Date.now() - started) / 1000));
+        const baseType = (mr.mimeType || type || 'audio/webm').split(';')[0];
+        const blob = new Blob(chunks, { type: baseType });
+        if (secs < 1 || blob.size < 500){ toast('That was too short to send.'); state.set(null); drawPending(p, null); return; }
+        if (blob.size > MAX){ toast('That voice note is too long.'); state.set(null); drawPending(p, null); return; }
+        const ext = baseType.includes('mp4') ? 'm4a' : baseType.includes('ogg') ? 'ogg' : 'webm';
+        const pending = { blob, name: 'Voice note.' + ext, type: baseType, size: blob.size, secs, url: URL.createObjectURL(blob) };
+        state.set(pending); drawPending(p, pending, clear);
+      };
+      mr.start(1000);
+      mic.disabled = true;
+      state.set({ recording: true }); drawPending(p, { recording: true }, clear);
+      const box = document.getElementById(p + '-pending');
+      box.querySelector('.msg-rec-stop').addEventListener('click', () => { try { mr.stop(); } catch(e){} });
+      rec.tick = setInterval(() => {
+        const s = (Date.now() - started) / 1000;
+        const t = document.querySelector('#' + p + '-pending .msg-rec-time'); if (t) t.textContent = fmtSecs(s);
+        if (s >= VOICE_MAX){ try { mr.stop(); } catch(e){} toast('Voice notes stop at 3 minutes.'); }
+      }, 250);
+    });
     btn.addEventListener('click', () => input.click());
     input.addEventListener('change', async () => {
       const file = input.files && input.files[0];
@@ -2387,7 +2453,10 @@ window.bnbAttach = (function(){
       const a = atts[i], url = a && urls[a.path];
       el.setAttribute('data-filled', '1');
       if (!a || !url){ el.innerHTML = '<span class="msg-att-missing">' + fileIcon(a && a.type) + ' ' + esc(a ? a.name : 'File') + ' (unavailable)</span>'; return; }
-      if (isImage(a.type)){
+      if (/^audio\//.test(a.type || '')){
+        el.innerHTML = '<div class="msg-voice"><span aria-hidden="true">🎤</span><audio controls preload="metadata" src="' + esc(url) + '"></audio>'
+          + (a.secs ? '<span class="msg-att-size">' + fmtSecs(a.secs) + '</span>' : '') + '</div>';
+      } else if (isImage(a.type)){
         el.innerHTML = '<a class="msg-att-img" href="' + esc(url) + '" target="_blank" rel="noopener" title="Open full size">'
           + '<img src="' + esc(url) + '" alt="' + esc(a.name) + '" loading="lazy"></a>';
       } else {

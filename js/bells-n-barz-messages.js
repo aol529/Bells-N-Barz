@@ -69,7 +69,7 @@
       return (X ? X.dayHtml(messages[i - 1], m) : '') + `<div class="msg-bubble ${mine ? 'mine' : 'theirs'}" data-msg-id="${escAttr(m.id)}">
         <div class="msg-meta">${esc(who)} &middot; ${esc(fmtWhen(m.created_at))}${X ? X.actionsHtml(m, m.sender_id === meId) : ''}</div>
         ${X ? X.quoteHtml(m, messages, q => q.sender_is_staff ? 'Staff' : 'Member') : ''}
-        ${gone !== null ? gone : (m.body ? `<div class="msg-body">${esc(m.body)}</div>` : '')}
+        ${gone !== null ? gone : (m.body ? (window.bnbChatX ? window.bnbChatX.bodyHtml(m.body) : `<div class="msg-body">${esc(m.body)}</div>`) : '')}
         ${!gone && m.attachment && window.bnbAttach ? window.bnbAttach.bubbleHtml(m.attachment) : ''}
         ${!gone && reactions && window.bnbReactions ? window.bnbReactions.bubbleExtrasHtml(reactions[m.id], meId) : ''}
       </div>`;

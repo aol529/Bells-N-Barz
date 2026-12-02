@@ -4381,3 +4381,18 @@ html.bnb-ksh .cur-switch{display:none !important;}
 
 .cr-card{margin-bottom:12px;} .cr-body{margin:8px 0; padding:8px 12px; border-left:3px solid var(--accent-2); background:var(--surface-2); white-space:pre-wrap;} .cr-actions{display:flex; gap:8px; margin-top:10px;}
 #inbox-msg-search{width:100%; max-width:360px; background:var(--bg); border:1px solid var(--line-soft); color:var(--text); padding:9px 12px; border-radius:2px; font-size:13px; font-family:"IBM Plex Sans",sans-serif; margin:0 0 6px;}
+
+/* Chat: voice notes and links (sql/143) */
+.msg-voice{display:flex; align-items:center; gap:8px; max-width:300px;}
+.msg-voice audio{height:36px; max-width:230px;}
+.msg-pending-audio{height:32px; max-width:200px;}
+.msg-rec-dot{width:10px; height:10px; border-radius:50%; background:#e5484d; animation:msgRec 1s infinite; flex:none;}
+@keyframes msgRec{50%{opacity:.25}}
+.msg-rec-stop{padding:4px 12px; font-size:12px;}
+.msg-mic-btn[disabled]{opacity:.4;}
+.msg-link{color:inherit; text-decoration:underline; word-break:break-all;}
+.msg-link-card{display:flex; flex-direction:column; margin-top:6px; max-width:280px; border:1px solid var(--line-soft); border-radius:6px; overflow:hidden; background:var(--surface); color:var(--text); text-decoration:none;}
+.msg-link-card:hover{border-color:var(--accent-dim);}
+.msg-link-thumb{display:block; width:100%; aspect-ratio:16/9; object-fit:cover; background:var(--bg);}
+.msg-link-meta{display:flex; flex-direction:column; gap:2px; padding:6px 10px; font-size:12px;}
+.msg-link-meta span{color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}

@@ -19,7 +19,43 @@
     if (!m) return 'an earlier message';
     if (m.deleted_at) return m.removed_by_gym ? 'a message removed by the gym' : 'an unsent message';
     if (m.body) return m.body.length > 90 ? m.body.slice(0, 90) + '…' : m.body;
-    return m.attachment ? (String(m.attachment.type || '').startsWith('image/') ? '📷 Photo' : '📎 ' + (m.attachment.name || 'File')) : '';
+    const t = m.attachment ? String(m.attachment.type || '') : '';
+    return m.attachment ? (t.startsWith('image/') ? '📷 Photo' : t.startsWith('audio/') ? '🎤 Voice note' : '📎 ' + (m.attachment.name || 'File')) : '';
+  }
+
+  /* ---- Links: clickable, with a small card for the first one ----
+     No page is fetched for a preview (that would need a server); the card
+     shows the site's name, and YouTube links show the video's picture. */
+  const URL_RE = /\b(https?:\/\/[^\s<>"']+|www\.[^\s<>"']+\.[a-z]{2,}[^\s<>"']*)/gi;
+  function trimUrl(u){ return u.replace(/[),.;:!?\]]+$/, ''); }
+  function bodyHtml(text){
+    const e = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    const src = String(text || '');
+    let out = '', last = 0, first = null, m;
+    URL_RE.lastIndex = 0;
+    while ((m = URL_RE.exec(src))){
+      const raw = trimUrl(m[0]), href = /^https?:/i.test(raw) ? raw : 'https://' + raw;
+      let ok = true; try { new URL(href); } catch(_){ ok = false; }
+      out += e(src.slice(last, m.index));
+      out += ok ? '<a class="msg-link" href="' + e(href) + '" target="_blank" rel="noopener noreferrer nofollow">' + e(raw) + '</a>' : e(raw);
+      if (ok && !first) first = href;
+      last = m.index + raw.length; URL_RE.lastIndex = last;
+    }
+    out += e(src.slice(last));
+    return '<div class="msg-body">' + out + '</div>' + (first ? linkCardHtml(first) : '');
+  }
+  function linkCardHtml(href){
+    let u; try { u = new URL(href); } catch(_){ return ''; }
+    const host = u.hostname.replace(/^www\./, '');
+    let yt = null;
+    if (/(^|\.)youtube\.com$/.test(u.hostname)) yt = u.searchParams.get('v') || (u.pathname.match(/^\/(shorts|embed)\/([\w-]{6,})/) || [])[2];
+    if (u.hostname === 'youtu.be') yt = u.pathname.slice(1).split('/')[0];
+    yt = yt && /^[\w-]{6,20}$/.test(yt) ? yt : null;
+    const e = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    const path = (u.pathname + u.search).length > 1 ? decodeURIComponent((u.pathname + u.search)).slice(0, 60) : '';
+    return '<a class="msg-link-card" href="' + e(href) + '" target="_blank" rel="noopener noreferrer nofollow">'
+      + (yt ? '<img class="msg-link-thumb" src="https://i.ytimg.com/vi/' + yt + '/mqdefault.jpg" alt="" loading="lazy" referrerpolicy="no-referrer">' : '')
+      + '<span class="msg-link-meta"><b>' + e(yt ? 'YouTube video' : host) + '</b>' + (path && !yt ? '<span>' + e(path) + '</span>' : '<span>' + e(host) + '</span>') + '</span></a>';
   }
 
   /* ---- Bubbles ---- */
@@ -199,6 +235,6 @@
     }, 250);
   }
 
-  window.bnbChatX = { dayHtml, quoteHtml, deletedHtml, actionsHtml, replyBarHtml, attach, isMuted, muteButtonHtml, wireMute,
+  window.bnbChatX = { bodyHtml, dayHtml, quoteHtml, deletedHtml, actionsHtml, replyBarHtml, attach, isMuted, muteButtonHtml, wireMute,
     blocked, setBlocked, search, snippet, openPhoto };
 })();
