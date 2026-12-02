@@ -274,12 +274,33 @@
     if (prep.skipped && prep.skipped.length) h += '<div class="pp-faint">Skipped: ' + prep.skipped.map(k => SHORT[k]).join(', ') + '</div>';
     return h + '</div>';
   }
+  /* The sheet as a chat message. *bold* is WhatsApp's (and Telegram's) bold; other apps show the stars. */
+  function sheetText(data){
+    const prep = data.prep || {}, strip = h => String(h).replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
+    const out = ['*' + String(data.title).toUpperCase() + '*', data.dateLabel];
+    if (data.stats && data.stats.length) out.push(data.stats.map(([v, l]) => v + ' ' + l).join(' · '));
+    out.push('');
+    ORDER.forEach(k => { if (prep[k]) out.push('*' + LABEL[k] + '*  ' + strip(prepLine(k, prep[k]))); });
+    const ex = (data.exercises || []).filter(e => (e.sets || []).some(s => s.done || String(s.wt || '').trim() || String(s.reps || '').trim()));
+    if (ex.length){
+      out.push('*⑤ Perform*');
+      ex.forEach(e => out.push('• ' + e.name + (data.records && data.records.has(e.name) ? ' ★ PR' : '') + ': ' + strip(setsLine(e))));
+    }
+    if (prep.hold && prep.hold.secs) out.push('*★ Hold*  ' + (prep.hold.name || '') + ' — ' + mmss(prep.hold.secs));
+    if (data.notes) out.push('_' + data.notes + '_');
+    if (prep.skipped && prep.skipped.length) out.push('Skipped: ' + prep.skipped.map(k => SHORT[k]).join(', '));
+    out.push('', '— Bells n Barz');
+    return out.join('\n');
+  }
+
   function openSheet(data, opts){
     opts = opts || {};
     const UI = window.BNB_UI;
     const m = UI.modal(opts.heading || data.title, (opts.lead ? '<p class="wp-muted">' + esc(opts.lead) + '</p>' : '') + sheetHtml(data) +
-      '<p class="wp-actions"><button type="button" class="btn2 primary" data-pp-print>Print / Save PDF</button>' +
-      (opts.onShare ? '<button type="button" class="btn2" data-pp-share>Share picture</button>' : '') + '</p>', { wide: true });
+      '<p class="wp-actions pp-share-row"><button type="button" class="btn2 pp-wa" data-pp-wa>WhatsApp</button>' +
+      '<button type="button" class="btn2" data-pp-text>Share…</button>' +
+      (opts.onShare ? '<button type="button" class="btn2" data-pp-share>Picture</button>' : '') +
+      '<button type="button" class="btn2" data-pp-print>Print / Save PDF</button></p>', { wide: true });
     const body = m.body || document;
     const pr = body.querySelector('[data-pp-print]');
     if (pr) pr.onclick = () => {
@@ -291,12 +312,21 @@
     };
     const sh = body.querySelector('[data-pp-share]');
     if (sh) sh.onclick = opts.onShare;
+    const text = sheetText(data);
+    // WhatsApp: the app on a phone, WhatsApp Web on a computer, with the sheet as the message.
+    body.querySelector('[data-pp-wa]').onclick = () => window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
+    // Any other app: the phone's share sheet, or copy where there isn't one.
+    body.querySelector('[data-pp-text]').onclick = async () => {
+      if (navigator.share){ try { await navigator.share({ title: data.title, text }); return; } catch(e){ if (e && e.name === 'AbortError') return; } }
+      try { await navigator.clipboard.writeText(text); UI.toast('Copied. Paste it into any app.'); }
+      catch(e){ UI.toast('Couldn\'t copy on this browser.'); }
+    };
   }
 
   window.BNB_PREP = {
     init(a){ api = a; },
     has: day => stagesOf(day).length > 0,
-    render, holdRow, snapshot, sheetHtml, openSheet,
+    render, holdRow, snapshot, sheetHtml, sheetText, openSheet,
     reset(day){ delete tabs[day]; }
   };
 })();

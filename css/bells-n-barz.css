@@ -4490,3 +4490,7 @@ html.bnb-ksh .cur-switch{display:none !important;}
   body.pp-printing .pp-sheet, body.pp-printing .pp-sheet *{color:#000 !important;}
   body.pp-printing .pp-sheet-t th{color:#000 !important;}
 }
+
+.pp-share-row{display:flex; flex-wrap:wrap; gap:8px;}
+.pp-wa{background:#25D366 !important; border-color:#25D366 !important; color:#06260f !important; font-weight:600;}
+.pp-wa::before{content:"💬 ";}
