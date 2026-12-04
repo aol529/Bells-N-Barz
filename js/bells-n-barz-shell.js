@@ -159,7 +159,7 @@ document.querySelectorAll('table').forEach(t => {
 
 /* ---------------- TAB SWITCHING ---------------- */
 const plates = document.querySelectorAll('.plate');
-const tabLabels = {overview:'Overview', mon:'Monday', tue:'Tuesday', wed:'Wednesday', thu:'Thursday', fri:'Friday', sat:'Saturday', sun:'Sunday', appendix:'Appendix', log:'Log', tools:'Tools', session:'Session Log', glance:'Exercise Glance', coach:'Coach', schedule:'Booking', billing:'Billing', me:'Me', accountability:'My Teams', messages:'Messages', reports:'Reports', content:'Content', switchboard:'Switchboard', 'gym-details':'Gym details', 'chat-reports':'Chat reports', 'staff-docs':'Documents', parking:'Parking', myshop:'My shop'};
+const tabLabels = {overview:'Overview', mon:'Monday', tue:'Tuesday', wed:'Wednesday', thu:'Thursday', fri:'Friday', sat:'Saturday', sun:'Sunday', appendix:'Appendix', log:'Log', tools:'Tools', session:'Session Log', glance:'Exercise Glance', coach:'Coach', schedule:'Booking', billing:'Billing', me:'Me', accountability:'My Teams', messages:'Messages', reports:'Reports', content:'Content', switchboard:'Switchboard', 'gym-details':'Gym details', 'chat-reports':'Chat reports', 'staff-docs':'Documents', chuma:'Cham-Chuma', parking:'Parking', myshop:'My shop'};
 
 /* ---------------- MANUAL SECTION HIGHLIGHT ---------------- */
 // The top-level MANUAL button shares data-tab="overview" with the side-rack's own
@@ -177,12 +177,12 @@ const manualTabs = ['overview','mon','tue','wed','thu','fri','sat','sun','append
 const navMemberBtn = document.getElementById('nav-member-btn');
 const navAdminBtn = document.getElementById('nav-admin-btn');
 const memberSectionTabs = ['session','me','leaderboard','wall','accountability','messages','schedule'];
-const adminSectionTabs = ['billing', 'users', 'sessions', 'reports', 'content', 'edit-blog', 'edit-shop', 'edit-library', 'edit-gallery', 'gym-details', 'chat-reports', 'staff-docs', 'switchboard', 'backdrops', 'parking'];
+const adminSectionTabs = ['billing', 'users', 'sessions', 'reports', 'content', 'edit-blog', 'edit-shop', 'edit-library', 'edit-gallery', 'gym-details', 'chat-reports', 'staff-docs', 'chuma', 'switchboard', 'backdrops', 'parking'];
 // Clicking the rack's MEMBER/ADMIN pill should land on that page's default
 // sub-tab, not a page of its own — so 'member'/'admin' are aliases, resolved
 // before anything else runs.
 const TAB_ALIASES = { member: 'session', admin: 'billing' };
-const NESTED_TAB_PARENT = { session: 'tab-member', me: 'tab-member', leaderboard: 'tab-member', wall: 'tab-member', accountability: 'tab-member', messages: 'tab-member', myshop: 'tab-member', schedule: 'tab-member', billing: 'tab-admin', users: 'tab-admin', sessions: 'tab-admin', reports: 'tab-admin', content: 'tab-admin', 'edit-blog': 'tab-admin', 'edit-shop': 'tab-admin', 'edit-library': 'tab-admin', 'edit-gallery': 'tab-admin', switchboard: 'tab-admin', 'gym-details': 'tab-admin', 'chat-reports': 'tab-admin', 'staff-docs': 'tab-admin', backdrops: 'tab-admin', parking: 'tab-admin' };
+const NESTED_TAB_PARENT = { session: 'tab-member', me: 'tab-member', leaderboard: 'tab-member', wall: 'tab-member', accountability: 'tab-member', messages: 'tab-member', myshop: 'tab-member', schedule: 'tab-member', billing: 'tab-admin', users: 'tab-admin', sessions: 'tab-admin', reports: 'tab-admin', content: 'tab-admin', 'edit-blog': 'tab-admin', 'edit-shop': 'tab-admin', 'edit-library': 'tab-admin', 'edit-gallery': 'tab-admin', switchboard: 'tab-admin', 'gym-details': 'tab-admin', 'chat-reports': 'tab-admin', 'staff-docs': 'tab-admin', chuma: 'tab-admin', backdrops: 'tab-admin', parking: 'tab-admin' };
 
 /* ---------------- WEEKDAY DROPDOWN (phone-width stand-in for the Mon–Sun plates) ---------------- */
 const weekdayDropdown = document.getElementById('weekday-dropdown');
@@ -247,7 +247,7 @@ const TAB_TITLES = {
   overview: 'Training Manual', mon: 'Training Manual', tue: 'Training Manual',
   wed: 'Training Manual', thu: 'Training Manual', fri: 'Training Manual', sun: 'Training Manual', sat: 'Training Manual',
   appendix: 'Appendix', glance: 'At a Glance', points: 'How Points Work',
-  schedule: 'Booking', coach: 'Coach', billing: 'Billing', users: 'Members — Admin', sessions: 'Sessions — Admin', reports: 'Reports — Admin', content: 'Content — Admin', 'edit-blog': 'Blog — Admin', 'edit-shop': 'Shop — Admin', 'edit-library': 'Library — Admin', 'edit-gallery': 'Gallery — Admin', switchboard: 'Switchboard — Admin', 'gym-details': 'Gym details — Admin', 'chat-reports': 'Chat reports — Admin', 'staff-docs': 'Documents — Admin', backdrops: 'Backgrounds — Admin', parking: 'Parking — Admin',
+  schedule: 'Booking', coach: 'Coach', billing: 'Billing', users: 'Members — Admin', sessions: 'Sessions — Admin', reports: 'Reports — Admin', content: 'Content — Admin', 'edit-blog': 'Blog — Admin', 'edit-shop': 'Shop — Admin', 'edit-library': 'Library — Admin', 'edit-gallery': 'Gallery — Admin', switchboard: 'Switchboard — Admin', 'gym-details': 'Gym details — Admin', 'chat-reports': 'Chat reports — Admin', 'staff-docs': 'Documents — Admin', chuma: 'Cham-Chuma — Admin', backdrops: 'Backgrounds — Admin', parking: 'Parking — Admin',
   session: 'Live Session Log', tools: 'Tools', 'member-preview': 'Member Area', me: 'Me', accountability: 'My Teams', leaderboard: 'Leaderboard', wall: 'Wall', messages: 'Messages', inbox: 'Inbox', myshop: 'My shop'
 };
 
@@ -433,6 +433,7 @@ function switchTab(rawTab, scrollTop){
   if (tab === 'gym-details' && typeof window.bnbGymDetailsOnTabShown === 'function') window.bnbGymDetailsOnTabShown();
   if (tab === 'chat-reports' && typeof window.bnbChatReportsOnTabShown === 'function') window.bnbChatReportsOnTabShown();
   if (tab === 'staff-docs' && typeof window.bnbStaffDocsOnTabShown === 'function') window.bnbStaffDocsOnTabShown();
+  if (tab === 'chuma' && typeof window.bnbChumaOnTabShown === 'function') window.bnbChumaOnTabShown();
   // Parking: cars come and go all day.
   // Backgrounds: an admin may have swapped a picture on another device.
   if (tab === 'backdrops' && typeof window.bnbBackdropsOnTabShown === 'function') window.bnbBackdropsOnTabShown();
