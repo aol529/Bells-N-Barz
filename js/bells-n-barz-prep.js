@@ -11,6 +11,7 @@
      "All" ticks the day's list, "Same as last <day>" copies last time,
      "+ Add another drill" logs anything not on the list.
    - Pulse: ticking opens work, rest and rounds, filled from the manual.
+   - Core: ticking opens reps and time (both optional), shown on the session sheet.
    - Finish workout opens a session sheet in the manual's order, to print,
      save as PDF or share. History rows open the same sheet.
    Data: js/bells-n-barz-prep-data.js (generated from the manual by
@@ -114,6 +115,7 @@
       let x = '<label class="pp-item' + (it ? ' on' : '') + '"><input type="checkbox" data-pp-name="' + esc(name) + '"' + (it ? ' checked' : '') + '>' +
         '<span>' + esc(name) + (isAlt ? ' <i>(alt)</i>' : '') + (d.presc && !isAlt ? ' <i>' + esc(d.presc) + '</i>' : '') + '</span></label>';
       if (it && k === 'pulse') x += pulseFields(it);
+      if (it && k === 'core') x += coreFields(it);
       return x;
     };
     let h = '<section class="pp-panel' + (on ? ' on' : '') + '" data-pp-stage="' + k + '" role="tabpanel">' +
@@ -126,7 +128,7 @@
     });
     const extras = (s.items || []).filter(i => !inPlan.has(i.name));
     if (extras.length) h += '<div class="pp-group"><div class="pp-region">Added</div><div class="pp-items">' + extras.map(i =>
-      '<label class="pp-item on"><input type="checkbox" checked data-pp-name="' + esc(i.name) + '"><span>' + esc(i.name) + '</span></label>' + (k === 'pulse' ? pulseFields(i) : '')).join('') + '</div></div>';
+      '<label class="pp-item on"><input type="checkbox" checked data-pp-name="' + esc(i.name) + '"><span>' + esc(i.name) + '</span></label>' + (k === 'pulse' ? pulseFields(i) : k === 'core' ? coreFields(i) : '')).join('') + '</div></div>';
     h += '<div class="pp-add"><input type="text" list="pp-index" maxlength="60" placeholder="+ Add another drill" aria-label="Add another drill to ' + SHORT[k] + '"><button type="button" class="btn2">Add</button></div>';
     h += '<button type="button" class="btn2 primary pp-next" data-pp-next="' + (next || 'perform') + '">Next: ' + (next ? SHORT[next] : 'Perform') + ' →</button></section>';
     return h;
@@ -135,6 +137,19 @@
     const f = (key, label, ph) => '<label class="pp-f">' + label + '<input type="text" inputmode="numeric" data-pp-field="' + key + '" data-pp-of="' + esc(it.name) + '" value="' + esc(it[key] || '') + '" placeholder="' + ph + '"></label>';
     return '<div class="pp-fields">' + f('work', 'Work', '3:00') + f('rest', 'Rest', '1:00') + f('rounds', 'Rounds', '4') + '</div>';
   }
+
+  /* Core: how many reps, or how long the hold, both optional ("45" or "0:45"). */
+  function coreFields(it){
+    const f = (key, label, ph, mode) => '<label class="pp-f">' + label + '<input type="text" inputmode="' + mode + '" data-pp-field="' + key + '" data-pp-of="' + esc(it.name) + '" value="' + esc(it[key] || '') + '" placeholder="' + ph + '"></label>';
+    return '<div class="pp-fields">' + f('reps', 'Reps', '3×12', 'text') + f('time', 'Time', '0:45', 'numeric') + '</div>';
+  }
+  /* "45" -> "0:45", "90" -> "1:30"; "1:05" stays. */
+  function timeText(t){
+    t = String(t || '').trim();
+    if (/^\d+$/.test(t)){ const n = +t; return Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0'); }
+    return t;
+  }
+  function coreBits(i){ return [i.reps ? (/^\d+$/.test(i.reps) ? i.reps + ' reps' : i.reps) : '', i.time ? timeText(i.time) : ''].filter(Boolean).join(', '); }
 
   function wire(box, day){
     const redraw = () => render(box, day);
@@ -242,11 +257,13 @@
   /* ---------------- the session sheet ---------------- */
   function prepLine(k, s){
     const items = (s.items || []).map(i => {
+      if (k === 'core' && coreBits(i)) return esc(i.name) + (i.extra ? ' <i>(added)</i>' : '') + ' — ' + esc(coreBits(i));
       if (k !== 'pulse') return esc(i.name) + (i.extra ? ' <i>(added)</i>' : '');
       const bits = [i.rounds && i.work ? i.rounds + ' × ' + i.work : i.work, i.rest ? i.rest + ' rest' : ''].filter(Boolean).join(', ');
       return esc(i.name) + (bits ? ' — ' + esc(bits) : '');
     });
-    return s.all && k !== 'pulse' ? 'As written' + (items.some(x => /added/.test(x)) ? ' + ' + items.filter(x => /added/.test(x)).join(', ') : '') : items.join(' · ');
+    const detail = k === 'core' && (s.items || []).some(i => coreBits(i));
+    return s.all && k !== 'pulse' && !detail ? 'As written' + (items.some(x => /added/.test(x)) ? ' + ' + items.filter(x => /added/.test(x)).join(', ') : '') : items.join(' · ');
   }
   function setsLine(ex){
     const u = window.BNB_MORE ? window.BNB_MORE.unit() : 'kg';
