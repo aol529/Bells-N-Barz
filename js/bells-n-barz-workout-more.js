@@ -232,8 +232,11 @@
     ['Arms', /curl|tricep|skull|extension|pushdown|kickback|close.?grip|hammer/i],
     ['Core', /plank|crunch|\bab\b|abs|sit.?up|hollow|dead bug|pallof|carry|leg raise|russian|v.?up|hold|mountain/i],
   ];
+  // Core drills whose names would otherwise read as legs or nothing ("Leg Drops", "Bird Dog").
+  const CORE_ONLY = /leg drop|bird.?dog|flutter|side plank|dead.?bug|heel tap|toe touch|scissor|bicycle|superman|ab wheel|roll.?out/i;
   function musclesOf(name){
     const n = String(name || '');
+    if (CORE_ONLY.test(n)) return ['Core'];
     const hit = MUSCLES.filter(([, re]) => re.test(n)).map(([m]) => m);
     // Deadlifts and RDLs work both; leg curls and extensions are legs, not arms.
     if (/leg (curl|extension)/i.test(n)) return ['Legs'];
@@ -263,6 +266,9 @@
         if (isWarm(s) || !(s.done || String(s.reps || '').trim())) return;
         musclesOf(e.name).forEach(m => { out[m] = (out[m] || 0) + 1; });
       }));
+      // Each drill ticked in the Core stage counts as one set for Core.
+      const core = (((h.prep || {}).core || {}).items || []).length;
+      if (core) out.Core = (out.Core || 0) + core;
     });
     return out;
   }
@@ -296,7 +302,7 @@
       cal +
       '<h4 class="wm-sub">Hard sets per muscle group <span class="field-hint">this week, last week faded · warm-ups not counted</span></h4>' +
       '<div class="wm-muscles">' + names.map(m => '<div class="wm-m"><span>' + m + '</span><div class="wm-bar"><i class="wm-last" style="width:' + ((before[m] || 0) / max * 100) + '%"></i><i class="wm-now" style="width:' + ((now[m] || 0) / max * 100) + '%"></i></div><b>' + (now[m] || 0) + '</b></div>').join('') + '</div>' +
-      '<div class="field-hint">About 10–20 hard sets a week per muscle suits most people building muscle. Groups come from the exercise name, so a lift can count for two.</div>' +
+      '<div class="field-hint">About 10–20 hard sets a week per muscle suits most people building muscle. Groups come from the exercise name, so a lift can count for two. Each drill ticked in the Core stage counts as a Core set.</div>' +
       '<div class="wm-unit">Weights in <button type="button" class="cs-mode-btn' + (unit() === 'kg' ? ' active' : '') + '" data-u="kg">kg</button><button type="button" class="cs-mode-btn' + (unit() === 'lb' ? ' active' : '') + '" data-u="lb">lb</button></div>';
     el.querySelector('.wm-goal-set select').onchange = e => { st()['pref:goal'] = e.target.value; api.save(); renderProgress(el, history); };
     el.querySelectorAll('[data-u]').forEach(b => b.onclick = () => setUnit(b.dataset.u));
