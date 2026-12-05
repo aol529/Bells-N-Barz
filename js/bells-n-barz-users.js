@@ -2231,6 +2231,18 @@
       return;
     }
     list.innerHTML = entries.map(a=>{
+      // Mobility screens come from the coach app: five checks in plain words, one per line.
+      if (a.type === 'Mobility screen'){
+        const lines = String(a.movement||'').split('\n').filter(Boolean);
+        return `
+        <div class="assessment-card">
+          <div class="a-head">
+            <span class="assessment-type reassessment">Mobility screen</span>
+            <span class="a-date">${esc(fmtDate(a.date))} · ${esc(a.conductor||'—')}</span>
+          </div>
+          ${lines.map(l => `<div class="a-row"${/painful/.test(l) ? ' style="color:var(--red,#d33);font-weight:600"' : ''}>${esc(l)}</div>`).join('') || '<div class="a-row">—</div>'}
+        </div>`;
+      }
       const typeCls = a.type === 'Initial Assessment' ? 'initial' : 'reassessment';
       const flags = [];
       if (a.parqCardio) flags.push('<span class="a-flag warn">Cardio risk</span>');
@@ -2246,6 +2258,7 @@
           <div class="a-row"><b>Goals:</b> ${esc(a.goals||'—')}</div>
           <div class="a-row"><b>Baseline:</b> ${esc(a.weight||'—')}kg · ${esc(a.bodyfat||'—')}% BF · RHR ${esc(a.restingHr||'—')} · BP ${esc(a.bp||'—')}</div>
           ${a.medical ? `<div class="a-row"><b>Medical:</b> ${esc(a.medical)}</div>` : ''}
+          ${a.movement ? `<div class="a-row"><b>Movement:</b> ${esc(a.movement)}</div>` : ''}
           ${flags.length ? `<div class="a-flags">${flags.join('')}</div>` : ''}
         </div>`;
     }).join('');
@@ -2254,7 +2267,7 @@
   const assessmentBackdrop = bnbEl('usr-assessment-backdrop');
   bnbEl('usr-new-assessment-btn').addEventListener('click', ()=>{
     if (!editingId) return;
-    const priorCount = userAssessments(editingId).length;
+    const priorCount = userAssessments(editingId).filter(a => a.type !== 'Mobility screen').length;
     const nextType = priorCount === 0 ? 'Initial Assessment' : 'Reassessment';
     bnbEl('usr-assessment-panel-title').textContent = 'Log ' + nextType;
     bnbEl('usr-assessment-panel-sub').textContent = priorCount === 0
@@ -2308,7 +2321,7 @@
 
   bnbEl('usr-assessment-save').addEventListener('click', ()=>{
     if (!editingId) return;
-    const priorCount = userAssessments(editingId).length;
+    const priorCount = userAssessments(editingId).filter(a => a.type !== 'Mobility screen').length;
     const entry = {
       id: window.BNB_UUID(),
       userId: editingId,
