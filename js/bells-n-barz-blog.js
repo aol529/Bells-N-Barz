@@ -621,6 +621,9 @@
     bar.innerHTML = '';
     cats.forEach(c=>{
       const n = c === 'all' ? published.length : published.filter(p => p.category === c).length;
+      // Topics with no posts are left out (on a phone they filled a whole
+      // screen before the first article). The one being viewed always stays.
+      if (n === 0 && c !== 'all' && c !== activeCategory) return;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'cat-card' + (c === activeCategory ? ' active' : '') + (n === 0 ? ' empty' : '');
