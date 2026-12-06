@@ -111,6 +111,7 @@
       </div>
       <p class="home-start-text" id="home-start-text">Create your account to book sessions, log your workouts and message your coach.</p>
       <button type="button" class="home-start-btn" id="home-start-btn">Start at Bells n Barz &rarr;</button>
+      <a class="home-app-link" id="home-app-link" href="app.html">&#128241; Get the Android app</a>
     </div>
   </div>
 
@@ -1196,6 +1197,12 @@
   <div class="sched-scope">
   <button class="member-back-btn" id="member-back-btn" type="button">&larr; Back</button>
   <div id="member-today"></div>
+  <!-- "Get the app" reminder for members who chose "Maybe later" (js/bells-n-barz-shell.js, GET THE APP) -->
+  <div class="member-app-bar" id="member-app-bar" hidden>
+    <span>&#128241; Get the Bells n Barz app on your Android phone.</span>
+    <a href="app.html" class="member-app-bar-get" data-app-download>Get the app</a>
+    <button type="button" class="member-app-bar-x" id="member-app-bar-x" aria-label="Hide this">&times;</button>
+  </div>
   <div id="member-first-week"></div>
   <div class="sched-sub" id="member-section-switch">
     <button class="plate active" data-tab="session"><span class="plate-title">Live Session</span><span class="plate-desc">Log today's workout set by set</span></button>
@@ -3141,6 +3148,16 @@
 </script>
 
 <div class="u-toast" id="usr-u-toast"></div>
+
+<!-- ================= GET THE APP: one-time welcome for new members (js/bells-n-barz-shell.js) ================= -->
+<div class="gate-backdrop" id="app-welcome" role="dialog" aria-modal="true" aria-labelledby="app-welcome-title">
+  <div class="gate-panel">
+    <h2 id="app-welcome-title">You're in!</h2>
+    <p>Get the Bells n Barz app on your Android phone: workouts, bookings, check-in and chat with your coach, all in your pocket.</p>
+    <a class="gate-btn primary app-welcome-get" href="app.html" data-app-download>Get the Android app</a>
+    <button class="gate-btn" id="app-welcome-later" type="button">Maybe later</button>
+  </div>
+</div>
 
 <!-- ================= GYM ENTRY GATE (guest / login / sign up) ================= -->
 <div class="gate-backdrop" id="gate-backdrop">

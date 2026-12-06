@@ -939,6 +939,7 @@ function refreshNavAuthGate(){
   refreshAccountMenu(signedIn);
   refreshNotificationBell(signedIn);
   if (typeof refreshHomeStart === 'function') refreshHomeStart();
+  if (typeof refreshAppPrompts === 'function') refreshAppPrompts();
   if (window.bnbInboxRefreshBadge) window.bnbInboxRefreshBadge();
   if (window.bnbLiveAlertsResubscribe) window.bnbLiveAlertsResubscribe();
   // Tools' "save this" boxes switch between Sign Up and Open in Me.
@@ -2730,6 +2731,66 @@ if (homeStartBtnEl) homeStartBtnEl.addEventListener('click', () => {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 });
 refreshHomeStart();
+
+/* ---------------- GET THE APP ----------------
+   Every link goes to app.html, the one place that says where the app comes
+   from (today the GitHub APK, later Google Play), so switching to Play is
+   one edit there.
+   - Home: a "Get the Android app" link under the start button.
+   - New members (joined in the last 14 days): a one-time "You're in!"
+     dialog. "Maybe later" leaves a small bar in the Member Area until it's
+     closed; getting the app or closing the bar stops both.
+   Nothing shows on iPhones and iPads: there's no iPhone app.
+   State per account in localStorage 'bnb-app-prompt-<id>': 'later' | 'done'.
+   refreshAppPrompts() runs from refreshNavAuthGate() on sign-in/out. */
+var APP_NEW_MEMBER_DAYS = 14; // var, not const: refreshAppPrompts() can run before this line
+function bnbIsIOS(){
+  return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+function appPromptKey(id){ return 'bnb-app-prompt-' + id; }
+function appPromptGet(id){ try { return localStorage.getItem(appPromptKey(id)); } catch(e){ return null; } }
+function appPromptSet(id, v){ try { localStorage.setItem(appPromptKey(id), v); } catch(e){} }
+var appWelcomeShown = false;
+function refreshAppPrompts(){
+  const ios = bnbIsIOS();
+  const homeLink = document.getElementById('home-app-link');
+  if (homeLink) homeLink.hidden = ios;
+  const bar = document.getElementById('member-app-bar');
+  const dlg = document.getElementById('app-welcome');
+  const me = window.BNB_USERS && window.BNB_USERS.getSelf && window.BNB_USERS.getSelf();
+  if (ios || !me){
+    if (bar) bar.hidden = true;
+    if (dlg) dlg.classList.remove('show');
+    return;
+  }
+  const state = appPromptGet(me.id);
+  if (bar) bar.hidden = state !== 'later';
+  const joined = me.createdAt ? new Date(me.createdAt + 'T00:00') : null;
+  const isNew = joined && !isNaN(joined) && (Date.now() - joined.getTime()) < APP_NEW_MEMBER_DAYS * 86400000;
+  if (!state && isNew && !appWelcomeShown && dlg){
+    appWelcomeShown = true;
+    dlg.classList.add('show');
+  }
+}
+document.addEventListener('DOMContentLoaded', () => {
+  const dlg = document.getElementById('app-welcome');
+  const selfId = () => { const me = window.BNB_USERS && window.BNB_USERS.getSelf && window.BNB_USERS.getSelf(); return me && me.id; };
+  const later = document.getElementById('app-welcome-later');
+  if (later) later.addEventListener('click', () => {
+    const id = selfId(); if (id) appPromptSet(id, 'later');
+    dlg.classList.remove('show');
+    refreshAppPrompts();
+  });
+  if (dlg) dlg.addEventListener('click', e => { if (e.target === dlg) later && later.click(); });
+  const x = document.getElementById('member-app-bar-x');
+  if (x) x.addEventListener('click', () => { const id = selfId(); if (id) appPromptSet(id, 'done'); refreshAppPrompts(); });
+  document.querySelectorAll('[data-app-download]').forEach(a => a.addEventListener('click', () => {
+    const id = selfId(); if (id) appPromptSet(id, 'done');
+    if (dlg) dlg.classList.remove('show');
+    const bar = document.getElementById('member-app-bar'); if (bar) bar.hidden = true;
+  }));
+  refreshAppPrompts();
+});
 
 /* ---------------- MEMBER PREVIEW (signed-out visitors) ---------------- */
 (function(){
