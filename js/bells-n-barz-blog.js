@@ -499,8 +499,11 @@
       return img ? Object.assign({}, s, {url: img.url, title: img.title}) : null;
     }).filter(Boolean);
     if (megatronTimer){ clearInterval(megatronTimer); megatronTimer = null; }
+    // No slides: hide the hero box entirely. It used to show "add some from
+    // Admin" here, which public visitors saw too. Staff add slides in Admin.
+    el.hidden = !slides.length;
     if (!slides.length){
-      el.innerHTML = '<div class="megatron-empty">No hero slides yet — add some from Admin.</div>';
+      el.innerHTML = '';
       return;
     }
     if (megatronIndex >= slides.length) megatronIndex = 0;

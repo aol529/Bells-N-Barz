@@ -6,7 +6,7 @@
   --line-soft:#2a2823;
   --text:#ece6d6;
   --muted:#9c9587;
-  --muted-2:#716b5e;
+  --muted-2:#8f897b;
   --accent:#e8b923;
   --accent-hover:#f5cf4e;
   --accent-dim:#8a6d1c;
@@ -33,8 +33,8 @@ html[data-theme="light"]{
   --line:#c9e1ee;
   --line-soft:#dcebf3;
   --text:#132430;
-  --muted:#5c7488;
-  --muted-2:#8399a9;
+  --muted:#4d6274;
+  --muted-2:#5b6f7d;
   --accent:#1f9ade;
   --accent-hover:#0f7fbf;
   --accent-dim:#7dc6ea;
@@ -61,7 +61,7 @@ html[data-theme="royal"]{
   --line-soft:#392a58;
   --text:#f1eafc;
   --muted:#b9a6d9;
-  --muted-2:#8d78af;
+  --muted-2:#9986b8;
   --accent:#9b5de5;
   --accent-hover:#b47eec;
   --accent-dim:#6b3fa0;
@@ -169,7 +169,7 @@ html[data-theme="blue"]{
   --line-soft:#212d47;
   --text:#e6edfa;
   --muted:#a3b3d1;
-  --muted-2:#7a8bab;
+  --muted-2:#7c8dad;
   --accent:#3b82f6;
   --accent-hover:#60a5fa;
   --accent-dim:#1e4fa3;
@@ -196,7 +196,7 @@ html[data-theme="purple"]{
   --line-soft:#372b4b;
   --text:#ece6f4;
   --muted:#a79ab8;
-  --muted-2:#8a7d9c;
+  --muted-2:#9488a5;
   --accent:#b77dff;
   --accent-hover:#c99bff;
   --accent-dim:#65448c;
@@ -1560,6 +1560,16 @@ body{margin:0;}
    "coming soon" card with nothing to open. */
 .home-cards{padding:30px 0 36px;}
 .home-card-grid{display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:16px; margin-top:16px;}
+/* Home: the 4 gym cards lead; the rest sit in a smaller "More" row
+   (icon + title only), so the page has one clear order of importance. */
+.home-card-grid-main{grid-template-columns:repeat(auto-fill, minmax(240px, 1fr));}
+.home-more-head{margin-top:30px; font-family:'IBM Plex Mono',monospace; font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted);}
+.home-card-grid-more{grid-template-columns:repeat(auto-fill, minmax(160px, 1fr)); gap:10px; margin-top:10px;}
+.home-card.home-card-sm{flex-direction:row; align-items:center; gap:10px; padding:12px 14px;}
+.home-card.home-card-sm .home-card-desc{display:none;}
+.home-card.home-card-sm .home-card-icon{font-size:18px; margin:0;}
+.home-card.home-card-sm .home-card-title{font-size:14px;}
+.home-card.home-card-sm .home-card-arrow{position:static; margin-left:auto;}
 .home-card{position:relative; display:flex; flex-direction:column; align-items:flex-start; gap:6px; width:100%; text-align:left;
   background:var(--surface); border:1px solid var(--line); border-radius:6px; padding:20px 20px 22px; color:var(--text); font:inherit;
   cursor:pointer; transition:border-color .15s ease, background .15s ease;}
@@ -2730,6 +2740,7 @@ main{padding:var(--sp-5) 0 48px;}
 .blog-scope .view{padding:var(--sp-5) 0 48px;}
 .shop-scope .view{padding:var(--sp-5) 0 48px;}
 .blog-toolbar, .gallery-toolbar{margin-bottom:var(--sp-4);}
+.blog-scope .megatron[hidden]{display:none;}
 .megatron{max-width:none; height:260px; margin:0 0 var(--sp-5); border-radius:var(--r);}
 .megatron-caption{padding:var(--sp-4) var(--sp-5); font-size:var(--fs-lg);}
 .list-layout{gap:var(--sp-5);}
