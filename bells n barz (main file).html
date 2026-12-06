@@ -101,38 +101,16 @@
 </header>
 
 <section class="site-page active" id="site-home">
-  <div class="home-moon-banner">
-    <div class="wrap sched-scope">
+  <!-- Start here: the one clear next step for a visitor. Signed out it opens
+       Sign Up; signed in it opens the Member Area (js/bells-n-barz-shell.js). -->
+  <div class="home-moon-banner home-start">
+    <div class="wrap">
       <div class="home-moon-banner-head">
-        <span class="home-moon-banner-eyebrow">Right Now</span>
-        <h2>Moon Phase &amp; Ekadashi</h2>
+        <span class="home-moon-banner-eyebrow">Bell(e)s n' Barz</span>
+        <h2>Train with us</h2>
       </div>
-
-      <div class="moon-today-card">
-        <div class="moon-today-icon" id="moon-today-icon">🌑</div>
-        <div class="moon-today-info">
-          <div class="moon-today-name" id="moon-today-name">—</div>
-          <div class="moon-today-illum" id="moon-today-illum">—</div>
-          <div class="moon-today-next" id="moon-today-next">—</div>
-        </div>
-      </div>
-
-      <div class="moon-strip" id="moon-strip"></div>
-
-      <div class="ekadashi-card" id="ekadashi-card">
-        <div class="ekadashi-hourglass" id="ekadashi-hourglass">
-          <svg viewBox="0 0 100 160" width="72" height="115">
-            <polygon class="eg-sand-top" id="eg-sand-top" points=""></polygon>
-            <polygon class="eg-sand-bottom" id="eg-sand-bottom" points=""></polygon>
-            <path class="eg-frame" d="M20,18 L80,18 L50,78 Z M20,142 L80,142 L50,82 Z"></path>
-            <rect class="eg-neck" x="48" y="76" width="4" height="8"></rect>
-          </svg>
-        </div>
-        <div class="ekadashi-label">Ekadashi</div>
-        <div class="ekadashi-status" id="ekadashi-status">—</div>
-        <div class="ekadashi-countdown" id="ekadashi-countdown">—</div>
-        <div class="ekadashi-note">Approximate — based on exact tithi timing in UTC, not adjusted for sunrise or your local Panchang (observance can shift by a day depending on tradition). Confirm exact fasting/Parana times with your temple or community calendar.</div>
-      </div>
+      <p class="home-start-text" id="home-start-text">Create your account to book sessions, log your workouts and message your coach.</p>
+      <button type="button" class="home-start-btn" id="home-start-btn">Start at Bells n Barz &rarr;</button>
     </div>
   </div>
 
@@ -1951,6 +1929,36 @@
 <div class="weight-chart-empty" id="fasting-522-history-empty" style="display:none;">Set your 2 fasting days above to start tracking.</div>
 </div>
 
+</div>
+
+<!-- ---- Moon phase & Ekadashi (moved here from Home; drawn by renderMoonPhase/renderEkadashi in js/bells-n-barz-shell.js) ---- -->
+<div class="fasting-moon">
+<div class="day-head"><h2>Moon Phase &amp; Ekadashi</h2></div>
+  <div class="moon-today-card">
+    <div class="moon-today-icon" id="moon-today-icon">🌑</div>
+    <div class="moon-today-info">
+      <div class="moon-today-name" id="moon-today-name">—</div>
+      <div class="moon-today-illum" id="moon-today-illum">—</div>
+      <div class="moon-today-next" id="moon-today-next">—</div>
+    </div>
+  </div>
+
+  <div class="moon-strip" id="moon-strip"></div>
+
+  <div class="ekadashi-card" id="ekadashi-card">
+    <div class="ekadashi-hourglass" id="ekadashi-hourglass">
+      <svg viewBox="0 0 100 160" width="72" height="115">
+        <polygon class="eg-sand-top" id="eg-sand-top" points=""></polygon>
+        <polygon class="eg-sand-bottom" id="eg-sand-bottom" points=""></polygon>
+        <path class="eg-frame" d="M20,18 L80,18 L50,78 Z M20,142 L80,142 L50,82 Z"></path>
+        <rect class="eg-neck" x="48" y="76" width="4" height="8"></rect>
+      </svg>
+    </div>
+    <div class="ekadashi-label">Ekadashi</div>
+    <div class="ekadashi-status" id="ekadashi-status">—</div>
+    <div class="ekadashi-countdown" id="ekadashi-countdown">—</div>
+    <div class="ekadashi-note">Approximate — based on exact tithi timing in UTC, not adjusted for sunrise or your local Panchang (observance can shift by a day depending on tradition). Confirm exact fasting/Parana times with your temple or community calendar.</div>
+  </div>
 </div>
 </section>
 

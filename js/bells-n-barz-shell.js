@@ -938,6 +938,7 @@ function refreshNavAuthGate(){
   if (staffLink) staffLink.hidden = !(signedIn && staff);
   refreshAccountMenu(signedIn);
   refreshNotificationBell(signedIn);
+  if (typeof refreshHomeStart === 'function') refreshHomeStart();
   if (window.bnbInboxRefreshBadge) window.bnbInboxRefreshBadge();
   if (window.bnbLiveAlertsResubscribe) window.bnbLiveAlertsResubscribe();
   // Tools' "save this" boxes switch between Sign Up and Open in Me.
@@ -2701,6 +2702,34 @@ document.querySelectorAll('[data-home-gym]').forEach(card => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
 });
+
+/* ---------------- HOME "START HERE" BUTTON ----------------
+   The one clear next step on Home. Signed out: open Sign Up. Signed in:
+   open the Member Area. refreshHomeStart() is called from
+   refreshNavAuthGate() so the wording follows sign-in and sign-out. */
+function refreshHomeStart(){
+  // Looked up here, not in consts above: refreshNavAuthGate() can run
+  // before this part of the file has.
+  const homeStartBtn = document.getElementById('home-start-btn');
+  const homeStartText = document.getElementById('home-start-text');
+  if (!homeStartBtn) return;
+  const signedIn = isSignedIn();
+  homeStartBtn.innerHTML = signedIn ? 'Open my Member Area &rarr;' : 'Start at Bells n Barz &rarr;';
+  if (homeStartText) homeStartText.textContent = signedIn
+    ? 'Log today\'s session, book a class or message your coach.'
+    : 'Create your account to book sessions, log your workouts and message your coach.';
+}
+const homeStartBtnEl = document.getElementById('home-start-btn');
+if (homeStartBtnEl) homeStartBtnEl.addEventListener('click', () => {
+  if (!isSignedIn()){
+    if (typeof window.bnbEnterGym === 'function') window.bnbEnterGym('signup');
+    return;
+  }
+  switchSite('gym');
+  switchTab('member');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+refreshHomeStart();
 
 /* ---------------- MEMBER PREVIEW (signed-out visitors) ---------------- */
 (function(){

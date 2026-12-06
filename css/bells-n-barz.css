@@ -1538,17 +1538,22 @@ body{margin:0;}
   .outer-link{padding:11px 10px; text-align:left; border-radius:6px;}
 }
 
-/* ---- HOME: Moon Phase / Ekadashi banner, above the welcome stub ----
-   Reuses the .moon-today-card/.moon-strip/.ekadashi-card styling from
-   the Gym app's Me > Moon tab (that section moved here entirely — see
-   bnbLoadModule/me-section-switch comments), wrapped in .sched-scope
-   since those rules are scoped to it. Pure client-side calculation, no
-   login required, so it's fine to show on the public home page. */
+/* ---- HOME: top banner ----
+   Was the Moon Phase / Ekadashi banner; that moved to Member > Me >
+   Fasting (.fasting-moon). The same banner look now holds the "Start at
+   Bells n Barz" button (.home-start), the one clear next step on Home. */
 .home-moon-banner{background:var(--surface); border-bottom:1px solid var(--line); padding:34px 0 30px;}
 .home-moon-banner-head{margin-bottom:4px;}
 .home-moon-banner-eyebrow{font-family:'IBM Plex Mono',monospace; font-size:12px; letter-spacing:.08em;
   text-transform:uppercase; color:var(--accent);}
 .home-moon-banner-head h2{font-family:'Oswald',sans-serif; font-size:24px; margin:4px 0 0; text-transform:uppercase; letter-spacing:.02em; color:var(--text);}
+.home-start-text{margin:10px 0 18px; max-width:560px; color:var(--muted); line-height:1.5;}
+.home-start-btn{display:inline-block; padding:13px 22px; border-radius:4px; border:1px solid var(--accent); background:var(--accent);
+  color:var(--on-accent); font-family:'IBM Plex Sans',sans-serif; font-size:15px; font-weight:600; cursor:pointer; transition:filter .15s ease;}
+.home-start-btn:hover{filter:brightness(1.08);}
+.home-start-btn:focus-visible{outline:2px solid var(--accent); outline-offset:3px;}
+/* Moon Phase & Ekadashi, now at the bottom of Me > Fasting. */
+.fasting-moon{margin-top:36px; padding-top:24px; border-top:1px solid var(--line);}
 
 /* Home / About / Contacts cards: one per destination, same look as the
    gym's section cards (icon, title, one-line description). .static is a
