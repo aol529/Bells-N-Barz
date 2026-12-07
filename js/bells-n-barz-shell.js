@@ -399,6 +399,7 @@ function switchTab(rawTab, scrollTop){
   // Booking's roster dropdown was built once at init and never refreshed on
   // its own, so a member created mid-session wouldn't show up until reload.
   if ((tab === 'schedule' || tab === 'sessions') && typeof window.schedOnTabShown === 'function') window.schedOnTabShown();
+  refreshMemberLock(tab);
   // Members — Admin (moved from the old site-users Admin mode): re-render
   // the roster whenever this sub-tab is opened, same reasoning as Schedule
   // above — a member created elsewhere (Shop checkout, Sign Up) wouldn't
@@ -944,6 +945,7 @@ function refreshNavAuthGate(){
   refreshNotificationBell(signedIn);
   if (typeof refreshHomeStart === 'function') refreshHomeStart();
   if (typeof refreshAppPrompts === 'function') refreshAppPrompts();
+  if (typeof refreshMemberLock === 'function') refreshMemberLock();
   if (window.bnbInboxRefreshBadge) window.bnbInboxRefreshBadge();
   if (window.bnbLiveAlertsResubscribe) window.bnbLiveAlertsResubscribe();
   // Tools' "save this" boxes switch between Sign Up and Open in Me.
@@ -2736,6 +2738,34 @@ if (homeStartBtnEl) homeStartBtnEl.addEventListener('click', () => {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 });
 refreshHomeStart();
+
+/* ---------------- MEMBERS-ONLY NOTICE ----------------
+   sql/149 locks booking, messaging, teams, the Wall, ratings and cheers to
+   staff and members whose mstatus is 'active' or 'overdue'. The server
+   refuses the action; this bar says why before anyone tries, on the
+   sections that need membership. Reading and cancelling stay open. */
+var MEMBER_LOCK_TABS = ['schedule', 'messages', 'accountability', 'wall', 'inbox'];
+function bnbHasMembership(){
+  const me = window.BNB_USERS && window.BNB_USERS.getSelf && window.BNB_USERS.getSelf();
+  if (!me) return false;
+  if ((me.roles || []).some(r => ['admin', 'trainer', 'staff'].includes(r))) return true;
+  return ['active', 'overdue'].includes(me.mstatus);
+}
+window.bnbHasMembership = bnbHasMembership;
+function refreshMemberLock(tab){
+  const t = tab || (typeof getCurrentTab === 'function' ? getCurrentTab() : '');
+  const locked = isSignedIn() && !bnbHasMembership();
+  const mb = document.getElementById('member-lock-bar');
+  if (mb) mb.hidden = !(locked && MEMBER_LOCK_TABS.includes(t) && t !== 'inbox');
+  const ib = document.getElementById('inbox-lock-bar');
+  if (ib) ib.hidden = !locked;
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest && e.target.closest('[data-lock-workout]');
+  if (!a) return;
+  e.preventDefault();
+  const w = document.getElementById('nav-workout-btn'); if (w) w.click();
+});
 
 /* ---------------- GET THE APP ----------------
    Every link goes to app.html, the one place that says where the app comes
