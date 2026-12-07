@@ -248,7 +248,7 @@ const TAB_TITLES = {
   wed: 'Training Manual', thu: 'Training Manual', fri: 'Training Manual', sun: 'Training Manual', sat: 'Training Manual',
   appendix: 'Appendix', glance: 'At a Glance', points: 'How Points Work',
   schedule: 'Booking', coach: 'Coach', billing: 'Billing', users: 'Members — Admin', sessions: 'Sessions — Admin', reports: 'Reports — Admin', content: 'Content — Admin', 'edit-blog': 'Blog — Admin', 'edit-shop': 'Shop — Admin', 'edit-library': 'Library — Admin', 'edit-gallery': 'Gallery — Admin', switchboard: 'Switchboard — Admin', 'gym-details': 'Gym details — Admin', 'chat-reports': 'Chat reports — Admin', 'staff-docs': 'Documents — Admin', chuma: 'Cham-Chuma — Admin', backdrops: 'Backgrounds — Admin', parking: 'Parking — Admin',
-  session: 'Live Session Log', tools: 'Tools', 'member-preview': 'Member Area', me: 'Me', accountability: 'My Teams', leaderboard: 'Leaderboard', wall: 'Wall', messages: 'Messages', inbox: 'Inbox', myshop: 'My shop'
+  session: 'Workout', tools: 'Tools', 'member-preview': 'Member Area', me: 'Me', accountability: 'My Teams', leaderboard: 'Leaderboard', wall: 'Wall', messages: 'Messages', inbox: 'Inbox', myshop: 'My shop'
 };
 
 // Resolves the precise current tab key — checking for an active nested
@@ -324,7 +324,9 @@ function switchTab(rawTab, scrollTop){
   // get the full width (see "REDESIGN" in the stylesheet).
   const gymPage = document.getElementById('site-gym');
   if (gymPage) gymPage.classList.toggle('gym-manual-mode', manualTabs.includes(tab));
-  if (navMemberBtn) navMemberBtn.classList.toggle('active', memberSectionTabs.includes(tab) || tab === 'member-preview');
+  // Workout ('session') has its own pill; Member lights for the rest of its sections.
+  const workoutOpen = tab === 'session' && rawTab !== 'member';
+  if (navMemberBtn) navMemberBtn.classList.toggle('active', (memberSectionTabs.includes(tab) && !workoutOpen) || tab === 'member-preview');
   if (navAdminBtn) navAdminBtn.classList.toggle('active', adminSectionTabs.includes(tab));
   document.querySelectorAll('.tab-panel').forEach(sec => sec.classList.remove('active'));
   panel.classList.add('active');
@@ -342,6 +344,8 @@ function switchTab(rawTab, scrollTop){
   // card/deep link, which should still open straight into its content.
   if (nestedParent === 'tab-member'){
     panel.classList.toggle('member-content-mode', rawTab !== 'member');
+    // Workout shows only the logger: none of the Member page around it.
+    panel.classList.toggle('workout-mode', workoutOpen);
     // Landing on the tile screen itself: no tile should look pre-selected
     // (the resolved sub-tab, e.g. Live Session, is still the .active
     // .member-section underneath — only its tile's highlight is cleared).
@@ -1353,7 +1357,8 @@ plates.forEach(p => {
     // Member's own sections (Me, My Teams, Messages…) and Admin's
     // (Billing, Users…) are gated like their parent tab, so a deep link
     // such as #me:recipes or #billing can't open them for the wrong person.
-    const memberOnly = GATED_TABS.includes(tab) || memberSectionTabs.includes(tab);
+    // Workout (the 'session' logger) is free for everyone: no sign-in needed.
+    const memberOnly = (GATED_TABS.includes(tab) || memberSectionTabs.includes(tab)) && tab !== 'session';
     const staffOnly = STAFF_ONLY_TABS.includes(tab) || adminSectionTabs.includes(tab);
     if (memberOnly || staffOnly){
       // Signed-out Member click: show what membership includes rather

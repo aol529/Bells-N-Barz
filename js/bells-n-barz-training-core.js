@@ -643,7 +643,12 @@
   function saveMlsStore(){
     persistMlsStoreLocal(); // instant, always succeeds — the sticky buffer
     const owner = mlsSignedInMember();
-    if (!owner) { setMlsSaveStatus('idle'); return; } // guest — local-only, nothing to sync
+    if (!owner) {
+      setMlsSaveStatus('idle'); // guest — local-only, nothing to sync
+      clearTimeout(mlsHistoryAutoTimer);
+      mlsHistoryAutoTimer = setTimeout(() => autoCommitMlsDayToHistory(), 2500);
+      return;
+    }
     setMlsPending(true);
     setMlsSaveStatus('saving');
     clearTimeout(mlsSyncTimer);
@@ -682,7 +687,7 @@
     liftKey: n => liftKey(n),
     // The newest saved session (not a coach's), for "Repeat last workout".
     lastSession: () => {
-      const member = mlsSignedInMember();
+      const member = mlsOwner();
       if (!member) return null;
       const h = memberHistory(member).filter(x => x.mode !== 'coach' && (x.exercises || []).length).sort((a, b) => b.dateIso.localeCompare(a.dateIso))[0];
       if (!h) return null;
@@ -723,8 +728,31 @@
     } catch(e){ /* nothing to migrate */ }
   })();
 
+  // The person actually signed in, or null. (It used to fall back to
+  // getSignedInMember()'s legacy pick, the first member on the list, which
+  // would have filed a guest's workouts under someone else now that Workout
+  // is open to everyone.)
   function mlsSignedInMember(){
-    return (window.BNB_USERS && window.BNB_USERS.getSignedInMember) ? window.BNB_USERS.getSignedInMember() : null;
+    const self = window.BNB_USERS && window.BNB_USERS.getSelf && window.BNB_USERS.getSelf();
+    return self ? { id: self.id, name: self.fullName || self.name || 'You' } : null;
+  }
+  /* Free Workout for everyone (2026-12-07): someone not signed in still gets
+     a history, records and progress, kept in this browser only (like
+     Cham-Chuma keeps everything on the phone). mlsOwner() is the signed-in
+     member, or this browser's guest. Guest history lives in localStorage
+     under MLS_GUEST_HISTORY_KEY and moves into the account at sign-in
+     (offerGuestHistoryMove). The live log's sync to Supabase stays
+     signed-in only (mlsSignedInMember). */
+  const MLS_GUEST = { id: 'guest', name: 'You', isGuest: true };
+  const MLS_GUEST_HISTORY_KEY = 'bnb-guest-workout-history-v1';
+  function mlsOwner(){ return mlsSignedInMember() || MLS_GUEST; }
+  function loadGuestHistory(){
+    try { const a = JSON.parse(localStorage.getItem(MLS_GUEST_HISTORY_KEY) || '[]'); return Array.isArray(a) ? a : []; }
+    catch(e){ return []; }
+  }
+  function saveGuestHistory(arr){
+    try { localStorage.setItem(MLS_GUEST_HISTORY_KEY, JSON.stringify(arr)); }
+    catch(e){ if (window.BNB_UI) window.BNB_UI.toast('This browser could not save your workout. Is it in private mode?', 4000); }
   }
 
   function mlsModeKey(day){ return mlsKey(day, 'mode'); }
@@ -764,8 +792,13 @@
 
   let mlsHistoryCache = null; // populated by refreshMlsHistoryFromSupabase
   refreshMlsHistoryFromSupabase(); // async — populates cache once Supabase responds
+  // Again once signed in (the first call can run before the session is
+  // restored), so the guest-move offer and the account's history are current.
+  document.addEventListener('bnb-auth-changed', e => { if (e.detail && e.detail.signedIn) refreshMlsHistoryFromSupabase(); else updateMlsIdentityUI(); });
 
   function loadMlsHistory(){
+    // Not signed in: this browser's own history.
+    if (!mlsSignedInMember()) return loadGuestHistory();
     // Synchronous read for existing call sites — served from cache once
     // refreshMlsHistoryFromSupabase() has run at least once. Starts empty.
     return mlsHistoryCache ? mlsHistoryCache.slice() : [];
@@ -775,6 +808,7 @@
     if (error) { console.error('Supabase load mls_history failed:', error); return; }
     mlsHistoryCache = (data || []).map(rowToMlsHistory);
     if (typeof renderMlsHistoryTable === 'function') renderMlsHistoryTable();
+    if (typeof renderGuestMoveOffer === 'function') renderGuestMoveOffer();
     if (typeof renderMlsGraphOptions === 'function') renderMlsGraphOptions();
     if (typeof renderMlsGraph === 'function') renderMlsGraph();
   }
@@ -792,6 +826,7 @@
   }
 
   function saveMlsHistoryArr(arr){
+    if (!mlsSignedInMember()){ saveGuestHistory(arr); return; }
     // Diff against the previous cache so entries removed from the array
     // (via the per-row delete button or "Clear History") actually get
     // deleted from Supabase too — upsert alone would leave them behind.
@@ -1109,21 +1144,20 @@
     guestNotice.style.display = member ? 'none' : 'block';
     signedInNotice.style.display = member ? 'block' : 'none';
     if (member) document.getElementById('mls-signedin-name').textContent = member.name;
-    historySection.style.display = member ? '' : 'none';
-    graphSection.style.display = member ? '' : 'none';
+    historySection.style.display = '';
+    graphSection.style.display = '';
     renderMlsSaveStatus();
-    if (member){
-      renderMlsHistoryTable();
-      renderMlsGraphOptions();
-      renderMlsGraph();
-    }
+    renderMlsHistoryTable();
+    renderMlsGraphOptions();
+    renderMlsGraph();
+    renderGuestMoveOffer();
   }
   // Opening Live Session on a rest day (no program, not logging Freeform):
   // there's nothing to log, so go to how the week is going instead.
   function mlsTabShown(){
     updateMlsIdentityUI();
     const today = (function(){ const i = new Date().getDay(); return DAY_ORDER[i === 0 ? 6 : i - 1]; })();
-    if (!mlsSignedInMember() || mlsDay !== today) return;
+    if (mlsDay !== today) return;
     if ((programData[today] || []).length || getMlsMode(today) === 'freeform') return;
     const card = document.getElementById('mls-more-progress');
     if (card && card.style.display !== 'none') setTimeout(() => card.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
@@ -1217,8 +1251,7 @@
       });
   }
   function autoCommitMlsDayToHistory(){
-    const member = mlsSignedInMember();
-    if (!member) return; // guests: nothing server-side to commit to
+    const member = mlsOwner(); // guests: this browser's history
     const day = mlsDay;
     const snap = snapshotMlsDay(day);
     const exercises = snap.blocks.flatMap(b => b.exercises).filter(ex => ex.sets.some(s => s.wt || s.reps || s.done));
@@ -1254,7 +1287,7 @@
   }
 
   function renderMlsHistoryTable(){
-    const member = mlsSignedInMember();
+    const member = mlsOwner();
     const table = document.getElementById('mls-history-table');
     const empty = document.getElementById('mls-history-empty');
     const body = document.getElementById('mls-history-body');
@@ -1283,10 +1316,34 @@
     });
   }
 
+  /* Signed in with workouts still in this browser from before: offer to
+     add them to the account (skipping any day already logged there). */
+  function renderGuestMoveOffer(){
+    const el = document.getElementById('mls-guest-move');
+    if (!el) return;
+    const me = mlsSignedInMember(), n = loadGuestHistory().length;
+    const show = !!me && String(me.id).length === 36 && n > 0 && mlsHistoryCache !== null;
+    el.style.display = show ? '' : 'none';
+    if (show) el.querySelector('[data-n]').textContent = n + (n === 1 ? ' workout' : ' workouts');
+  }
+  function moveGuestHistoryToAccount(){
+    const me = mlsSignedInMember();
+    const guest = loadGuestHistory();
+    if (!me || !guest.length || mlsHistoryCache === null) return;
+    const have = loadMlsHistory();
+    const fresh = guest
+      .filter(g => !have.some(h => h.memberId === me.id && h.dateIso === g.dateIso && h.day === g.day && h.mode !== 'coach'))
+      .map(g => Object.assign({}, g, { id: mlsUuid(), memberId: me.id }));
+    if (fresh.length) saveMlsHistoryArr(have.concat(fresh));
+    try { localStorage.removeItem(MLS_GUEST_HISTORY_KEY); } catch(e){}
+    if (window.BNB_UI) window.BNB_UI.toast(fresh.length ? 'Added ' + fresh.length + ' workout' + (fresh.length === 1 ? '' : 's') + ' to your account.' : 'Those days were already in your account.', 3500);
+    renderMlsHistoryTable(); renderMlsGraphOptions(); renderMlsGraph(); renderGuestMoveOffer();
+  }
+
   function renderMlsGraphOptions(){
     const exSel = document.getElementById('mls-graph-exercise');
     if (!exSel) return;
-    const member = mlsSignedInMember();
+    const member = mlsOwner();
     const prevVal = exSel.value;
     exSel.innerHTML = '';
     if (!member) return;
@@ -1312,7 +1369,7 @@
   function memberHistory(member){ return loadMlsHistory().filter(h => h.memberId === member.id); }
   // The signed-in member's sessions before today, for "Last time" and suggestions.
   function mlsPriorHistory(){
-    const member = mlsSignedInMember();
+    const member = mlsOwner();
     if (!member) return [];
     const todayIso = localIsoDate();
     return memberHistory(member).filter(h => h.dateIso < todayIso);
@@ -1347,7 +1404,7 @@
      each record is celebrated once per visit. */
   const prAnnounced = {};
   function checkForPr(name, wtStr, repsStr){
-    const member = mlsSignedInMember(), L = window.BNB_LIFT;
+    const member = mlsOwner(), L = window.BNB_LIFT;
     if (!member || !L) return;
     const key = liftKey(name || ''), wt = L.parseWt(wtStr), reps = L.parseReps(repsStr);
     if (!key || wt == null || !reps) return;
@@ -1367,7 +1424,7 @@
   function renderMlsPrBoard(){
     const el = document.getElementById('mls-pr-board');
     if (!el) return;
-    const member = mlsSignedInMember(), L = window.BNB_LIFT;
+    const member = mlsOwner(), L = window.BNB_LIFT;
     const bests = member && L ? Object.values(bestsFrom(memberHistory(member))) : [];
     if (!bests.length){ el.innerHTML = ''; return; }
     bests.sort((a, b) => a.name.localeCompare(b.name));
@@ -1391,7 +1448,7 @@
   function renderMlsGraph(){
     renderMlsPrBoard();
     if (window.BNB_MORE){
-      const member = mlsSignedInMember();
+      const member = mlsOwner();
       window.BNB_MORE.renderProgress(document.getElementById('mls-more-progress'), member ? memberHistory(member) : null);
     }
     const svg = document.getElementById('mls-graph-svg');
@@ -1405,7 +1462,7 @@
     }
     const metric = metricSel ? metricSel.value : 'top';
     const exName = exSel.value;
-    const member = mlsSignedInMember();
+    const member = mlsOwner();
     if (!member || !exName){ svg.style.display='none'; empty.style.display='block'; return; }
 
     const L = window.BNB_LIFT, key = liftKey(exName);
@@ -1569,7 +1626,7 @@
     const finishBtn = document.getElementById('mls-finish');
     if (finishBtn && window.BNB_PLUS) finishBtn.onclick = ()=>{
       const snap = snapshotMlsDay(mlsDay);
-      const member = mlsSignedInMember();
+      const member = mlsOwner();
       const bests = member ? bestsFrom(memberHistory(member), localIsoDate()) : {};
       const exercises = snap.blocks.flatMap(b => b.exercises);
       const sum = window.BNB_PLUS.summarize(exercises, bests, liftKey, window.BNB_PLUS.startedAt(mlsDay));
@@ -1584,11 +1641,12 @@
           records: new Set(sum.records.map(r => r.name))
         }, {
           heading: sum.records.length ? 'Session done. New records.' : 'Session done.',
-          lead: member ? 'Saved to your history. Eat, sleep, come back stronger.' : 'Save a copy with Print / Save PDF, or sign in to keep a history.',
+          lead: member.isGuest ? 'Saved in this browser. Join the gym to keep it in your account and share it with a coach.' : 'Saved to your history. Eat, sleep, come back stronger.',
           onShare: sum.sets ? () => window.BNB_PLUS.share(sum, snap.title || mlsDay) : null
         });
-      } else window.BNB_PLUS.finish(sum, snap.title || mlsDay, member ? null : 'Save a copy with the buttons below, or sign in to keep a history.');
-      if (member && (sum.sets || snap.prep)) markFinished(member.id, mlsDay, localIsoDate());
+      } else window.BNB_PLUS.finish(sum, snap.title || mlsDay, member.isGuest ? 'Saved in this browser. Join the gym to keep it in your account.' : null);
+      if (!member.isGuest && (sum.sets || snap.prep)) markFinished(member.id, mlsDay, localIsoDate());
+      if (member.isGuest) autoCommitMlsDayToHistory();
     };
     if (window.BNB_PLUS) window.BNB_PLUS.loadGuides(renderMlsDay);
     document.getElementById('mls-save-md').onclick = ()=> saveMlsAs('md');
@@ -1632,8 +1690,13 @@
     document.getElementById('mls-mode-program').onclick = ()=>{ setMlsMode(mlsDay, 'program'); renderMlsDay(); };
     document.getElementById('mls-mode-freeform').onclick = ()=>{ setMlsMode(mlsDay, 'freeform'); renderMlsDay(); };
 
+    const moveBtn = document.getElementById('mls-guest-move-btn');
+    if (moveBtn) moveBtn.addEventListener('click', moveGuestHistoryToAccount);
+    const joinLink = document.getElementById('mls-guest-join');
+    if (joinLink) joinLink.addEventListener('click', e => { e.preventDefault(); if (window.bnbEnterGym) window.bnbEnterGym('signup'); });
+
     document.getElementById('mls-history-clear-btn').addEventListener('click', ()=>{
-      const member = mlsSignedInMember();
+      const member = mlsOwner();
       if (!member) return;
       if (!confirm("Clear all of your saved session history? This can't be undone.")) return;
       saveMlsHistoryArr(loadMlsHistory().filter(h=>h.memberId!==member.id));

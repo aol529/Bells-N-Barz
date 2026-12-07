@@ -715,6 +715,8 @@
 <div class="rack-inner" id="rack-top-inner">
     <div class="nav-pill" id="main-pill-switch">
     <div class="plate util" data-tab="overview" id="nav-manual-btn">MANUAL</div>
+    <!-- Free for everyone (no sign-in): the workout logger, its history and progress. Members' copy syncs to their account. -->
+    <div class="plate util" data-tab="session" id="nav-workout-btn">WORKOUT</div>
     <div class="plate util" data-tab="tools" id="nav-tools-btn">TOOLS</div>
     <div class="plate util" data-tab="member" id="nav-member-btn">MEMBER</div>
     <a class="plate util" href="staff.html" id="nav-staff-link" hidden>STAFF</a>
@@ -1204,7 +1206,6 @@
   </div>
   <div id="member-first-week"></div>
   <div class="sched-sub" id="member-section-switch">
-    <button class="plate active" data-tab="session"><span class="plate-title">Live Session</span><span class="plate-desc">Log today's workout set by set</span></button>
     <button class="plate" data-tab="schedule"><span class="plate-title">Booking</span><span class="plate-desc">Book classes and 1-on-1 sessions</span></button>
     <button class="plate" data-tab="me"><span class="plate-title">Me</span><span class="plate-desc">Weight, BP, steps, food, fasting &amp; recipes</span></button>
     <button class="plate" data-tab="leaderboard"><span class="plate-title">Leaderboard</span><span class="plate-desc">This month's top members and challenges</span></button>
@@ -2475,10 +2476,11 @@
 
 <!-- ================= LIVE SESSION LOG (member) ================= -->
 <section class="member-section active" id="tab-session">
-<div class="day-head"><h2>Live Session Log</h2></div>
-<div class="day-focus">Follow today's program or log freeform, set by set, while you're actually training — the same live-logging tool coaches use, just for your own workout.</div>
+<div class="day-head"><h2>Workout</h2></div>
+<div class="day-focus">Follow today's program or log freeform, set by set, while you train. Your history, records and progress build up below.</div>
 
-<div class="admin-notice" id="mls-guest-notice" style="display:none;">You're logging as a guest on this device — your sets are saved right here as you type, even if you reload the page, and you can export a PDF/.md/.txt copy any time. Nothing is kept as long-term history or charted. Sign in with a member account to keep a running log and progress graphs.</div>
+<div class="admin-notice" id="mls-guest-notice" style="display:none;">Free for everyone, no account needed. Your workouts, history, records and progress are kept in <strong>this browser</strong> on this device. <a href="#" id="mls-guest-join">Join the gym</a> to keep them in your account, book classes and a coach, and have your coach see your log.</div>
+<div class="admin-notice" id="mls-guest-move" style="display:none;">You have <strong data-n></strong> saved in this browser from before you signed in. <button type="button" class="btn2 primary" id="mls-guest-move-btn">Add them to my account</button></div>
 <div class="admin-notice" id="mls-signedin-notice" style="display:none;">Signed in as <strong id="mls-signedin-name"></strong> — your sets save automatically as you log them, and are added to your history and progress graph below.</div>
 
 <div class="side-layout stack-nav-below">
@@ -2873,7 +2875,7 @@
 <div class="day-head"><h2>Member Area</h2></div>
 <div class="day-focus">Everything here is saved to your account and shared with your coach, so it needs a free sign-up</div>
 <div class="member-preview-grid">
-<div class="member-preview-card"><span class="ico">🏋️</span><h3>Live Session</h3><p>Log every set as you train, following your program or freeform, with a progress graph for each lift.</p></div>
+<div class="member-preview-card"><span class="ico">🏋️</span><h3>Your log, with your coach</h3><p>The free Workout log, kept in your account on every device, and seen by your coach.</p></div>
 <div class="member-preview-card"><span class="ico">⚖️</span><h3>Progress Tracking</h3><p>Weight, BMI, body composition, Hepburn progressions, food log, fasting and cycle tracking, all saved and charted.</p></div>
 <div class="member-preview-card"><span class="ico">🥗</span><h3>Meal Plan</h3><p>A plan your coach builds from your questionnaire, with a shopping list and weekly food budget.</p></div>
 <div class="member-preview-card"><span class="ico">📅</span><h3>Booking</h3><p>Book classes and 1-on-1 sessions with a coach.</p></div>

@@ -2097,6 +2097,14 @@ header.site{
 #tab-member:not(.member-content-mode) .member-section{display:none !important;}
 #tab-member.member-content-mode #member-section-switch{display:none;}
 #tab-member.member-content-mode .member-back-btn{display:block;}
+/* WORKOUT pill: the logger on its own, without the Member page around it
+   (heading, Back, Today card, first week, app reminder, tiles). */
+#tab-member.workout-mode > .day-head,
+#tab-member.workout-mode .member-back-btn,
+#tab-member.workout-mode #member-today,
+#tab-member.workout-mode #member-first-week,
+#tab-member.workout-mode #member-app-bar,
+#tab-member.workout-mode #member-section-switch{display:none !important;}
 @media (min-width:641px){
   .member-back-btn{width:auto; padding:8px 16px; font-size:14px; border-width:1px;}
 }
