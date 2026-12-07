@@ -13,10 +13,19 @@
 
   let programRowId = null; // the Supabase row id for this user's program, once known
 
+  // A guest's chosen ready-made program, kept in this browser (GUEST
+  // PROGRAM & BACKUP below). { id, name, data } or null for the manual's week.
+  const GUEST_PROGRAM_KEY = 'bnb-guest-program-v1';
+  function loadGuestProgram(){
+    try { const g = JSON.parse(localStorage.getItem(GUEST_PROGRAM_KEY) || 'null'); return g && g.data ? g : null; }
+    catch(e){ return null; }
+  }
+  function guestProgramData(){ const g = loadGuestProgram(); return g ? clone(g.data) : clone(DEFAULT_PROGRAM); }
   function loadProgram(){
-    // Instant start with the built-in default; real saved program replaces
-    // it once refreshProgramFromSupabase() responds (see below).
-    return clone(DEFAULT_PROGRAM);
+    // Instant start with the built-in default (or a guest's chosen program);
+    // a signed-in member's saved program replaces it once
+    // refreshProgramFromSupabase() responds (see below).
+    return guestProgramData();
   }
   // Runs at load and again on every sign-in / sign-out ('bnb-auth-changed'
   // from js/bells-n-barz-users.js): at load the signed-in person usually
@@ -25,7 +34,7 @@
   async function refreshProgramFromSupabase(){
     const me = window.BNB_USERS && window.BNB_USERS.getSelf && window.BNB_USERS.getSelf();
     if (!me){
-      if (programRowId){ programRowId = null; programData = clone(DEFAULT_PROGRAM); rerenderProgramViews(); }
+      if (programRowId){ programRowId = null; programData = guestProgramData(); rerenderProgramViews(); }
       return;
     }
     const { data, error } = await bnbClient.from('programs').select('*').eq('owner_id', me.id);
@@ -1151,6 +1160,7 @@
     renderMlsGraphOptions();
     renderMlsGraph();
     renderGuestMoveOffer();
+    renderGuestTools();
   }
   // Opening Live Session on a rest day (no program, not logging Freeform):
   // there's nothing to log, so go to how the week is going instead.
@@ -1318,6 +1328,120 @@
 
   /* Signed in with workouts still in this browser from before: offer to
      add them to the account (skipping any day already logged there). */
+  /* ---------------- GUEST PROGRAM & BACKUP ----------------
+     Free Workout, like Cham-Chuma: a guest can pick a ready-made program
+     (the coach preset library, loaded on demand) and back up / restore
+     their log as a file. Members' programs stay with their coach. */
+  function renderGuestTools(){
+    const box = document.getElementById('mls-guest-tools');
+    if (!box) return;
+    const guest = !mlsSignedInMember();
+    box.style.display = guest ? '' : 'none';
+    if (!guest) return;
+    const g = loadGuestProgram();
+    document.getElementById('mls-guest-program-name').textContent = g ? g.name : "The Bells n Barz week";
+  }
+  function useGuestProgram(p){
+    try {
+      if (p) localStorage.setItem(GUEST_PROGRAM_KEY, JSON.stringify({ id: p.id, name: p.name, data: p.data }));
+      else localStorage.removeItem(GUEST_PROGRAM_KEY);
+    } catch(e){ if (window.BNB_UI) window.BNB_UI.toast('This browser could not save that. Is it in private mode?', 4000); return; }
+    programData = guestProgramData();
+    rerenderProgramViews();
+    renderGuestTools();
+    const picker = document.getElementById('mls-program-picker'); if (picker) picker.hidden = true;
+    if (window.BNB_UI) window.BNB_UI.toast((p ? p.name : "The Bells n Barz week") + ' is your program now.', 3000);
+  }
+  async function openProgramPicker(){
+    const picker = document.getElementById('mls-program-picker');
+    if (!picker) return;
+    if (!picker.hidden){ picker.hidden = true; return; }
+    picker.hidden = false;
+    picker.innerHTML = '<p class="field-hint">Loading programs…</p>';
+    try { if (!window.BNB_PROGRAM_PRESETS && window.bnbLoadModule) await window.bnbLoadModule('programPresets'); }
+    catch(e){ picker.innerHTML = '<p class="field-hint">Could not load the programs. Check your connection and try again.</p>'; return; }
+    const list = window.BNB_PROGRAM_PRESETS || [];
+    const cur = (loadGuestProgram() || {}).id || '';
+    const days = data => DAY_ORDER.filter(d => (data[d] || []).length).length;
+    picker.innerHTML = '<div class="mls-pp-head"><b>Pick a program</b> <span class="field-hint">' + (list.length + 1) + ' to choose from. Your log and history stay as they are.</span></div>' +
+      '<div class="mls-pp-list">' +
+      '<div class="mls-pp-item' + (cur ? '' : ' on') + '"><div><b>The Bells n Barz week</b><p>The Training Manual\'s own program, 6 training days.</p></div><button type="button" class="btn2" data-pp="">' + (cur ? 'Use this' : 'In use') + '</button></div>' +
+      list.map((p, i) => '<div class="mls-pp-item' + (p.id === cur ? ' on' : '') + '"><div><b>' + esc(p.name) + '</b> <span class="field-hint">' + days(p.data) + ' training days</span>' +
+        '<p>' + esc(String(p.description || '').slice(0, 220)) + (String(p.description || '').length > 220 ? '…' : '') + '</p></div>' +
+        '<button type="button" class="btn2" data-pp="' + i + '">' + (p.id === cur ? 'In use' : 'Use this') + '</button></div>').join('') +
+      '</div>';
+    picker.querySelectorAll('[data-pp]').forEach(b => b.onclick = () => {
+      const i = b.dataset.pp;
+      useGuestProgram(i === '' ? null : list[+i]);
+    });
+  }
+  /* ---------------- MONTH PICTURE ----------------
+     "Share my month" on the History heading: this month's sessions, sets,
+     kg moved, training days and records, drawn by BNB_PLUS.shareMonth.
+     Early in a month with nothing logged yet, it shows last month. */
+  function monthSummary(){
+    const L = window.BNB_LIFT;
+    const hist = memberHistory(mlsOwner());
+    const now = new Date();
+    let y = now.getFullYear(), mo = now.getMonth();
+    const pre = (yy, mm) => yy + '-' + String(mm + 1).padStart(2, '0');
+    if (!hist.some(h => String(h.dateIso).startsWith(pre(y, mo)))){ mo--; if (mo < 0){ mo = 11; y--; } }
+    const p = pre(y, mo), inMonth = hist.filter(h => String(h.dateIso).startsWith(p));
+    const days = new Set(), m = { year: y, month: mo, days, sessions: inMonth.length, sets: 0, kg: 0, records: [],
+      label: new Date(y, mo, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) };
+    inMonth.forEach(h => {
+      days.add(parseInt(String(h.dateIso).slice(8, 10), 10));
+      (h.exercises || []).forEach(ex => (ex.sets || []).forEach(st => {
+        if (!st || st.type === 'w' || st.done === false) return;
+        const r = L.parseReps(st.reps), w = L.parseWt(st.wt);
+        if (!r && w == null) return;
+        m.sets++; m.kg += (w || 0) * (r || 0);
+      }));
+    });
+    const before = bestsFrom(hist, p + '-01'), after = bestsFrom(hist.filter(h => h.dateIso < p + '-32'));
+    Object.keys(after).forEach(k => {
+      const a = after[k], b = before[k];
+      if (String(a.wtDate || '').startsWith(p) && b && a.wt > b.wt) m.records.push({ name: a.name, wt: a.wt, reps: a.wtReps });
+    });
+    m.records.sort((a, b) => b.wt - a.wt);
+    return m;
+  }
+  async function shareMyMonth(){
+    const m = monthSummary();
+    if (!m.sessions){ if (window.BNB_UI) window.BNB_UI.toast('Log a workout first, then share your month.', 3500); return; }
+    if (!window.BNB_PLUS || !window.BNB_PLUS.shareMonth) return;
+    await window.BNB_PLUS.shareMonth(m);
+  }
+
+  function backupGuestLog(){
+    const data = { app: 'bells-n-barz-workout', version: 1, savedAt: new Date().toISOString(),
+      history: loadGuestHistory(), program: loadGuestProgram(), live: mlsStore };
+    const day = localIsoDate();
+    downloadTextFile('BnB-workout-backup-' + day + '.json', JSON.stringify(data), 'application/json');
+  }
+  function restoreGuestLog(file){
+    const reader = new FileReader();
+    reader.onload = () => {
+      let d;
+      try { d = JSON.parse(reader.result); } catch(e){ d = null; }
+      if (!d || d.app !== 'bells-n-barz-workout' || !Array.isArray(d.history)){
+        if (window.BNB_UI) window.BNB_UI.toast("That isn't a Bells n Barz workout backup.", 4000);
+        return;
+      }
+      const have = loadGuestHistory();
+      const ids = new Set(have.map(h => h.id));
+      const add = d.history.filter(h => h && h.id && h.dateIso && !ids.has(h.id)).map(h => Object.assign({}, h, { memberId: MLS_GUEST.id }));
+      saveGuestHistory(have.concat(add));
+      if (d.program && d.program.data && !loadGuestProgram()){
+        try { localStorage.setItem(GUEST_PROGRAM_KEY, JSON.stringify(d.program)); } catch(e){}
+        programData = guestProgramData(); rerenderProgramViews();
+      }
+      renderGuestTools(); renderMlsHistoryTable(); renderMlsGraphOptions(); renderMlsGraph();
+      if (window.BNB_UI) window.BNB_UI.toast(add.length ? 'Restored ' + add.length + ' workout' + (add.length === 1 ? '' : 's') + '.' : 'Everything in that file was already here.', 3500);
+    };
+    reader.readAsText(file);
+  }
+
   function renderGuestMoveOffer(){
     const el = document.getElementById('mls-guest-move');
     if (!el) return;
@@ -1690,6 +1814,17 @@
     document.getElementById('mls-mode-program').onclick = ()=>{ setMlsMode(mlsDay, 'program'); renderMlsDay(); };
     document.getElementById('mls-mode-freeform').onclick = ()=>{ setMlsMode(mlsDay, 'freeform'); renderMlsDay(); };
 
+    const monthBtn = document.getElementById('mls-month-btn');
+    if (monthBtn) monthBtn.addEventListener('click', shareMyMonth);
+    const ppBtn = document.getElementById('mls-guest-program-btn');
+    if (ppBtn) ppBtn.addEventListener('click', openProgramPicker);
+    const bkBtn = document.getElementById('mls-backup-btn');
+    if (bkBtn) bkBtn.addEventListener('click', backupGuestLog);
+    const rsBtn = document.getElementById('mls-restore-btn'), rsFile = document.getElementById('mls-restore-file');
+    if (rsBtn && rsFile){
+      rsBtn.addEventListener('click', () => rsFile.click());
+      rsFile.addEventListener('change', () => { if (rsFile.files[0]) restoreGuestLog(rsFile.files[0]); rsFile.value = ''; });
+    }
     const moveBtn = document.getElementById('mls-guest-move-btn');
     if (moveBtn) moveBtn.addEventListener('click', moveGuestHistoryToAccount);
     const joinLink = document.getElementById('mls-guest-join');

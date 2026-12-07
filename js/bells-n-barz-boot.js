@@ -134,7 +134,10 @@ const BNB_MODULES = {
   // Member > Wall and the Photo of the Week popup (sql/114). Loads at sign-in.
   wall:         { file: 'js/bells-n-barz-wall.js' },
   // Coach > Program Builder > Build a Program.
-  programGenerator: { file: 'js/bells-n-barz-program-generator.js' }
+  programGenerator: { file: 'js/bells-n-barz-program-generator.js' },
+  // The ready-made program library: Coach > Programs on staff.html, and the
+  // free Workout tab's "Change program" for guests (loaded when opened).
+  programPresets: { file: 'js/bells-n-barz-program-presets.js' }
 };
 const BNB_MODULE_PROMISES = {};
 function bnbLoadModule(key){

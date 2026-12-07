@@ -2481,6 +2481,16 @@
 <div class="day-focus">Follow today's program or log freeform, set by set, while you train. Your history, records and progress build up below.</div>
 
 <div class="admin-notice" id="mls-guest-notice" style="display:none;">Free for everyone, no account needed. Your workouts, history, records and progress are kept in <strong>this browser</strong> on this device. <a href="#" id="mls-guest-join">Join the gym</a> to keep them in your account, book classes and a coach, and have your coach see your log.</div>
+<!-- Guests only: their program and a backup file (js/bells-n-barz-training-core.js, GUEST PROGRAM & BACKUP) -->
+<div class="mls-guest-tools" id="mls-guest-tools" style="display:none;">
+  <div class="mls-gt-row"><span>Your program: <b id="mls-guest-program-name">The Bells n Barz week</b></span>
+    <button type="button" class="btn2" id="mls-guest-program-btn">Change program</button></div>
+  <div class="mls-gt-row"><span>Your log lives in this browser. Keep a copy in case it's cleared.</span>
+    <span><button type="button" class="btn2" id="mls-backup-btn">Back up my log</button>
+    <button type="button" class="btn2" id="mls-restore-btn">Restore from a file</button></span>
+    <input type="file" id="mls-restore-file" accept=".json,application/json" hidden></div>
+  <div id="mls-program-picker" hidden></div>
+</div>
 <div class="admin-notice" id="mls-guest-move" style="display:none;">You have <strong data-n></strong> saved in this browser from before you signed in. <button type="button" class="btn2 primary" id="mls-guest-move-btn">Add them to my account</button></div>
 <div class="admin-notice" id="mls-signedin-notice" style="display:none;">Signed in as <strong id="mls-signedin-name"></strong> — your sets save automatically as you log them, and are added to your history and progress graph below.</div>
 
@@ -2533,7 +2543,8 @@
 </div>
 
 <div class="weight-history" id="mls-history-section" style="margin-top:var(--stack-gap);display:none;">
-<h3 style="font-family:'Oswald',sans-serif;text-transform:uppercase;letter-spacing:0.03em;font-size:15px;color:var(--text);margin-bottom:8px;">History</h3>
+<div class="mls-history-head"><h3 style="font-family:'Oswald',sans-serif;text-transform:uppercase;letter-spacing:0.03em;font-size:15px;color:var(--text);margin:0;">History</h3>
+<button type="button" class="btn2" id="mls-month-btn">📅 Share my month</button></div>
 <table class="weight-history-table" id="mls-history-table">
 <thead><tr><th>Date</th><th>Day</th><th>Mode</th><th>Exercises</th><th>Notes</th><th></th></tr></thead>
 <tbody id="mls-history-body"></tbody>

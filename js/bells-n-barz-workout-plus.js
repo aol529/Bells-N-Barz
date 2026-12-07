@@ -357,9 +357,65 @@
 
     const caption = 'Session done at Bells n Barz: ' + s.sets + ' sets, ' + kg(s.kg) + ' moved' +
       (s.records.length ? ', ' + s.records.length + ' new record' + (s.records.length > 1 ? 's' : '') : '') + '.';
+    return deliver(c, 'bells-n-barz-session.png', caption);
+  }
+
+  /* The month as one 1080 × 1350 picture: sessions, sets, kg moved, a
+     calendar with the training days filled in, and the month's records.
+     m comes from training-core (monthSummary): { label, year, month,
+     days:Set of day numbers, sessions, sets, kg, records:[{name,wt,reps}] }. */
+  async function shareMonth(m){
+    const c = document.createElement('canvas');
+    c.width = 1080; c.height = 1350;
+    const x = c.getContext('2d');
+    const gold = '#E8B923', text = '#F2EFE6', muted = '#9A968C', dim = '#2A2925';
+    try { await document.fonts.ready; } catch(e){}
+    const head = '"Oswald", "Arial Narrow", sans-serif', body = '"IBM Plex Sans", Arial, sans-serif';
+    function t(str, px, y, size, color, font, weight, align){ x.font = (weight || 600) + ' ' + size + 'px ' + font; x.fillStyle = color; x.textAlign = align || 'left'; x.fillText(str, px, y); }
+    x.fillStyle = '#111111'; x.fillRect(0, 0, 1080, 1350);
+    x.fillStyle = gold; x.fillRect(0, 0, 1080, 14);
+    await new Promise(res => {
+      const img = new Image();
+      img.onload = () => { x.drawImage(img, 80, 80, 100, 100); res(); };
+      img.onerror = res;
+      img.src = 'icon-192.png';
+    });
+    t('BELLS N BARZ', 205, 150, 56, text, head);
+    t('MY MONTH', 80, 260, 34, muted, body, 500);
+    t(String(m.label).toUpperCase(), 80, 340, 76, gold, head);
+    [[String(m.sessions), m.sessions === 1 ? 'Session' : 'Sessions'], [String(m.sets), 'Sets'], [kg(m.kg), 'Moved']].forEach(([v, l], i) => {
+      const px = 80 + i * 320;
+      t(v, px, 470, 84, text, head);
+      t(l.toUpperCase(), px, 515, 28, muted, body, 500);
+    });
+    // Calendar, Monday first.
+    const first = new Date(m.year, m.month, 1), daysIn = new Date(m.year, m.month + 1, 0).getDate();
+    const lead = (first.getDay() + 6) % 7, cell = 120, gx = 80 + (920 - cell * 7) / 2, gy = 590;
+    ['M','T','W','T','F','S','S'].forEach((d, i) => t(d, gx + i * cell + cell / 2, gy, 26, muted, body, 500, 'center'));
+    for (let d = 1; d <= daysIn; d++){
+      const k = lead + d - 1, cx = gx + (k % 7) * cell + cell / 2, cy = gy + 50 + Math.floor(k / 7) * 78 + 26;
+      const on = m.days.has(d);
+      x.beginPath(); x.arc(cx, cy, 30, 0, Math.PI * 2); x.fillStyle = on ? gold : dim; x.fill();
+      t(String(d), cx, cy + 9, 26, on ? '#111111' : muted, body, on ? 700 : 500, 'center');
+    }
+    let y = gy + 50 + Math.ceil((lead + daysIn) / 7) * 78 + 70;
+    if (m.records.length){
+      t('NEW RECORDS', 80, y, 30, muted, body, 500); y += 62;
+      m.records.slice(0, Math.max(1, Math.floor((1300 - y) / 60))).forEach(r => {
+        t(('★ ' + r.name + '  ' + L.fmtW(r.wt) + ' × ' + r.reps).slice(0, 42), 80, y, 42, gold, body, 500); y += 60;
+      });
+    }
+    x.textAlign = 'left';
+    const caption = 'My month at Bells n Barz: ' + m.sessions + ' session' + (m.sessions === 1 ? '' : 's') + ', ' + m.sets + ' sets, ' + kg(m.kg) + ' moved' +
+      (m.records.length ? ', ' + m.records.length + ' new record' + (m.records.length > 1 ? 's' : '') : '') + '.';
+    return deliver(c, 'bells-n-barz-month.png', caption);
+  }
+
+  // The phone's share sheet where there is one, otherwise a download.
+  async function deliver(c, name, caption){
     const blob = await new Promise(r => c.toBlob(r, 'image/png'));
     if (!blob) return UI.toast('Couldn\'t make the picture on this browser.');
-    const file = new File([blob], 'bells-n-barz-session.png', { type: 'image/png' });
+    const file = new File([blob], name, { type: 'image/png' });
     if (navigator.canShare && navigator.canShare({ files: [file] })){
       try { await navigator.share({ files: [file], text: caption }); return; } catch(e){ if (e && e.name === 'AbortError') return; }
     }
@@ -370,5 +426,5 @@
     UI.toast('Picture saved. Share it from your downloads.');
   }
 
-  window.BNB_PLUS = { suggest, onBar, extras, guideKey, loadGuides, howToButton, markStart, startedAt, restDone, summarize, finish, stats, share };
+  window.BNB_PLUS = { suggest, onBar, extras, guideKey, loadGuides, howToButton, markStart, startedAt, restDone, summarize, finish, stats, share, shareMonth };
 })();
