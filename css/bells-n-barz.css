@@ -1555,7 +1555,7 @@ body{margin:0;}
 .home-app-link{display:inline-block; margin:0 0 0 18px; padding:10px 0 2px; color:var(--text); font-size:14px;}
 .home-app-link:hover{color:var(--accent);}
 .home-app-link[hidden]{display:none;}
-@media (max-width:640px){ .home-app-link{display:block; margin:12px 0 0;} }
+@media (max-width:640px){ .home-app-link{display:table; margin:12px 0 0;} }
 /* Member Area "Get the app" reminder (js/bells-n-barz-shell.js, GET THE APP). */
 .member-app-bar{display:flex; align-items:center; gap:12px; flex-wrap:wrap; background:var(--surface); border:1px solid var(--accent);
   border-radius:6px; padding:10px 12px 10px 14px; margin:0 0 16px; font-size:14px; color:var(--text);}
@@ -1574,7 +1574,7 @@ body{margin:0;}
 .home-card-grid{display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:16px; margin-top:16px;}
 /* Home: the 4 gym cards lead; the rest sit in a smaller "More" row
    (icon + title only), so the page has one clear order of importance. */
-.home-card-grid-main{grid-template-columns:repeat(auto-fill, minmax(240px, 1fr));}
+.home-card-grid-main{grid-template-columns:repeat(auto-fit, minmax(240px, 1fr));}
 .home-more-head{margin-top:30px; font-family:'IBM Plex Mono',monospace; font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted);}
 .home-card-grid-more{grid-template-columns:repeat(auto-fill, minmax(160px, 1fr)); gap:10px; margin-top:10px;}
 .home-card.home-card-sm{flex-direction:row; align-items:center; gap:10px; padding:12px 14px;}
