@@ -28,7 +28,7 @@
   const savePref = () => { try { localStorage.setItem(PREF, JSON.stringify(pref)); } catch(e){} };
 
   const METRICS = ['Sessions', 'Sets', 'Reps', 'Kilos'];
-  const COLORS = ['var(--accent)', 'var(--accent-3, #4caf50)', '#5b8def', '#e0645c', '#b07cd8', '#3fb8af', 'var(--muted)'];
+  const COLORS = ['var(--accent)', 'var(--c-prep)', 'var(--c-next)', 'var(--c-cond)', 'var(--c-mob)', 'var(--c-pr)', 'var(--muted)'];   // css: session and status colours
 
   /* One session's numbers: ticked sets only, warm-ups left out (as the finish screen counts). */
   function dayNumbers(h){

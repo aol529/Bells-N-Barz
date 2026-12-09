@@ -885,6 +885,17 @@
     });
   }
 
+  /* Which part of a session a block is, from its name: its head takes that
+     part's colour (--c-prep, --c-cond, --c-mob); anything else is a main
+     lift block in the theme's accent. Same words as BlockKind.kt in the app. */
+  function blockKind(name){
+    const n = String(name || '').toLowerCase();
+    if (/warm|ramp|prep|movement practice|activation/.test(n)) return 'prep';
+    if (/mobil|stretch|cool|recover|breath|flexib|yoga/.test(n)) return 'mob';
+    if (/cardio|interval|finisher|condition|emom|amrap|metcon|circuit|hiit|tabata|engine/.test(n)) return 'cond';
+    return '';
+  }
+
   function renderMlsProgramBlocks(wrap, day){
     const blocks = programData[day] || [];
     wrap.insertAdjacentHTML('beforeend', dayStatsLine(blocks));
@@ -894,6 +905,8 @@
       const head = document.createElement('div');
       head.className = 'ls-block-head';
       head.textContent = block.name;
+      const kind = blockKind(block.name);   // colours the head: prep, conditioning or mobility
+      if (kind) bDiv.classList.add('k-' + kind);
       if (window.BNB_MORE && window.BNB_MORE.isSuperset(block.name)){
         bDiv.classList.add('wm-superset');
         head.insertAdjacentHTML('beforeend', ' <span class="wm-superset-tag">⛓ one set of each, then rest</span>');
@@ -956,7 +969,7 @@
               fillFromSuggestion(sug, wtKey, repsKey);
               inputs[0].value = MORE ? MORE.toInput(mlsStore[wtKey] || '') : (mlsStore[wtKey] || ''); inputs[1].value = mlsStore[repsKey] || '';
             }
-            mlsStore[doneKey]=cb.checked; setDiv.classList.toggle('done', cb.checked); saveMlsStore();
+            mlsStore[doneKey]=cb.checked; setDiv.classList.toggle('done', cb.checked); if (!cb.checked) setDiv.classList.remove('pr'); saveMlsStore();
             if (cb.checked){
               if (window.BNB_PLUS) window.BNB_PLUS.markStart(mlsDay);
               autoMlsStartTime(mlsDay);
@@ -964,7 +977,7 @@
               const names = block.exercises.map((x, i) => splitAltFromName(programExName(x, mlsStore[mlsKey(day,bIdx,i,'swap')])).name);
               const nextEl = () => { const all = bDiv.querySelectorAll('.ls-exercise'); const n = all[eIdx + 1]; if (n) n.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
               if (!(superset && MORE.afterTick(names, eIdx, s, nextEl))) startRest(ex, name);
-              if (mlsStore[mlsKey(day,bIdx,eIdx,s,'type')] !== 'w') checkForPr(name, mlsStore[wtKey], mlsStore[repsKey]);
+              if (mlsStore[mlsKey(day,bIdx,eIdx,s,'type')] !== 'w') { if (checkForPr(name, mlsStore[wtKey], mlsStore[repsKey])) setDiv.classList.add('pr'); }
             }
           };
           inputs[0].oninput = ()=>{ mlsStore[wtKey]=MORE ? MORE.fromInput(inputs[0].value) : inputs[0].value; saveMlsStore(); };
@@ -1078,7 +1091,7 @@
         const inputs = setDiv.querySelectorAll('input[type=text]');
         cb.onchange = ()=>{
           if (cb.checked && sug){ fillSet(set, sug); inputs[0].value = MORE ? MORE.toInput(set.wt || '') : (set.wt || ''); inputs[1].value = set.reps || ''; }
-          set.done = cb.checked; setDiv.classList.toggle('done', cb.checked); saveMlsFreeformExercises(day, list);
+          set.done = cb.checked; setDiv.classList.toggle('done', cb.checked); if (!cb.checked) setDiv.classList.remove('pr'); saveMlsFreeformExercises(day, list);
           if (cb.checked){
             if (PLUS) PLUS.markStart(mlsDay);
             autoMlsStartTime(mlsDay);
@@ -1091,7 +1104,7 @@
               handled = MORE.afterTick(names, eIdx - a, sIdx, () => { const all = bDiv.querySelectorAll('.cs-freeform-exercise'); if (all[eIdx + 1]) all[eIdx + 1].scrollIntoView({ behavior: 'smooth', block: 'center' }); });
             }
             if (!handled) startRest(null, ex.name);
-            if (set.type !== 'w') checkForPr(ex.name, set.wt, set.reps);
+            if (set.type !== 'w' && checkForPr(ex.name, set.wt, set.reps)) setDiv.classList.add('pr');
           }
         };
         inputs[0].oninput = ()=>{ set.wt = MORE ? MORE.fromInput(inputs[0].value) : inputs[0].value; saveMlsFreeformExercises(day, list); };
@@ -1569,10 +1582,11 @@
     let msg = '';
     if (wt > seen.wt) msg = '🏆 New PR! ' + prev.name + ' ' + L.fmtW(wt) + ' × ' + reps + ' (best was ' + L.fmtW(prev.wt) + ')';
     else if (e != null && e > seen.e1 + 0.01) msg = '🏆 New PR! ' + prev.name + ' ' + L.fmtW(wt) + ' × ' + reps + ', est. 1RM ' + L.fmtW(e);
-    if (!msg) return;
+    if (!msg) return false;
     prAnnounced[key] = { wt: Math.max(seen.wt, wt), e1: Math.max(seen.e1, e == null ? -Infinity : e) };
     window.BNB_UI.toast(msg, 5000);
     if (navigator.vibrate) navigator.vibrate(80);
+    return true;
   }
 
   function renderMlsPrBoard(){

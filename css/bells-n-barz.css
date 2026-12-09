@@ -4603,3 +4603,40 @@ html.bnb-ksh .cur-switch{display:none !important;}
 .ms-card .field-hint{font-size:12px; color:var(--muted);}
 .ms-card .wm-sub .field-hint{margin-left:8px; text-transform:none; letter-spacing:0; font-weight:400;}
 .logsheet-meta .ls-start label{color:var(--accent);}
+
+/* ===== Session and status colours (2026-12-09) =====
+   Parts of a session: prep, conditioning, mobility (main lifts keep the
+   theme's accent). Status: done, record (PR), up next, missed or overdue.
+   Each theme swaps any that would clash with its own accent. --on-c is
+   text on a solid one of these. */
+:root{--c-prep:#4fc1b5; --c-cond:#f0855a; --c-mob:#a796f5; --c-done:#6fcf8a; --c-pr:#f47cc0; --c-next:#62b0f5; --c-miss:#ef6a62; --on-c:#141310;}
+html[data-theme="light"]{--c-prep:#0e7f74; --c-cond:#c0501f; --c-mob:#6a4fd0; --c-done:#1d7f3e; --c-pr:#b8236f; --c-next:#9a5b00; --c-miss:#c0394a; --on-c:#ffffff;}
+html[data-theme="royal"],html[data-theme="purple"]{--c-mob:#e8b923;}
+html[data-theme="red"]{--c-cond:#e8b923; --c-miss:#ff9f43;}
+html[data-theme="pink"]{--c-pr:#e8b923;}
+html[data-theme="green"]{--c-done:#c3e86b;}
+html[data-theme="blue"]{--c-prep:#e8b923; --c-next:#4fd8e8;}
+
+/* Blocks: the head takes its part's colour. */
+.ls-block.k-prep .ls-block-head{background:var(--c-prep); color:var(--on-c);}
+.ls-block.k-cond .ls-block-head{background:var(--c-cond); color:var(--on-c);}
+.ls-block.k-mob .ls-block-head{background:var(--c-mob); color:var(--on-c);}
+/* Sets: done green, a record pink, and the next one to do (after a done one) blue. */
+.ls-set.done{border-color:var(--c-done); background:color-mix(in srgb, var(--c-done) 10%, transparent);}
+.ls-set input[type=checkbox]{accent-color:var(--c-done);}
+.ls-set.done.pr{border-color:var(--c-pr); background:color-mix(in srgb, var(--c-pr) 14%, transparent);}
+.ls-set.done.pr .ls-set-label{color:var(--c-pr); font-weight:700;}
+.ls-set.done + .ls-set:not(.done){border-color:var(--c-next);}
+/* Prep stages: prep colour, ticked ones green. */
+.pp-tab{border-color:color-mix(in srgb, var(--c-prep) 35%, transparent);}
+.pp-tab.pp-all,.pp-tab.pp-done{color:var(--c-done); border-color:var(--c-done);}
+.pp-tab.on{background:var(--c-prep); color:var(--on-c); border-color:var(--c-prep);}
+.pp-tab.pp-perform{border-color:var(--line-soft);}
+.pp-tab.pp-perform.on{background:var(--accent); color:var(--on-accent); border-color:var(--accent);}
+.pp-panel{border-top:3px solid var(--c-prep);}
+.pp-head b{color:var(--c-prep);}
+/* Records and overdue. */
+.pr-head{color:var(--c-pr);}
+.pr-table td.mono:nth-child(2){color:var(--c-pr);}
+.users-scope .status-pill.overdue{background:color-mix(in srgb, var(--c-miss) 15%, transparent); color:var(--c-miss); border-color:var(--c-miss);}
+.users-scope .days-since.stale,.users-scope .points-row .neg{color:var(--c-miss);}
