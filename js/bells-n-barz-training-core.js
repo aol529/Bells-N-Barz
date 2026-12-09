@@ -788,14 +788,14 @@
       id: (h.id && h.id.length === 36) ? h.id : undefined,
       member_id: h.memberId, date_iso: h.dateIso, display_date: h.displayDate,
       day: h.day, mode: h.mode, bw: h.bw, notes: h.notes, exercises: h.exercises || [],
-      prep: h.prep || null
+      prep: h.prep || null, start_time: h.startTime || null
     };
   }
   function rowToMlsHistory(r){
     return {
       id: r.id, memberId: r.member_id, dateIso: r.date_iso, displayDate: r.display_date||'',
       day: r.day, mode: r.mode, bw: r.bw||'', notes: r.notes||'', exercises: r.exercises || [],
-      prep: r.prep || null
+      prep: r.prep || null, startTime: r.start_time || ''
     };
   }
 
@@ -848,8 +848,13 @@
       const rows = arr.map(mlsHistoryToRow);
       await Promise.allSettled(rows.map(async row => {
         const { error } = await bnbClient.from('mls_history').upsert([row]);
-        // Before sql/144 there's no prep column: save the rest.
-        if (error && /prep/.test(error.message || '')){ const r2 = Object.assign({}, row); delete r2.prep; await bnbClient.from('mls_history').upsert([r2]); }
+        // Before sql/144 there's no prep column, before sql/150 no start_time: save the rest.
+        if (error && /prep|start_time/.test(error.message || '')){
+          const r2 = Object.assign({}, row);
+          if (/start_time/.test(error.message)) delete r2.start_time; else delete r2.prep;
+          const { error: e2 } = await bnbClient.from('mls_history').upsert([r2]);
+          if (e2 && /prep|start_time/.test(e2.message || '')){ delete r2.prep; delete r2.start_time; await bnbClient.from('mls_history').upsert([r2]); }
+        }
       }));
       await Promise.allSettled(removedIds.map(id => bnbClient.from('mls_history').delete().eq('id', id)));
     })();
@@ -954,6 +959,7 @@
             mlsStore[doneKey]=cb.checked; setDiv.classList.toggle('done', cb.checked); saveMlsStore();
             if (cb.checked){
               if (window.BNB_PLUS) window.BNB_PLUS.markStart(mlsDay);
+              autoMlsStartTime(mlsDay);
               const name = programExName(ex, mlsStore[swapKey]);
               const names = block.exercises.map((x, i) => splitAltFromName(programExName(x, mlsStore[mlsKey(day,bIdx,i,'swap')])).name);
               const nextEl = () => { const all = bDiv.querySelectorAll('.ls-exercise'); const n = all[eIdx + 1]; if (n) n.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
@@ -1075,6 +1081,7 @@
           set.done = cb.checked; setDiv.classList.toggle('done', cb.checked); saveMlsFreeformExercises(day, list);
           if (cb.checked){
             if (PLUS) PLUS.markStart(mlsDay);
+            autoMlsStartTime(mlsDay);
             // Superset: straight on to the next exercise in the group; rest after the last.
             let handled = false;
             if (MORE && MORE.isSuperset(ex.group)){
@@ -1174,11 +1181,32 @@
   }
   window.mlsOnTabShown = mlsTabShown;
 
+  /* "Started at" in Session details: kept as "YYYY-MM-DD|HH:MM" so last
+     week's time never shows on a new day. Fills in with the time of the
+     first ticked set; the member can change it. Saved with the session
+     (mls_history.start_time, sql/150) so My stats counts each session. */
+  function mlsStartTime(day){
+    const v = String(mlsStore[mlsKey(day,'meta','start')] || '').split('|');
+    return v[0] === localIsoDate() && /^\d{2}:\d{2}$/.test(v[1] || '') ? v[1] : '';
+  }
+  function setMlsStartTime(day, hhmm){
+    if (/^\d{2}:\d{2}$/.test(hhmm || '')) mlsStore[mlsKey(day,'meta','start')] = localIsoDate() + '|' + hhmm;
+    else delete mlsStore[mlsKey(day,'meta','start')];
+  }
+  function autoMlsStartTime(day){
+    if (mlsStartTime(day)) return;
+    const d = new Date();
+    setMlsStartTime(day, String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'));
+    const el = document.getElementById('mls-start'); if (el && day === mlsDay) el.value = mlsStartTime(day);
+    saveMlsStore();
+  }
+
   function renderMlsDay(){
     const dateEl = document.getElementById('mls-date');
     if (!dateEl) return;
     dateEl.value = mlsStore[mlsKey(mlsDay,'meta','date')] || '';
     document.getElementById('mls-bw').value = mlsStore[mlsKey(mlsDay,'meta','bw')] || '';
+    const startEl = document.getElementById('mls-start'); if (startEl) startEl.value = mlsStartTime(mlsDay);
     document.getElementById('mls-notes').value = mlsStore[mlsKey(mlsDay,'notes')] || '';
 
     const mode = getMlsMode(mlsDay);
@@ -1241,7 +1269,7 @@
     }
     return {
       title: meta.title, duration: meta.duration, hold: meta.hold,
-      date: mlsStore[mlsKey(day,'meta','date')]||'', bw: mlsStore[mlsKey(day,'meta','bw')]||'',
+      date: mlsStore[mlsKey(day,'meta','date')]||'', bw: mlsStore[mlsKey(day,'meta','bw')]||'', start: mlsStartTime(day),
       notes: mlsStore[mlsKey(day,'notes')]||'', mode, blocks,
       prep: window.BNB_PREP ? window.BNB_PREP.snapshot(day) : null
     };
@@ -1272,7 +1300,7 @@
     const entry = {
       id: existing ? existing.id : mlsUuid(),
       memberId: member.id, dateIso, displayDate: snap.date || '',
-      day, mode: snap.mode, bw: snap.bw, notes: snap.notes, exercises, prep: snap.prep
+      day, mode: snap.mode, bw: snap.bw, notes: snap.notes, exercises, prep: snap.prep, startTime: snap.start || ''
     };
     const nextHistory = existing
       ? history.map(h => h.id === entry.id ? entry : h)
@@ -1575,6 +1603,11 @@
       const member = mlsOwner();
       window.BNB_MORE.renderProgress(document.getElementById('mls-more-progress'), member ? memberHistory(member) : null);
     }
+    // My stats charts, members only (js/bells-n-barz-my-stats.js).
+    if (window.BNB_STATS){
+      const member = mlsOwner();
+      window.BNB_STATS.render(document.getElementById('mls-my-stats'), member && !member.isGuest ? memberHistory(member) : null);
+    }
     const svg = document.getElementById('mls-graph-svg');
     const empty = document.getElementById('mls-graph-empty');
     const exSel = document.getElementById('mls-graph-exercise');
@@ -1735,6 +1768,8 @@
     dateEl.dataset.wired = '1';
     dateEl.addEventListener('input', e=>{ mlsStore[mlsKey(mlsDay,'meta','date')]=e.target.value; saveMlsStore(); });
     document.getElementById('mls-bw').addEventListener('input', e=>{ mlsStore[mlsKey(mlsDay,'meta','bw')]=e.target.value; saveMlsStore(); });
+    const startEl = document.getElementById('mls-start');
+    if (startEl) startEl.addEventListener('change', e=>{ setMlsStartTime(mlsDay, e.target.value); saveMlsStore(); });
     document.getElementById('mls-notes').addEventListener('input', e=>{ mlsStore[mlsKey(mlsDay,'notes')]=e.target.value; saveMlsStore(); });
 
     document.getElementById('mls-clear').onclick = ()=>{

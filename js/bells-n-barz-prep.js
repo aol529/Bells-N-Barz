@@ -29,6 +29,7 @@
   let api = null;
   const tabs = {};          // day -> current tab
   const holdTimers = {};    // day -> start time while the hold is running
+  const holdPaused = {};    // day -> ms held so far while paused (members' pause button)
 
   const plan = day => D.days[day] || null;
   const stagesOf = day => { const p = plan(day); return p ? ORDER.filter(k => p[k]) : []; };
@@ -211,30 +212,59 @@
     render(box, day);
   }
 
-  /* ★ Signature Hold: a timer that counts up; stop to log it, or type the seconds. */
+  /* ★ Signature Hold: a timer that counts up; stop to log it, or type the seconds.
+     Members (window.bnbHasMembership) also get back 10 s, pause / play and
+     forward 10 s while it's going, like a music player. */
   function holdRow(wrap, day){
     const p = plan(day);
     if (!p || !p.hold || !wrap) return;
     const o = load(day), secs = (o.hold || {}).secs;
+    const member = !!(window.bnbHasMembership && window.bnbHasMembership());
     const row = document.createElement('div');
     row.className = 'pp-hold';
+    const going = () => !!holdTimers[day] || holdPaused[day] != null;
     row.innerHTML = '<span class="pp-hold-name">★ Signature Hold: <b>' + esc(p.hold) + '</b></span>' +
       '<input type="text" inputmode="numeric" class="pp-hold-secs" value="' + esc(secs ? mmss(secs) : '') + '" placeholder="0:00" aria-label="How long you held it">' +
-      '<button type="button" class="btn2 primary pp-hold-go">' + (holdTimers[day] ? 'Stop' : '▶ Start') + '</button>';
-    const inp = row.querySelector('input'), btn = row.querySelector('button');
+      (member ? '<span class="pp-hold-player"' + (going() ? '' : ' hidden') + '>' +
+        '<button type="button" class="btn2 pp-hold-k" data-hold="-10" aria-label="Back 10 seconds">↺10</button>' +
+        '<button type="button" class="btn2 pp-hold-k" data-hold="pause" aria-label="Pause">❚❚</button>' +
+        '<button type="button" class="btn2 pp-hold-k" data-hold="10" aria-label="Forward 10 seconds">10↻</button></span>' : '') +
+      '<button type="button" class="btn2 primary pp-hold-go">' + (going() ? 'Stop' : '▶ Start') + '</button>';
+    const inp = row.querySelector('input'), btn = row.querySelector('.pp-hold-go');
+    const player = row.querySelector('.pp-hold-player'), pauseBtn = row.querySelector('[data-hold="pause"]');
     const save = s => { const x = load(day); x.hold = s ? { name: p.hold, secs: s } : {}; write(day, x); };
     inp.onchange = () => { const m = inp.value.match(/^(\d+)(?::(\d{1,2}))?$/); save(m ? (m[2] != null ? +m[1] * 60 + +m[2] : +m[1]) : 0); };
+    const held = () => holdPaused[day] != null ? holdPaused[day] : holdTimers[day] ? Date.now() - holdTimers[day] : 0;
+    const show = () => {
+      inp.value = mmss(Math.floor(held() / 1000));
+      if (pauseBtn){ const pz = holdPaused[day] != null; pauseBtn.textContent = pz ? '▶' : '❚❚'; pauseBtn.setAttribute('aria-label', pz ? 'Play' : 'Pause'); }
+    };
     let tick = null;
-    const run = () => { tick = setInterval(() => { if (!holdTimers[day]) return clearInterval(tick); inp.value = mmss(Math.floor((Date.now() - holdTimers[day]) / 1000)); }, 250); };
-    if (holdTimers[day]) run();
+    const run = () => { clearInterval(tick); tick = setInterval(() => { if (!going()) return clearInterval(tick); show(); }, 250); };
+    if (going()){ run(); show(); }
+    if (player) player.addEventListener('click', e => {
+      const k = e.target.closest('[data-hold]');
+      if (!k || !going()) return;
+      const v = k.dataset.hold;
+      if (v === 'pause'){
+        if (holdPaused[day] != null){ holdTimers[day] = Date.now() - holdPaused[day]; delete holdPaused[day]; }
+        else { holdPaused[day] = held(); delete holdTimers[day]; }
+      } else {
+        const ms = parseInt(v, 10) * 1000;
+        if (holdPaused[day] != null) holdPaused[day] = Math.max(0, holdPaused[day] + ms);
+        else holdTimers[day] = Math.min(Date.now(), holdTimers[day] - ms);
+      }
+      show();
+    });
     btn.onclick = () => {
-      if (holdTimers[day]){
-        const s = Math.floor((Date.now() - holdTimers[day]) / 1000);
-        delete holdTimers[day]; clearInterval(tick);
+      if (going()){
+        const s = Math.floor(held() / 1000);
+        delete holdTimers[day]; delete holdPaused[day]; clearInterval(tick);
         btn.textContent = '▶ Start'; inp.value = mmss(s); save(s);
+        if (player) player.hidden = true;
         if (navigator.vibrate) navigator.vibrate(120);
         if (window.BNB_UI) window.BNB_UI.toast('Held ' + mmss(s) + '. Logged.');
-      } else { holdTimers[day] = Date.now(); btn.textContent = 'Stop'; run(); }
+      } else { holdTimers[day] = Date.now(); btn.textContent = 'Stop'; if (player) player.hidden = false; run(); show(); }
     };
     wrap.appendChild(row);
   }

@@ -121,54 +121,76 @@
     restOn = localStorage.getItem(REST_ON_KEY) !== 'off';
   } catch(e){}
 
-  let bar = null, endAt = 0, total = 0, tick = null, label = '';
+  /* Members (window.bnbHasMembership) get music-player buttons: back 10 s
+     (10 s more rest), pause / play, forward 10 s (10 s less), Skip.
+     Everyone else keeps −15 / +15 / Skip. */
+  let bar = null, endAt = 0, total = 0, tick = null, label = '', paused = 0;   // paused: ms left while paused
+  const member = () => !!(window.bnbHasMembership && window.bnbHasMembership());
   function ensureBar(){
     if (bar) return bar;
     bar = document.createElement('div');
     bar.className = 'rest-bar';
     bar.setAttribute('role', 'timer');
-    bar.innerHTML = '<div class="rest-fill"></div>' +
-      '<span class="rest-label"></span><b class="rest-time"></b>' +
-      '<button type="button" data-rest="-15" aria-label="15 seconds less">−15</button>' +
-      '<button type="button" data-rest="15" aria-label="15 seconds more">+15</button>' +
-      '<button type="button" data-rest="skip">Skip</button>';
+    bar.innerHTML = '<div class="rest-fill"></div><span class="rest-label"></span><b class="rest-time"></b><span class="rest-btns"></span>';
     document.body.appendChild(bar);
-    bar.querySelectorAll('[data-rest]').forEach(b => b.onclick = () => {
+    bar.addEventListener('click', e => {
+      const b = e.target.closest('[data-rest]');
+      if (!b) return;
       const v = b.dataset.rest;
       if (v === 'skip'){ stop(); return; }
-      endAt = Math.max(Date.now() + 1000, endAt + parseInt(v, 10) * 1000);
-      total = Math.max(total, Math.ceil((endAt - Date.now()) / 1000));
+      if (v === 'pause'){
+        if (paused){ endAt = Date.now() + paused; paused = 0; tick = setInterval(render, 250); }
+        else { paused = Math.max(1000, endAt - Date.now()); clearInterval(tick); tick = null; }
+        buttons(); render(); return;
+      }
+      const ms = parseInt(v, 10) * 1000;
+      if (paused) paused = Math.max(1000, paused + ms);
+      else endAt = Math.max(Date.now() + 1000, endAt + ms);
+      total = Math.max(total, Math.ceil(left() / 1000));
       render();
     });
     return bar;
   }
+  function buttons(){
+    bar.querySelector('.rest-btns').innerHTML = member()
+      ? '<button type="button" class="rest-ico" data-rest="10" aria-label="10 seconds more rest" title="Back 10 s (more rest)">↺10</button>' +
+        '<button type="button" class="rest-ico" data-rest="pause" aria-label="' + (paused ? 'Play' : 'Pause') + '">' + (paused ? '▶' : '❚❚') + '</button>' +
+        '<button type="button" class="rest-ico" data-rest="-10" aria-label="10 seconds less rest" title="Forward 10 s (less rest)">10↻</button>' +
+        '<button type="button" data-rest="skip">Skip</button>'
+      : '<button type="button" data-rest="-15" aria-label="15 seconds less">−15</button>' +
+        '<button type="button" data-rest="15" aria-label="15 seconds more">+15</button>' +
+        '<button type="button" data-rest="skip">Skip</button>';
+  }
+  const left = () => paused || Math.max(0, endAt - Date.now());
   function render(){
-    const left = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
-    bar.querySelector('.rest-time').textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
-    bar.querySelector('.rest-label').textContent = left ? 'Rest' + (label ? ' · ' + label : '') : 'Go! Next set';
-    bar.querySelector('.rest-fill').style.width = (total ? (1 - left / total) * 100 : 100) + '%';
-    bar.classList.toggle('done', !left);
-    if (!left){
+    const l = Math.ceil(left() / 1000);
+    bar.querySelector('.rest-time').textContent = Math.floor(l / 60) + ':' + String(l % 60).padStart(2, '0');
+    bar.querySelector('.rest-label').textContent = paused ? 'Paused' + (label ? ' · ' + label : '') : l ? 'Rest' + (label ? ' · ' + label : '') : 'Go! Next set';
+    bar.querySelector('.rest-fill').style.width = (total ? (1 - l / total) * 100 : 100) + '%';
+    bar.classList.toggle('done', !l);
+    if (!l){
       clearInterval(tick); tick = null;
       beep();
       if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
       if (window.BNB_PLUS) window.BNB_PLUS.restDone(label);
-      setTimeout(() => { if (!tick) stop(); }, 6000);
+      setTimeout(() => { if (!tick && !paused) stop(); }, 6000);
     }
   }
   function start(seconds, what){
     if (!restOn) return;
     total = seconds || restDefault;
     endAt = Date.now() + total * 1000;
+    paused = 0;
     label = what || '';
     ensureBar().classList.add('show');
+    buttons();
     document.body.classList.add('rest-showing');
     clearInterval(tick);
     tick = setInterval(render, 250);
     render();
   }
   function stop(){
-    clearInterval(tick); tick = null;
+    clearInterval(tick); tick = null; paused = 0;
     if (bar) bar.classList.remove('show', 'done');
     document.body.classList.remove('rest-showing');
   }
