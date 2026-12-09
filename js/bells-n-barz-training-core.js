@@ -1183,7 +1183,7 @@
 
   /* "Started at" in Session details: kept as "YYYY-MM-DD|HH:MM" so last
      week's time never shows on a new day. Fills in with the time of the
-     first ticked set; the member can change it. Saved with the session
+     first tick (a Prep drill or a set); the member can change it. Saved with the session
      (mls_history.start_time, sql/150) so My stats counts each session. */
   function mlsStartTime(day){
     const v = String(mlsStore[mlsKey(day,'meta','start')] || '').split('|');
@@ -1200,6 +1200,8 @@
     const el = document.getElementById('mls-start'); if (el && day === mlsDay) el.value = mlsStartTime(day);
     saveMlsStore();
   }
+
+  window.bnbMlsAutoStart = autoMlsStartTime;   // Prep ticks (js/bells-n-barz-prep.js)
 
   function renderMlsDay(){
     const dateEl = document.getElementById('mls-date');

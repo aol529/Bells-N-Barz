@@ -48,6 +48,9 @@
     // A new day's first tick: the earlier one becomes "last time".
     if (old && old.date !== o.date && hasAny(old)) st()[day + ':prepLast'] = JSON.stringify(old);
     st()[day + ':prep'] = JSON.stringify(o);
+    // A Prep drill ticked (or a hold timed) starts the session's clock: "Started at" (training-core.js).
+    const ticked = Object.values(o.stages || {}).some(s => (s.items || []).length) || (o.hold && o.hold.secs);
+    if (ticked && window.bnbMlsAutoStart) window.bnbMlsAutoStart(day);
     api.save();
   }
   function last(day){
