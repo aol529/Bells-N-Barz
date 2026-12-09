@@ -1456,6 +1456,20 @@
     await window.BNB_PLUS.shareMonth(m);
   }
 
+  /* The whole history as an e-book (js/bells-n-barz-booklet.js), saved
+     as a download. A guest's book has no name on it. */
+  function saveBooklet(){
+    const owner = mlsOwner(), history = memberHistory(owner);
+    if (!history.length){ if (window.BNB_UI) window.BNB_UI.toast('Log a workout first, then save your booklet.', 3500); return; }
+    if (!window.BNB_BOOKLET) return;
+    const name = owner === MLS_GUEST ? '' : (owner.name === 'You' ? '' : owner.name);
+    const blob = window.BNB_BOOKLET.epub(history, name, 'Bells n Barz');
+    const url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = window.BNB_BOOKLET.fileName(history); document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    if (window.BNB_UI) window.BNB_UI.toast('📖 Booklet saved. Open it in Google Play Books, Apple Books or any e-book app.', 5000);
+  }
+
   function backupGuestLog(){
     const data = { app: 'bells-n-barz-workout', version: 1, savedAt: new Date().toISOString(),
       history: loadGuestHistory(), program: loadGuestProgram(), live: mlsStore };
@@ -1867,6 +1881,8 @@
 
     const monthBtn = document.getElementById('mls-month-btn');
     if (monthBtn) monthBtn.addEventListener('click', shareMyMonth);
+    const bookBtn = document.getElementById('mls-booklet-btn');
+    if (bookBtn) bookBtn.addEventListener('click', saveBooklet);
     const ppBtn = document.getElementById('mls-guest-program-btn');
     if (ppBtn) ppBtn.addEventListener('click', openProgramPicker);
     const bkBtn = document.getElementById('mls-backup-btn');

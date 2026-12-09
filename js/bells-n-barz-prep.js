@@ -325,6 +325,7 @@
     return h + '</div>';
   }
   /* The sheet as a chat message. *bold* is WhatsApp's (and Telegram's) bold; other apps show the stars. */
+  const plain = h => String(h).replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
   function sheetText(data){
     const prep = data.prep || {}, strip = h => String(h).replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
     const out = ['*' + String(data.title).toUpperCase() + '*', data.dateLabel];
@@ -377,6 +378,9 @@
     init(a){ api = a; },
     has: day => stagesOf(day).length > 0,
     render, holdRow, snapshot, sheetHtml, sheetText, openSheet,
+    // Plain text for the booklet (js/bells-n-barz-booklet.js): [label, text] per prep stage, and one exercise's sets.
+    lines: prep => ORDER.filter(k => prep && prep[k]).map(k => [LABEL[k], plain(prepLine(k, prep[k]))]),
+    setsText: e => plain(setsLine(e)),
     reset(day){ delete tabs[day]; }
   };
 })();
