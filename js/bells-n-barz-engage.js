@@ -40,6 +40,7 @@
       '<h3 class="lb-title">' + esc(METRICS[lbMetric].label) + ' · ' + esc(monthName) + '</h3>' +
       '<div class="lb-board">Loading…</div>' +
       '<label class="lb-optout"><input type="checkbox" data-lb-show> Show me on the leaderboard <span class="field-hint">(first name and initial only)</span></label>' +
+      '<div class="lb-mine"></div>' +
       '<div class="lb-challenges"></div>';
     body.querySelectorAll('[data-lb-metric]').forEach(b => b.onclick = () => { lbMetric = b.dataset.lbMetric; renderLeaderboard(); });
     body.querySelectorAll('[data-lb-month]').forEach(b => b.onclick = () => { lbMonth = parseInt(b.dataset.lbMonth, 10); renderLeaderboard(); });
@@ -65,6 +66,7 @@
       renderLeaderboard();
     };
     renderChallenges(body.querySelector('.lb-challenges'));
+    if (!isStaff()) renderMine(body.querySelector('.lb-mine'));
   }
 
   function boardHtml(rows, metric, emptyMsg, target){
@@ -134,6 +136,56 @@
       renderLeaderboard();
     };
   }
+
+  /* ================= MY CHALLENGES + BADGES (sql/151) =================
+     my_challenges(): each challenge that has started with the caller's own
+     total. Running ones show a progress bar; a hit target is a badge, kept
+     for good. Used on the Leaderboard, the Feed's right column and the
+     Today card (compact). */
+  const BADGE_ICON = { checkins: '📍', sessions: '🏋️', points: '⭐' };
+  const BADGE_UNIT = { checkins: 'check-ins', sessions: 'sessions', points: 'points' };
+  function badgeHtml(c, small){
+    const mon = new Date(c.ends_on + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
+    return '<div class="bdg' + (small ? ' small' : '') + (c.earned ? '' : ' locked') + '" title="' + esc(c.title) + (c.earned ? ' · earned' : '') + '">' +
+      '<div class="bdg-shape"><span class="bdg-ico">' + (BADGE_ICON[c.metric] || '🏅') + '</span><b>' + esc(c.target) + '</b><small>' + esc(BADGE_UNIT[c.metric] || '') + '</small></div>' +
+      (small ? '' : '<div class="bdg-name">' + esc(c.title) + '</div><div class="bdg-when">' + esc(mon) + '</div>') + '</div>';
+  }
+  function progressHtml(c){
+    const pct = c.target ? Math.min(100, Math.round(c.my_total / c.target * 100)) : 0;
+    const left = c.target ? Math.max(0, c.target - c.my_total) : 0;
+    const daysLeft = Math.max(0, Math.round((new Date(c.ends_on + 'T23:59:59') - new Date()) / 86400000));
+    return '<div class="mych">' +
+      (c.target ? badgeHtml(c, true) : '') +
+      '<div class="mych-main"><div class="mych-title">' + esc(c.title) + '</div>' +
+      (c.target
+        ? '<div class="mych-bar"><i style="width:' + pct + '%"></i></div><div class="field-hint">' +
+            (c.earned ? 'Done: ' + c.my_total + ' ' + unitFor(c.metric, c.my_total) + '. Badge earned 🏅' : c.my_total + ' of ' + c.target + ' ' + METRICS[c.metric].unit + ' · ' + left + ' to go · ' + daysLeft + ' day' + (daysLeft === 1 ? '' : 's') + ' left') + '</div>'
+        : '<div class="field-hint">You: ' + c.my_total + ' ' + unitFor(c.metric, c.my_total) + ' · ' + daysLeft + ' day' + (daysLeft === 1 ? '' : 's') + ' left</div>') +
+      '</div></div>';
+  }
+  async function myChallenges(){
+    const { data, error } = await bnbClient.rpc('my_challenges');
+    if (error) return { error };
+    const all = data || [];
+    return { running: all.filter(c => !c.finished), badges: all.filter(c => c.earned) };
+  }
+  // opts.compact: Today card (running ones only, no headings when empty).
+  async function renderMine(el, opts){
+    if (!el || !me()) { if (el) el.innerHTML = ''; return; }
+    opts = opts || {};
+    const r = await myChallenges();
+    if (r.error){ el.innerHTML = ''; return; }
+    let html = '';
+    if (r.running.length) html += '<h3 class="lb-title">' + (opts.compact ? 'Your challenge' + (r.running.length > 1 ? 's' : '') : 'Your challenges') + '</h3>' + r.running.map(progressHtml).join('');
+    else if (!opts.compact) html += '<h3 class="lb-title">Your challenges</h3><div class="field-hint">No challenge running right now. When the gym starts one, you\'re in automatically.</div>';
+    if (!opts.compact){
+      html += '<h3 class="lb-title bdg-head">Badges <span class="field-hint">' + r.badges.length + '</span></h3>' +
+        (r.badges.length ? '<div class="bdg-shelf">' + r.badges.map(c => badgeHtml(c)).join('') + '</div>'
+          : '<div class="field-hint">Hit a challenge\'s goal to earn its badge. Badges stay on your profile for good.</div>');
+    }
+    el.innerHTML = html;
+  }
+  window.BNB_CHALLENGES = { renderMine, myChallenges, badgeHtml };
 
   /* ================= PROGRESS PHOTOS ================= */
   const BUCKET = 'progress-photos';

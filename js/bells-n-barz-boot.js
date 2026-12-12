@@ -131,6 +131,8 @@ const BNB_MODULES = {
   content:      { file: 'js/bells-n-barz-content.js' },
   // Member > Leaderboard and Me > Photos.
   engage:       { file: 'js/bells-n-barz-engage.js' },
+  // Member > Feed: finished workouts and kudos (sql/151).
+  feed:         { file: 'js/bells-n-barz-feed.js', deps: ['engage'] },
   // Member > Wall and the Photo of the Week popup (sql/114). Loads at sign-in.
   wall:         { file: 'js/bells-n-barz-wall.js' },
   // Coach > Program Builder > Build a Program.

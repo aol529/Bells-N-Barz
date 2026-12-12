@@ -4646,3 +4646,108 @@ html[data-theme="blue"]{--c-prep:#e8b923; --c-next:#4fd8e8;}
 :root{--accent-2:#ef6a62;}
 html[data-theme="light"]{--accent-3:#1d7f3e; --accent-3-rgb:29,127,62;}
 html[data-theme="green"]{--accent-3:#c3e86b; --accent-3-rgb:195,232,107;}
+
+/* ===== Streak strip (2026-12-12): top of Today and Workout =====
+   Flame + weeks in a row at the weekly goal, then Mon..Sun dots
+   (js/bells-n-barz-workout-more.js stripHtml). */
+.sk-wrap{margin:0 0 14px;}
+.today-card .sk-wrap{cursor:pointer;}
+.sk-strip{display:flex; align-items:center; gap:14px; flex-wrap:wrap; padding:10px 12px; border:1px solid var(--line-soft); border-radius:4px; background:var(--surface);}
+.sk-flame{display:flex; flex-direction:column; align-items:center; min-width:44px; line-height:1.05; color:var(--muted);}
+.sk-flame .sk-fire{font-size:22px; filter:grayscale(1); opacity:.45;}
+.sk-flame.lit{color:var(--accent);}
+.sk-flame.lit .sk-fire{filter:none; opacity:1;}
+.sk-flame b{font-family:'Oswald',sans-serif; font-size:16px;}
+.sk-flame small{font-size:10px; text-transform:uppercase; letter-spacing:.06em;}
+.sk-days{display:flex; gap:6px;}
+.sk-day{display:flex; flex-direction:column; align-items:center; gap:3px;}
+.sk-h{font-size:10px; color:var(--muted);}
+.sk-dot{width:28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:11px; background:var(--surface-2); color:var(--muted); border:1px solid var(--line-soft);}
+.sk-dot.on{background:var(--c-done); border-color:var(--c-done); color:var(--on-c); font-weight:bold;}
+.sk-dot.today{border:2px solid var(--accent); color:var(--text, inherit);}
+.sk-dot.future{opacity:.55;}
+.sk-note{font-size:12.5px; color:var(--muted); margin-left:auto;}
+@media (max-width:420px){ .sk-dot{width:24px; height:24px;} .sk-days{gap:4px;} .sk-note{margin-left:0; width:100%;} }
+
+/* ===== Wide screens (2026-12-12): use the space =====
+   Laptops and TVs past 1600px get a wider page, and Workout splits like
+   Strava's dashboard: the logger on the left, your progress (streak goal,
+   My stats, the graph and records) in a column on the right, history full
+   width below. Phones and normal laptops are unchanged. */
+@media (min-width:1600px){
+  :root{--content-max:1560px;}
+  #tab-session.active{display:grid; grid-template-columns:minmax(0,1fr) minmax(380px,34%); column-gap:var(--sp-5); grid-auto-flow:row dense; align-items:start;}
+  #tab-session.active > *{grid-column:1 / -1;}
+  #tab-session.active > .side-layout{grid-column:1; grid-row:auto / span 3;}
+  #tab-session.active > #mls-more-progress,
+  #tab-session.active > #mls-my-stats,
+  #tab-session.active > #mls-graph-section{grid-column:2; margin-top:0 !important; margin-bottom:var(--stack-gap);}
+  #tab-session.active .wm-cal{max-width:none;}
+}
+
+/* ===== Feed (2026-12-12, js/bells-n-barz-feed.js) =====
+   Strava-style workout cards: who and when, a title, three big numbers,
+   the heaviest lift, kudos. On wide screens your challenges and badges
+   sit in a column on the right. */
+.fd-layout{display:grid; grid-template-columns:minmax(0,1fr); gap:var(--sp-5, 24px); align-items:start;}
+@media (min-width:1100px){ .fd-layout{grid-template-columns:minmax(0,680px) minmax(280px,1fr);} }
+.fd-top-row{margin-bottom:14px;}
+.fd-pref{display:flex; gap:8px; align-items:center; flex-wrap:wrap; font-size:13.5px; margin-top:6px;}
+.fd-list{display:flex; flex-direction:column; gap:14px;}
+.fd-card{background:var(--surface); border:1px solid var(--line); border-radius:6px; padding:16px 18px;}
+.fd-card.is-me{border-left:3px solid var(--accent);}
+.fd-head{display:flex; gap:12px; align-items:center;}
+.fd-avatar{width:42px; height:42px; border-radius:50%; object-fit:cover; flex:none; background:var(--surface-2);}
+.fd-initials{display:flex; align-items:center; justify-content:center; font:600 15px 'Oswald',sans-serif; color:var(--accent);}
+.fd-name{font-weight:600;}
+.fd-when{font-size:12.5px; color:var(--muted);}
+.fd-title{font-size:20px; margin:12px 0 10px; display:flex; gap:8px; align-items:center; text-transform:none; letter-spacing:.01em;}
+.fd-ico{font-size:17px;}
+.fd-stats{display:flex; gap:0; margin-bottom:8px;}
+.fd-stats > div{padding:0 18px; border-left:1px solid var(--line-soft); display:flex; flex-direction:column;}
+.fd-stats > div:first-child{padding-left:0; border-left:0;}
+.fd-stats span{font-size:12px; color:var(--muted);}
+.fd-stats b{font:500 22px 'Oswald',sans-serif; letter-spacing:.01em;}
+.fd-top{font-size:13px; color:var(--muted); margin-bottom:4px;}
+.fd-top b{color:var(--text); font-weight:500; text-transform:capitalize;}
+.fd-foot{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:12px; padding-top:10px; border-top:1px solid var(--line-soft);}
+.fd-count{background:none; border:0; padding:0; color:var(--muted); font-size:13px; cursor:pointer;}
+.fd-count:disabled{cursor:default;}
+.fd-kudos{display:inline-flex; align-items:center; gap:6px; padding:6px 14px; border:1px solid var(--line); border-radius:4px; background:var(--surface-2); color:var(--text); cursor:pointer; font-size:13px;}
+.fd-kudos:hover{border-color:var(--accent);}
+.fd-kudos.on{background:var(--accent); border-color:var(--accent); color:var(--on-accent);}
+.fd-names{margin-top:8px;}
+.fd-more{margin-top:14px;}
+@media (max-width:420px){ .fd-stats > div{padding:0 10px;} .fd-stats b{font-size:18px;} }
+
+/* ===== Challenge progress + badges (2026-12-12, sql/151) =====
+   Badge: a scalloped seal in the accent colour, metric icon, the goal as
+   the big number (like Strava's "10K"). Locked = greyed. */
+.lb-mine{margin:22px 0 6px;}
+.lb-mine .lb-title, .fd-rail .lb-title{margin:0 0 10px;}
+.fd-rail{display:flex; flex-direction:column; gap:4px;}
+.fd-rail > .lb-title.bdg-head, .lb-mine .bdg-head{margin-top:18px;}
+.mych{display:flex; gap:12px; align-items:center; padding:10px 12px; border:1px solid var(--line-soft); border-radius:6px; background:var(--surface); margin-bottom:8px;}
+.mych-main{flex:1; min-width:0;}
+.mych-title{font-weight:600; margin-bottom:6px;}
+.mych-bar{height:8px; border-radius:4px; background:var(--surface-2); overflow:hidden; margin-bottom:4px;}
+.mych-bar i{display:block; height:100%; background:var(--accent); border-radius:4px;}
+.today-ch{margin-top:12px; cursor:pointer;}
+.today-ch:empty{display:none;}
+.today-ch .lb-title{font-size:13px; margin:0 0 6px; color:var(--muted);}
+.bdg-shelf{display:grid; grid-template-columns:repeat(auto-fill, minmax(96px, 1fr)); gap:14px;}
+.bdg{display:flex; flex-direction:column; align-items:center; text-align:center; gap:4px;}
+.bdg-shape{width:84px; height:84px; display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1;
+  background:radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--accent) 75%, #fff) 0%, var(--accent) 70%);
+  color:var(--on-accent);
+  clip-path:polygon(50% 0%,61% 8%,75% 6%,81% 19%,94% 25%,92% 39%,100% 50%,92% 61%,94% 75%,81% 81%,75% 94%,61% 92%,50% 100%,39% 92%,25% 94%,19% 81%,6% 75%,8% 61%,0% 50%,8% 39%,6% 25%,19% 19%,25% 6%,39% 8%);}
+.bdg-shape .bdg-ico{font-size:15px;}
+.bdg-shape b{font:700 22px 'Oswald',sans-serif;}
+.bdg-shape small{font-size:8.5px; text-transform:uppercase; letter-spacing:.05em;}
+.bdg.small .bdg-shape{width:56px; height:56px; flex:none;}
+.bdg.small .bdg-shape b{font-size:15px;}
+.bdg.small .bdg-shape small{font-size:6.5px;}
+.bdg.small .bdg-shape .bdg-ico{font-size:11px;}
+.bdg.locked .bdg-shape{filter:grayscale(1); opacity:.45;}
+.bdg-name{font-size:12.5px; font-weight:600; line-height:1.25;}
+.bdg-when{font-size:11px; color:var(--muted);}

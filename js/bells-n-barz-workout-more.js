@@ -308,11 +308,42 @@
     el.querySelectorAll('[data-u]').forEach(b => b.onclick = () => setUnit(b.dataset.u));
   }
 
+  /* ---------------- Streak strip (Strava-style): this week's 7 days + streak ----------------
+     One small row for the top of Today and Workout: a flame with the weeks in a
+     row at the weekly goal, then Monday to Sunday as dots — filled on a training
+     day, ringed for today, faint for days still to come. Same week, goal and
+     streak as Progress below, so the numbers always agree. */
+  function stripHtml(history){
+    if (!history) return '';
+    const w = weekly(history), g = goal();
+    const todayIso = isoDay(new Date());
+    let dots = '';
+    for (let i = 0; i < 7; i++){
+      const d = new Date(w.thisMon); d.setDate(d.getDate() + i);
+      const iso = isoDay(d);
+      const on = w.days.has(iso);
+      dots += '<span class="sk-day"><span class="sk-h">' + 'MTWTFSS'[i] + '</span><span class="sk-dot' + (on ? ' on' : '') +
+        (iso === todayIso ? ' today' : '') + (iso > todayIso ? ' future' : '') + '" title="' + esc(d.toDateString()) + (on ? ' · trained' : '') + '">' +
+        (on ? '✓' : d.getDate()) + '</span></span>';
+    }
+    const left = g - w.thisWeek;
+    return '<div class="sk-strip" role="group" aria-label="Your streak: ' + w.streak + ' weeks, ' + w.thisWeek + ' of ' + g + ' sessions this week">' +
+      '<div class="sk-flame' + (w.streak ? ' lit' : '') + '"><span class="sk-fire" aria-hidden="true">🔥</span><b>' + w.streak + '</b><small>week' + (w.streak === 1 ? '' : 's') + '</small></div>' +
+      '<div class="sk-days">' + dots + '</div>' +
+      '<div class="sk-note">' + (left <= 0 ? 'Goal met this week 💪' : w.thisWeek + ' of ' + g + ' · ' + left + ' to go') + '</div></div>';
+  }
+  function renderStrip(el, history){
+    if (!el) return;
+    const html = stripHtml(history);
+    el.innerHTML = html;
+    el.style.display = html ? '' : 'none';
+  }
+
   window.BNB_MORE = {
     init(a){ api = a; },
     unit, setUnit, toInput, fromInput, placeholder, fmtNum,
     decorateSet, isWarm, noteRow, warmups, warmupRow,
     isSuperset, afterTick, toggleLink, routinesBar, freshList,
-    musclesOf, weekly, renderProgress
+    musclesOf, weekly, renderProgress, stripHtml, renderStrip
   };
 })();

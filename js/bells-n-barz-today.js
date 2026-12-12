@@ -125,6 +125,7 @@
     const shown = w.exercises.slice(0, 4);
     box.innerHTML = '<div class="today-card">' +
       '<div class="today-hi">Hi ' + esc((me.fullName || '').split(' ')[0]) + ' 👋</div>' +
+      '<div class="sk-wrap" data-today-strip style="display:none;"></div>' +
       '<div class="today-grid">' +
         '<div class="today-cell today-workout"><div class="today-lbl">' + esc(weekday) + '\'s workout</div>' +
           (w.exercises.length
@@ -141,8 +142,22 @@
           (streak > 0 ? '<b>' + streak + '</b> day' + (streak === 1 ? '' : 's') : 'Day 1 <span class="field-hint">starts with today\'s check-in</span>') +
           ' · <b data-today-points>…</b> pts</div></div>' +
         '<div class="today-cell"><div class="today-lbl">Next booking</div><div class="today-val" data-today-next>…</div></div>' +
-      '</div></div>';
+      '</div><div class="today-ch" data-today-challenge></div></div>';
+    const strip = box.querySelector('[data-today-strip]');
+    if (strip && window.BNB_MORE && window.BNB_TRAINING && window.BNB_TRAINING.history){
+      const h = window.BNB_TRAINING.history();
+      window.BNB_MORE.renderStrip(strip, h || []);
+      strip.onclick = () => window.switchTab && window.switchTab('session');
+    }
     box.querySelectorAll('[data-today-go]').forEach(b => b.onclick = () => { if (window.switchTab) window.switchTab(b.dataset.todayGo); });
+    // A running challenge, with your progress (sql/151, js/bells-n-barz-engage.js).
+    const chEl = box.querySelector('[data-today-challenge]');
+    if (chEl && typeof bnbLoadModule === 'function'){
+      bnbLoadModule('engage').then(() => {
+        if (run !== drawing || !window.BNB_CHALLENGES) return;
+        return window.BNB_CHALLENGES.renderMine(chEl, { compact: true });
+      }).then(() => { if (chEl.innerHTML) chEl.onclick = () => window.switchTab && window.switchTab('leaderboard'); }).catch(() => {});
+    }
     const code = box.querySelector('[data-today-code]');
     if (code) code.onclick = () => window.BNB_CHECKIN && window.BNB_CHECKIN.openMyCode(me);
 

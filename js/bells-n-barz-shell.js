@@ -176,13 +176,13 @@ const manualTabs = ['overview','mon','tue','wed','thu','fri','sat','sun','append
 // rather than a top-level pill per item or a hidden toggle-reveal.
 const navMemberBtn = document.getElementById('nav-member-btn');
 const navAdminBtn = document.getElementById('nav-admin-btn');
-const memberSectionTabs = ['session','me','leaderboard','wall','accountability','messages','schedule'];
+const memberSectionTabs = ['session','me','leaderboard','feed','wall','accountability','messages','schedule'];
 const adminSectionTabs = ['billing', 'users', 'sessions', 'reports', 'content', 'edit-blog', 'edit-shop', 'edit-library', 'edit-gallery', 'gym-details', 'chat-reports', 'staff-docs', 'chuma', 'switchboard', 'backdrops', 'parking'];
 // Clicking the rack's MEMBER/ADMIN pill should land on that page's default
 // sub-tab, not a page of its own — so 'member'/'admin' are aliases, resolved
 // before anything else runs.
 const TAB_ALIASES = { member: 'session', admin: 'billing' };
-const NESTED_TAB_PARENT = { session: 'tab-member', me: 'tab-member', leaderboard: 'tab-member', wall: 'tab-member', accountability: 'tab-member', messages: 'tab-member', myshop: 'tab-member', schedule: 'tab-member', billing: 'tab-admin', users: 'tab-admin', sessions: 'tab-admin', reports: 'tab-admin', content: 'tab-admin', 'edit-blog': 'tab-admin', 'edit-shop': 'tab-admin', 'edit-library': 'tab-admin', 'edit-gallery': 'tab-admin', switchboard: 'tab-admin', 'gym-details': 'tab-admin', 'chat-reports': 'tab-admin', 'staff-docs': 'tab-admin', chuma: 'tab-admin', backdrops: 'tab-admin', parking: 'tab-admin' };
+const NESTED_TAB_PARENT = { session: 'tab-member', me: 'tab-member', leaderboard: 'tab-member', feed: 'tab-member', wall: 'tab-member', accountability: 'tab-member', messages: 'tab-member', myshop: 'tab-member', schedule: 'tab-member', billing: 'tab-admin', users: 'tab-admin', sessions: 'tab-admin', reports: 'tab-admin', content: 'tab-admin', 'edit-blog': 'tab-admin', 'edit-shop': 'tab-admin', 'edit-library': 'tab-admin', 'edit-gallery': 'tab-admin', switchboard: 'tab-admin', 'gym-details': 'tab-admin', 'chat-reports': 'tab-admin', 'staff-docs': 'tab-admin', chuma: 'tab-admin', backdrops: 'tab-admin', parking: 'tab-admin' };
 
 /* ---------------- WEEKDAY DROPDOWN (phone-width stand-in for the Mon–Sun plates) ---------------- */
 const weekdayDropdown = document.getElementById('weekday-dropdown');
@@ -248,7 +248,7 @@ const TAB_TITLES = {
   wed: 'Training Manual', thu: 'Training Manual', fri: 'Training Manual', sun: 'Training Manual', sat: 'Training Manual',
   appendix: 'Appendix', glance: 'At a Glance', points: 'How Points Work',
   schedule: 'Booking', coach: 'Coach', billing: 'Billing', users: 'Members — Admin', sessions: 'Sessions — Admin', reports: 'Reports — Admin', content: 'Content — Admin', 'edit-blog': 'Blog — Admin', 'edit-shop': 'Shop — Admin', 'edit-library': 'Library — Admin', 'edit-gallery': 'Gallery — Admin', switchboard: 'Switchboard — Admin', 'gym-details': 'Gym details — Admin', 'chat-reports': 'Chat reports — Admin', 'staff-docs': 'Documents — Admin', chuma: 'Cham-Chuma — Admin', backdrops: 'Backgrounds — Admin', parking: 'Parking — Admin',
-  session: 'Workout', tools: 'Tools', 'member-preview': 'Member Area', me: 'Me', accountability: 'My Teams', leaderboard: 'Leaderboard', wall: 'Wall', messages: 'Messages', inbox: 'Inbox', myshop: 'My shop'
+  session: 'Workout', tools: 'Tools', 'member-preview': 'Member Area', me: 'Me', accountability: 'My Teams', leaderboard: 'Leaderboard', feed: 'Feed', wall: 'Wall', messages: 'Messages', inbox: 'Inbox', myshop: 'My shop'
 };
 
 // Resolves the precise current tab key — checking for an active nested
@@ -289,6 +289,7 @@ function switchTab(rawTab, scrollTop){
     me: 'bmi', // "Me" defaults to its Weight sub-section; loads bmi.js, which pulls in weight.js first via deps. Period/Track load lazily from the inner me-section-switch instead, once actually selected.
     accountability: 'accountability',
     leaderboard: 'engage',
+    feed: 'feed',
     wall: 'wall',
     messages: 'messages',
     inbox: 'inbox',
@@ -411,6 +412,8 @@ function switchTab(rawTab, scrollTop){
   if (tab === 'accountability' && typeof window.bnbAccountabilityOnTabShown === 'function') window.bnbAccountabilityOnTabShown();
   // Leaderboard: fresh counts each time (the module draws itself on first load).
   if (tab === 'leaderboard' && typeof window.bnbLeaderboardOnTabShown === 'function') window.bnbLeaderboardOnTabShown();
+  // Feed: newest finished workouts and kudos each time (js/bells-n-barz-feed.js).
+  if (tab === 'feed' && typeof window.bnbFeedOnTabShown === 'function') window.bnbFeedOnTabShown();
   // Wall: newest posts and likes each time (the module draws itself on first load).
   if (tab === 'wall' && typeof window.bnbWallOnTabShown === 'function') window.bnbWallOnTabShown();
   // Member's card screen: the Today card (js/bells-n-barz-today.js).
@@ -2744,7 +2747,7 @@ refreshHomeStart();
    staff and members whose mstatus is 'active' or 'overdue'. The server
    refuses the action; this bar says why before anyone tries, on the
    sections that need membership. Reading and cancelling stay open. */
-var MEMBER_LOCK_TABS = ['schedule', 'messages', 'accountability', 'wall', 'inbox'];
+var MEMBER_LOCK_TABS = ['schedule', 'messages', 'accountability', 'feed', 'wall', 'inbox'];
 function bnbHasMembership(){
   const me = window.BNB_USERS && window.BNB_USERS.getSelf && window.BNB_USERS.getSelf();
   if (!me) return false;

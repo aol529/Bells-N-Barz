@@ -1632,6 +1632,9 @@
     if (window.BNB_MORE){
       const member = mlsOwner();
       window.BNB_MORE.renderProgress(document.getElementById('mls-more-progress'), member ? memberHistory(member) : null);
+      // Streak strips at the top of Workout and the member Today card.
+      window.BNB_MORE.renderStrip(document.getElementById('mls-streak-strip'), member ? memberHistory(member) : null);
+      document.querySelectorAll('[data-today-strip]').forEach(el => window.BNB_MORE.renderStrip(el, member && !member.isGuest ? memberHistory(member) : null));
     }
     // My stats charts, members only (js/bells-n-barz-my-stats.js).
     if (window.BNB_STATS){
@@ -2118,6 +2121,8 @@
       return { day, title: meta.title || '', duration: meta.duration || '',
         exercises: blocks.flatMap(b => (b.exercises || []).map(e => splitAltFromName(e.name).name)).filter(Boolean) };
     },
+    // The signed-in member's (or guest's) saved sessions, for the streak strip.
+    history(){ const m = mlsOwner(); return m ? memberHistory(m) : null; },
     // JS weekday numbers (0 = Sunday) the program has exercises on, for the week card.
     plannedDays(){
       return DAY_ORDER.map((d, i) => ((programData[d] || []).some(b => (b.exercises || []).length) ? (i + 1) % 7 : -1)).filter(n => n >= 0);
