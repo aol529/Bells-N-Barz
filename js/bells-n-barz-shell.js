@@ -589,6 +589,23 @@ let previousLocation = null;
       Object.keys(sections).forEach(k=> sections[k].classList.toggle('active', k===key));
       // Leave Me's card screen for this section (Back to Me returns).
       document.getElementById('tab-member').classList.add('me-section-mode');
+      // The rest of this section's group (Body / Food / Health) as pills on
+      // top, so Weight → BP doesn't need Back to Me first.
+      const pills = document.getElementById('me-group-pills');
+      const group = btn.closest('.me-group');
+      if (pills){
+        const mates = group && !group.classList.contains('me-group-more')
+          ? Array.from(group.querySelectorAll('button[data-me-section]')).filter(b => b === btn || !(b.dataset.feature && window.BNB_FEATURES && !window.BNB_FEATURES.on(b.dataset.feature))) : [];
+        pills.innerHTML = mates.length > 1 ? mates.map(b => {
+          const k = b.getAttribute('data-me-section');
+          const t = (b.querySelector('.plate-title') || b).textContent.trim();
+          return '<button type="button" class="me-pill' + (b === btn ? ' active' : '') + '" data-pill="' + k + '"' + (b === btn ? ' aria-current="page"' : '') + '>' + t + '</button>';
+        }).join('') : '';
+        pills.querySelectorAll('[data-pill]').forEach(p => p.onclick = () => {
+          const real = switchEl.querySelector('[data-me-section="' + p.dataset.pill + '"]');
+          if (real && real !== btn) real.click();
+        });
+      }
       // Same fix as the Coach sub-switcher above (as me:<key>) — otherwise
       // a refresh on Period/Track/Nutrition silently drops back to Weight.
       history.replaceState(null, '', '#me:' + key);

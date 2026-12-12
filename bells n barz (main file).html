@@ -1223,20 +1223,30 @@
 <!-- ================= ME ================= -->
 <section class="member-section" id="tab-me">
 <button class="me-back-btn" id="me-back-btn" type="button">&larr; Back to Me</button>
-<div class="sched-sub" id="me-section-switch">
-  <button data-me-section="weight" class="active"><span class="plate-title">Weight</span><span class="plate-desc">Daily weigh-ins and your trend</span></button>
-  <button data-me-section="bp" title="Blood Pressure"><span class="plate-title">BP</span><span class="plate-desc">Blood pressure and pulse readings</span></button>
-  <button data-me-section="steps"><span class="plate-title">Steps</span><span class="plate-desc">Daily step count and goal streak</span></button>
-  <button data-me-section="period"><span class="plate-title">Period</span><span class="plate-desc">Cycle tracking and next-start prediction</span></button>
-  <button data-me-section="track"><span class="plate-title">Track</span><span class="plate-desc">Hepburn progression for your Block A lifts</span></button>
-  <button data-me-section="nutrition"><span class="plate-title">Food Log</span><span class="plate-desc">What you ate each day</span></button>
-  <button data-me-section="screening" data-feature="pre-session-screening"><span class="plate-title">Screening</span><span class="plate-desc">Health check and waiver before your first 1-on-1</span></button>
-  <button data-me-section="mealplan"><span class="plate-title">Meal Plan</span><span class="plate-desc">The plan your coach made for you</span></button>
-  <button data-me-section="fasting"><span class="plate-title">Fasting</span><span class="plate-desc">Daily eating window or 5:2 weekly</span></button>
-  <button data-me-section="recipes"><span class="plate-title">Recipes</span><span class="plate-desc">Smoothies, porridge, soups and snacks</span></button>
-  <button data-me-section="photos"><span class="plate-title">Photos</span><span class="plate-desc">Private progress photos, side by side</span></button>
-  <button data-me-section="wallpaper"><span class="plate-title">Wallpaper</span><span class="plate-desc">The picture behind Home; earn more by training</span></button>
+<div class="sched-sub me-grouped" id="me-section-switch">
+  <div class="me-group"><h3 class="me-group-h">Body</h3><div class="me-group-grid">
+    <button data-me-section="weight" class="active"><span class="plate-title">Weight</span><span class="plate-desc">Daily weigh-ins and your trend</span></button>
+    <button data-me-section="bp" title="Blood Pressure"><span class="plate-title">BP</span><span class="plate-desc">Blood pressure and pulse readings</span></button>
+    <button data-me-section="steps"><span class="plate-title">Steps</span><span class="plate-desc">Daily step count and goal streak</span></button>
+    <button data-me-section="photos"><span class="plate-title">Photos</span><span class="plate-desc">Private progress photos, side by side</span></button>
+  </div></div>
+  <div class="me-group"><h3 class="me-group-h">Food</h3><div class="me-group-grid">
+    <button data-me-section="nutrition"><span class="plate-title">Food Log</span><span class="plate-desc">What you ate each day</span></button>
+    <button data-me-section="mealplan"><span class="plate-title">Meal Plan</span><span class="plate-desc">The plan your coach made for you</span></button>
+    <button data-me-section="fasting"><span class="plate-title">Fasting</span><span class="plate-desc">Daily eating window or 5:2 weekly</span></button>
+    <button data-me-section="recipes"><span class="plate-title">Recipes</span><span class="plate-desc">Smoothies, porridge, soups and snacks</span></button>
+  </div></div>
+  <div class="me-group"><h3 class="me-group-h">Health</h3><div class="me-group-grid">
+    <button data-me-section="screening" data-feature="pre-session-screening"><span class="plate-title">Screening</span><span class="plate-desc">Health check and waiver before your first 1-on-1</span></button>
+    <button data-me-section="period"><span class="plate-title">Period</span><span class="plate-desc">Cycle tracking and next-start prediction</span></button>
+    <button data-me-section="track"><span class="plate-title">Track</span><span class="plate-desc">Hepburn progression for your Block A lifts</span></button>
+  </div></div>
+  <div class="me-group me-group-more">
+  <button data-me-section="wallpaper" class="me-slim"><span class="plate-title">Wallpaper</span><span class="plate-desc">The picture behind Home; earn more by training</span></button>
+  </div>
 </div>
+<!-- Inside a Me section: the rest of its group as pills (js/bells-n-barz-shell.js, ME SUB-SWITCHER) -->
+<div class="me-group-pills" id="me-group-pills"></div>
 
 <!-- ================= WALLPAPER (js/bells-n-barz-backdrops.js, sql/108) ================= -->
 <section class="me-section" id="tab-wallpaper">

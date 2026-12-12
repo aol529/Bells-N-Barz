@@ -4751,3 +4751,27 @@ html[data-theme="green"]{--accent-3:#c3e86b; --accent-3-rgb:195,232,107;}
 .bdg.locked .bdg-shape{filter:grayscale(1); opacity:.45;}
 .bdg-name{font-size:12.5px; font-weight:600; line-height:1.25;}
 .bdg-when{font-size:11px; color:var(--muted);}
+
+/* ===== Me, grouped (2026-12-12) =====
+   Me's cards sit under three headings (Body, Food, Health), two per row on
+   a phone and the groups side by side on a laptop. Wallpaper is a slim row
+   below. Inside a section, the rest of its group shows as pills on top. */
+#me-section-switch.me-grouped{display:flex; flex-direction:column; gap:20px;}
+.me-group{display:flex; flex-direction:column; gap:10px; min-width:0;}
+.me-group-h{margin:0; font:500 11.5px 'IBM Plex Mono',monospace; letter-spacing:.14em; text-transform:uppercase; color:var(--accent);}
+.me-group-grid{display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px;}
+#me-section-switch.me-grouped .me-group-grid button{min-height:76px; padding:12px; align-items:flex-start; justify-content:flex-start; text-align:left;}
+#me-section-switch.me-grouped button::before{content:none !important;}
+#me-section-switch.me-grouped .plate-title{font-size:15px;}
+#me-section-switch.me-grouped button.me-slim{min-height:0; padding:10px 14px; flex-direction:row; align-items:baseline; justify-content:flex-start; gap:10px; text-align:left; border-style:dashed; box-shadow:none;}
+#me-section-switch.me-grouped button.me-slim .plate-title{font-size:14px;}
+@media (min-width:1000px){
+  #me-section-switch.me-grouped{display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:20px; align-items:start;}
+  #me-section-switch.me-grouped .me-group:not(.me-group-more){padding:16px; border:1px solid var(--line); border-radius:10px; background:color-mix(in srgb, var(--surface) 60%, transparent);}
+  .me-group-more{grid-column:1 / -1;}
+}
+.me-group-pills{display:none;}
+#tab-member.me-section-mode .me-group-pills:not(:empty){display:flex; gap:8px; overflow-x:auto; margin:0 0 16px; padding-bottom:4px; scrollbar-width:thin;}
+.me-pill{flex:none; padding:8px 16px; min-height:40px; border-radius:999px; border:1px solid var(--line); background:var(--surface); color:var(--text); font:500 13.5px 'IBM Plex Sans',sans-serif; cursor:pointer;}
+.me-pill:hover{border-color:var(--accent-dim);}
+.me-pill.active{background:var(--accent); border-color:var(--accent); color:var(--on-accent);}
