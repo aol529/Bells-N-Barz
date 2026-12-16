@@ -1,5 +1,5 @@
 /* =========================================================================
-   BELL(E)S N' BARZ — PRESET PROGRAM LIBRARY (Coach > Programs)
+   BELLE'S N' BARZ — PRESET PROGRAM LIBRARY (Coach > Programs)
    Loaded only on staff.html, before js/bells-n-barz-training-core.js, which
    reads window.BNB_PROGRAM_PRESETS. Moved out of training-core so the main
    page doesn't download ~1,400 lines it never uses.
@@ -622,7 +622,7 @@
       fri: clone(workoutA), sat: [], sun: []
     };
   })();
-  // Bell(e)s N' Barz's own way of training (Pulse → Mobilize → Core →
+  // Belle's n' Barz's own way of training (Pulse → Mobilize → Core →
   // Activate → Potentiate warm-up, lettered superset blocks, a Signature
   // Hold, Hepburn progression on each day's A1) with only dumbbells, a
   // bench and the floor. Same plan as the "Full-Body Dumbbell Workout"
@@ -1162,7 +1162,7 @@
     {
       id: 'bnb-full-body-dumbbell',
       name: "Full-Body Dumbbell (3 Days)",
-      description: "Bell(e)s N' Barz's own way of training with nothing but dumbbells, a bench and the floor. Three full-body days (Mon squat & horizontal push/pull, Wed hinge, single leg & overhead, Fri chest, shoulders & arms + carry) and a Sunday recovery. Each day opens with a Warm-up block (Pulse, Mobilize, Core, Activate, Potentiate), runs lettered A1/A2 superset blocks, and ends with a Signature Hold. Rest 90–120 sec on Block A, 60–90 on B/C, 45–60 on D/E. Each day's Block A1 (Goblet Squat, Romanian Deadlift, Incline Press) runs a Hepburn double progression: add a rep per session until all sets hit 10, then the next dumbbells. Every bench move has a floor alternate.",
+      description: "Belle's n' Barz's own way of training with nothing but dumbbells, a bench and the floor. Three full-body days (Mon squat & horizontal push/pull, Wed hinge, single leg & overhead, Fri chest, shoulders & arms + carry) and a Sunday recovery. Each day opens with a Warm-up block (Pulse, Mobilize, Core, Activate, Potentiate), runs lettered A1/A2 superset blocks, and ends with a Signature Hold. Rest 90–120 sec on Block A, 60–90 on B/C, 45–60 on D/E. Each day's Block A1 (Goblet Squat, Romanian Deadlift, Incline Press) runs a Hepburn double progression: add a rep per session until all sets hit 10, then the next dumbbells. Every bench move has a floor alternate.",
       data: FULL_BODY_DUMBBELL_DAYS
     },
     {

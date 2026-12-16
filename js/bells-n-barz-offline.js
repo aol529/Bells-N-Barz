@@ -1,5 +1,5 @@
 /* =========================================================================
-   BELL(E)S N' BARZ — OFFLINE (the site, staff.html, kiosk.html)
+   BELLE'S N' BARZ — OFFLINE (the site, staff.html, kiosk.html)
    Works with sw.js, which keeps copies of the site's files and of database
    reads so the pages still open without internet (see the top of sw.js).
    This file:

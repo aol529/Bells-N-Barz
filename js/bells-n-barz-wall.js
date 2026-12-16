@@ -1,5 +1,5 @@
 /* =========================================================================
-   BELL(E)S N' BARZ — THE WALL + PHOTO OF THE WEEK (sql/114-photo-wall.sql)
+   BELLE'S N' BARZ — THE WALL + PHOTO OF THE WEEK (sql/114-photo-wall.sql)
    Lazy-loaded once someone signs in (shell), and for Member > Wall.
    - Wall: members post a photo and caption; it shows straight away. One
      thumbs up each (tap again to take it back). Newest, or this week's

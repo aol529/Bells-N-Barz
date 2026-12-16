@@ -1,5 +1,5 @@
 /* =========================================================================
-   BELL(E)S N' BARZ — GYM TIMER (timer.html), full screen on the gym TV.
+   BELLE'S N' BARZ — GYM TIMER (timer.html), full screen on the gym TV.
    Intervals with the same plans and phase rules as the Android app's
    timer (GymTimer.kt: prepare, work/rest rounds, sets with a longer rest
    between them, cool down), a stopwatch with laps, and a big clock.
@@ -179,7 +179,7 @@
     if (mode === 'clock'){
       digits = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       phase = now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
-      sub = "Bell(e)s n' Barz";
+      sub = "Belle's n' Barz";
     } else if (mode === 'stopwatch'){
       const t = elapsed();
       phase = running ? 'GO' : t > 0 ? 'PAUSED' : 'STOPWATCH';

@@ -1,5 +1,5 @@
 /* =========================================================================
-   BELL(E)S N' BARZ — MOVEMENT PREP CHECKLIST + SESSION SHEET
+   BELLE'S N' BARZ — MOVEMENT PREP CHECKLIST + SESSION SHEET
    The manual's prep before Perform, logged as it's done:
      ① Pulse · ② Mobilize · ◆ Core (Mon/Thu/Sat) · ③ Activate · ④ Potentiate
    then ⑤ Perform (the Live Session as before) and the ★ Signature Hold.
@@ -340,7 +340,7 @@
     if (prep.hold && prep.hold.secs) out.push('*★ Hold*  ' + (prep.hold.name || '') + ' — ' + mmss(prep.hold.secs));
     if (data.notes) out.push('_' + data.notes + '_');
     if (prep.skipped && prep.skipped.length) out.push('Skipped: ' + prep.skipped.map(k => SHORT[k]).join(', '));
-    out.push('', '— Bells n Barz');
+    out.push('', '— Belle\'s n\' Barz');
     return out.join('\n');
   }
 

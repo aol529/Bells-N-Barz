@@ -1,5 +1,5 @@
 /* =========================================================================
-   BELL(E)S N' BARZ — WORKOUT PLUS
+   BELLE'S N' BARZ — WORKOUT PLUS
    The member Live Session's gym-floor helpers, matching the Android app (3.1):
      - Last time + a suggested weight and reps for each exercise (double
        progression: reach the top of the rep range, then add weight), the
@@ -341,7 +341,7 @@
       img.onerror = res;
       img.src = 'icon-192.png';
     });
-    t('BELLS N BARZ', 230, 170, 64, text, head);
+    t('BELLE\'S N\' BARZ', 230, 170, 64, text, head);
     t(new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase(), 80, 300, 34, muted, body, 500);
     t(String(title).toUpperCase().slice(0, 28), 80, 380, 72, gold, head);
     stats(s).forEach(([v, l], i) => {
@@ -355,7 +355,7 @@
     if (lines.length){ t(s.records.length ? 'NEW RECORDS' : 'TOP SETS', 80, y, 30, muted, body, 500); y += 70; }
     lines.slice(0, 4).forEach(([str, col]) => { t(str.slice(0, 42), 80, y, 44, col, body, 500); y += 66; });
 
-    const caption = 'Session done at Bells n Barz: ' + s.sets + ' sets, ' + kg(s.kg) + ' moved' +
+    const caption = 'Session done at Belle\'s n\' Barz: ' + s.sets + ' sets, ' + kg(s.kg) + ' moved' +
       (s.records.length ? ', ' + s.records.length + ' new record' + (s.records.length > 1 ? 's' : '') : '') + '.';
     return deliver(c, 'bells-n-barz-session.png', caption);
   }
@@ -380,7 +380,7 @@
       img.onerror = res;
       img.src = 'icon-192.png';
     });
-    t('BELLS N BARZ', 205, 150, 56, text, head);
+    t('BELLE\'S N\' BARZ', 205, 150, 56, text, head);
     t('MY MONTH', 80, 260, 34, muted, body, 500);
     t(String(m.label).toUpperCase(), 80, 340, 76, gold, head);
     [[String(m.sessions), m.sessions === 1 ? 'Session' : 'Sessions'], [String(m.sets), 'Sets'], [kg(m.kg), 'Moved']].forEach(([v, l], i) => {
@@ -406,7 +406,7 @@
       });
     }
     x.textAlign = 'left';
-    const caption = 'My month at Bells n Barz: ' + m.sessions + ' session' + (m.sessions === 1 ? '' : 's') + ', ' + m.sets + ' sets, ' + kg(m.kg) + ' moved' +
+    const caption = 'My month at Belle\'s n\' Barz: ' + m.sessions + ' session' + (m.sessions === 1 ? '' : 's') + ', ' + m.sets + ' sets, ' + kg(m.kg) + ' moved' +
       (m.records.length ? ', ' + m.records.length + ' new record' + (m.records.length > 1 ? 's' : '') : '') + '.';
     return deliver(c, 'bells-n-barz-month.png', caption);
   }

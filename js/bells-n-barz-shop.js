@@ -75,7 +75,7 @@
   }
   // Options (sizes, flavours) and seller names (sql/128, sql/131). Before
   // that SQL both just come back empty.
-  let sellers = {}, gymName = "Bell(e)s n' Barz";
+  let sellers = {}, gymName = "Belle's n' Barz";
   async function loadOptionsAndSellers(){
     const [opts, sel, cfg, held] = await Promise.all([
       bnbClient.from('product_options').select('*').eq('active', true).order('sort'),
@@ -755,7 +755,7 @@
         refunds += '<tr><td colspan="3">Refunded: ' + esc(o.productName) + (o.refundRef ? ' (M-Pesa ' + esc(o.refundRef) + ')' : '') + (o.refundedAt ? ', ' + esc(when(o.refundedAt)) : '') + '</td><td class="rc-n">−' + kes(o.total) + '</td></tr>';
       }
     });
-    const name = gym.gym_name || "Bell(e)s n' Barz";
+    const name = gym.gym_name || "Belle's n' Barz";
     return '<div class="rc-head"><div class="rc-gym">' + esc(name) + '</div>' +
         (gym.gym_legal && gym.gym_legal !== name ? '<div>' + esc(gym.gym_legal) + '</div>' : '') +
         (gym.gym_address ? '<div class="rc-addr">' + esc(gym.gym_address) + '</div>' : '') +

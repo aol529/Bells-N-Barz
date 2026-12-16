@@ -13,7 +13,7 @@
       date: '2026-08-10', author: 'Coach KA', views: 412,
       cover: '', tags: ['hypertrophy','progression','basics'],
       excerpt: "No app, gadget or trend replaces the simplest rule in the book: do a little more over time.",
-      body: "## The one rule that never expires\n\nEvery program in the Bell(e)s n' Barz system is built around one non-negotiable: **progressive overload**. Whether that's more weight, more reps, better form, or less rest — the body only changes when it's asked to do something it hasn't fully adapted to yet.\n\n### What this looks like week to week\n\n- Add reps within the prescribed range before adding load\n- Once you hit the top of the rep range for all sets, add weight and drop back to the bottom of the range\n- Track everything — the [logsheet](#) exists so you're not guessing\n\nDeloads aren't a break from this rule, they're part of it — a planned dip that lets the next block of overload actually land.",
+      body: "## The one rule that never expires\n\nEvery program in the Belle's n' Barz system is built around one non-negotiable: **progressive overload**. Whether that's more weight, more reps, better form, or less rest — the body only changes when it's asked to do something it hasn't fully adapted to yet.\n\n### What this looks like week to week\n\n- Add reps within the prescribed range before adding load\n- Once you hit the top of the rep range for all sets, add weight and drop back to the bottom of the range\n- Track everything — the [logsheet](#) exists so you're not guessing\n\nDeloads aren't a break from this rule, they're part of it — a planned dip that lets the next block of overload actually land.",
       status: 'published'
     },
     {

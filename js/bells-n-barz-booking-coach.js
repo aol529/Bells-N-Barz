@@ -2116,7 +2116,7 @@
     const U = window.BNB_USERS, u = U && U.getById(userId), me = U && U.getSelf();
     if (!u || !window.BNB_UI) return;
     const first = (u.fullName || '').split(' ')[0];
-    const body = 'Hi ' + first + ', we haven\'t seen you at Bells n Barz for a little while and wanted to check in. ' +
+    const body = 'Hi ' + first + ', we haven\'t seen you at Belle\'s n\' Barz for a little while and wanted to check in. ' +
       'Everything OK? If something\'s got in the way (time, an injury, motivation) tell us and we\'ll help you work around it. ' +
       'Hope to see you on the floor this week!' + (me ? ' — ' + (me.fullName || '').split(' ')[0] : '');
     const m = window.BNB_UI.modal('Message ' + u.fullName,

@@ -1,5 +1,5 @@
 /* =========================================================================
-   BELL(E)S N' BARZ — COACH: PROGRAM BUILDER / LIVE SESSION / WORKOUTS TO TRY
+   BELLE'S N' BARZ — COACH: PROGRAM BUILDER / LIVE SESSION / WORKOUTS TO TRY
    Loaded only on staff.html, after js/bells-n-barz-training-core.js. Uses
    the shared helpers that file puts on window.BNB_TC. Moved out of
    training-core so the main page doesn't download the coach's code.
@@ -1115,10 +1115,10 @@
       const pageW = doc.internal.pageSize.getWidth();
       let y = 40;
 
-      doc.setProperties({ title: "Bell(e)s N' Barz \u2014 " + snap.title + ' \u2014 ' + (snap.trainee || 'Session') });
+      doc.setProperties({ title: "Belle's n' Barz \u2014 " + snap.title + ' \u2014 ' + (snap.trainee || 'Session') });
 
       doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.setTextColor(...gold);
-      doc.text("BELL(E)S N' BARZ  •  LIVE SESSION LOG", 40, y);
+      doc.text("BELLE'S N' BARZ  •  LIVE SESSION LOG", 40, y);
       doc.setFontSize(20); doc.setTextColor(...ink);
       y += 26; doc.text(snap.title, 40, y);
       doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(...muted);

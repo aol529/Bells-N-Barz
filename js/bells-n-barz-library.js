@@ -1,6 +1,6 @@
 (function(){
 
-  // Library: the books that inspired Bells n Barz. A shelf, not a reader —
+  // Library: the books that inspired Belle's n' Barz. A shelf, not a reader —
   // the books are still in copyright, so each one gets its cover, why it
   // matters to us, a few takeaways in our own words, an optional short
   // quote and a link to buy it. Rows live in library_books

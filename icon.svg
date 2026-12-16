@@ -5,7 +5,7 @@
 
   <path id="arc" d="M 50.7,80 A 80,80 0 0,1 189.3,80" fill="none"/>
   <text font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="17" fill="#ece6d6" letter-spacing="0.5">
-    <textPath href="#arc" startOffset="50%" text-anchor="middle">Bell(e)s n' Barz</textPath>
+    <textPath href="#arc" startOffset="50%" text-anchor="middle">Belle's n' Barz</textPath>
   </text>
 
   <circle cx="30" cy="120" r="4" fill="#e8b923"/>

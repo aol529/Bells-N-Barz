@@ -1,5 +1,5 @@
 /* =========================================================================
-   BELL(E)S N' BARZ — MY STATS (members only)
+   BELLE'S N' BARZ — MY STATS (members only)
    Under "Your training" in the Workout tab: your own training as charts,
    the same as the Android app's My stats card.
      - Bars per week for the last 6 or 12 weeks: sessions, sets, reps or kilos

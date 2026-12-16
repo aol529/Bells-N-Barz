@@ -1,4 +1,4 @@
-// send-push: Web Push for Bells n Barz notifications.
+// send-push: Web Push for Belle's n' Barz notifications.
 // Called by the notify_push() trigger (sql/86-push-notifications.sql) for
 // every new row in public.notifications. Sends it to each device the
 // member turned alerts on for, and forgets devices that have gone away.
@@ -37,7 +37,7 @@ Deno.serve(async (req) => {
   if (error) return new Response(error.message, { status: 500 });
 
   const payload = JSON.stringify({
-    title: "Bell(e)s n' Barz",
+    title: "Belle's n' Barz",
     body: n.message,
     tag: n.type || "bnb",
     url: "./#" + (n.link_tab || ""),
@@ -111,7 +111,7 @@ async function sendToApp(n: { user_id?: string; message?: string; link_tab?: str
       headers: { Authorization: "Bearer " + access, "Content-Type": "application/json" },
       body: JSON.stringify({ message: {
         token,
-        data: { title: "Bell(e)s n' Barz", body: n.message!, type: n.type || "", link_tab: n.link_tab || "", id: n.id || "" },
+        data: { title: "Belle's n' Barz", body: n.message!, type: n.type || "", link_tab: n.link_tab || "", id: n.id || "" },
         android: { priority: "HIGH", ttl: "86400s" },
       } }),
     });

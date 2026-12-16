@@ -1,5 +1,5 @@
 /* =========================================================================
-   BELL(E)S N' BARZ — LIFT TOOLS
+   BELLE'S N' BARZ — LIFT TOOLS
    Small shared pieces for the two live loggers (Member > Live Session and
    Coach > Live Session) and the Tools tab:
      - BNB_UI.modal(): a panel in the same .t-panel style as Track's

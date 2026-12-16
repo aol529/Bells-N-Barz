@@ -1,5 +1,5 @@
 /* =========================================================================
-   BELL(E)S N' BARZ — QR CHECK-IN & MEMBERSHIP FREEZE
+   BELLE'S N' BARZ — QR CHECK-IN & MEMBERSHIP FREEZE
    - My Profile gets "My Check-in Code": a QR code of the member's id to
      show at the front desk.
    - Staff get "Scan Check-in" (Admin > Members, Coach > Dashboard): the
@@ -299,7 +299,7 @@
       lastCode = text; lastAt = now;
       const id = idFromCode(text);
       const member = isUuid(id) ? users().getById(id) : null;
-      if (!member){ out.innerHTML = '<div class="scan-result warn"><div>That isn\'t a Bells n Barz check-in code.</div></div>'; return; }
+      if (!member){ out.innerHTML = '<div class="scan-result warn"><div>That isn\'t a Belle\'s n\' Barz check-in code.</div></div>'; return; }
       handle(member);
     }
 

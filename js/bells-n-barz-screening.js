@@ -69,7 +69,7 @@
     'Strength training and exercise carry a risk of injury, including muscle strains, joint injuries and, rarely, heart problems. I take part by choice and accept these risks.',
     'The answers I have given in this screening are true and complete to the best of my knowledge. I will tell my coach straight away if my health changes, if I become pregnant, or if I feel pain, dizziness or chest discomfort while training.',
     'I will follow my coach’s instructions, use equipment as shown, and stop if I feel unwell. I understand my coach is not a doctor, and that I should get medical advice where this screening suggests it.',
-    'I release Bells n Barz and its coaches and staff from claims for injury or loss arising from my training, except where caused by their negligence.',
+    'I release Belle\'s n\' Barz and its coaches and staff from claims for injury or loss arising from my training, except where caused by their negligence.',
     'In an emergency, I agree that the gym may contact my emergency contact and arrange medical help on my behalf.'
   ];
 

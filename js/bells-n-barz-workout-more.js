@@ -1,5 +1,5 @@
 /* =========================================================================
-   BELL(E)S N' BARZ — WORKOUT MORE
+   BELLE'S N' BARZ — WORKOUT MORE
    The Live Session's lifter tools, matching the Android app (8.8):
      - Set types: tap a set's label to mark it Warm-up (W), Drop set (D)
        or To failure (F). Warm-ups don't count for records, volume,

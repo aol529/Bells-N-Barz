@@ -318,7 +318,7 @@ function switchTab(rawTab, scrollTop){
   const targetPanelId = nestedParent || ('tab-' + tab);
   const panel = document.getElementById(targetPanelId);
   if (!panel) return;
-  document.title = (TAB_TITLES[tab] || 'Training Manual') + " \u2014 Bell(e)s N' Barz";
+  document.title = (TAB_TITLES[tab] || 'Training Manual') + " \u2014 Belle's n' Barz";
   plates.forEach(x => x.classList.toggle('active', x.getAttribute('data-tab') === tab));
   if (navManualBtn) navManualBtn.classList.toggle('active', manualTabs.includes(tab));
   // The day sidebar only belongs to the Manual; Member/Coach/Admin/Inbox
@@ -2096,7 +2096,7 @@ createIntervalTimer(
     if (document.visibilityState === 'visible') return; // the pop-up covers it
     if (window.BNB_PUSH && window.BNB_PUSH.active) return; // the push (sw.js) shows it
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
-    const title = "Bell(e)s n' Barz";
+    const title = "Belle's n' Barz";
     const opts = { body: n.message, icon: 'icon.svg', tag: 'bnb-message' };
     try {
       // iOS only shows notifications through a service worker (sw.js).
@@ -2742,7 +2742,7 @@ function refreshHomeStart(){
   const homeStartText = document.getElementById('home-start-text');
   if (!homeStartBtn) return;
   const signedIn = isSignedIn();
-  homeStartBtn.innerHTML = signedIn ? 'Open my Member Area &rarr;' : 'Start at Bells n Barz &rarr;';
+  homeStartBtn.innerHTML = signedIn ? 'Open my Member Area &rarr;' : 'Start at Belle\'s n\' Barz &rarr;';
   if (homeStartText) homeStartText.textContent = signedIn
     ? 'Log today\'s session, book a class or message your coach.'
     : 'Create your account to book sessions, log your workouts and message your coach.';

@@ -1541,7 +1541,7 @@ body{margin:0;}
 /* ---- HOME: top banner ----
    Was the Moon Phase / Ekadashi banner; that moved to Member > Me >
    Fasting (.fasting-moon). The same banner look now holds the "Start at
-   Bells n Barz" button (.home-start), the one clear next step on Home. */
+   Belle's n' Barz" button (.home-start), the one clear next step on Home. */
 .home-moon-banner{background:var(--surface); border-bottom:1px solid var(--line); padding:34px 0 30px;}
 .home-moon-banner-head{margin-bottom:4px;}
 .home-moon-banner-eyebrow{font-family:'IBM Plex Mono',monospace; font-size:12px; letter-spacing:.08em;

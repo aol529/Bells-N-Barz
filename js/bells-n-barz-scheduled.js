@@ -1,5 +1,5 @@
 /* =========================================================================
-   BELL(E)S N' BARZ — SCHEDULED NOTICES (Coach > Scheduled, staff page)
+   BELLE'S N' BARZ — SCHEDULED NOTICES (Coach > Scheduled, staff page)
    Lazy-loaded (see bnbLoadModule). Staff write a message, pick who gets
    it and when (once, daily, or chosen weekdays), and can pause, edit,
    send now or delete it. The server sends them (sql/118, every 5 min):

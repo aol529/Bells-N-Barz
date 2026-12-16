@@ -5,7 +5,7 @@
 <!-- Where this page may load scripts, styles and data from (security review 2026-12-02). -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https://orurnegmjqytuxbtoqkn.supabase.co wss://orurnegmjqytuxbtoqkn.supabase.co https://www.googleapis.com https://openlibrary.org https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.googleapis.com https://fonts.gstatic.com https://open.er-api.com; frame-src 'self' blob: https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self' blob: https://cdnjs.cloudflare.com; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Shop Terms — Bell(e)s n' Barz</title>
+<title>Shop Terms — Belle's n' Barz</title>
 <link rel="icon" href="favicon.svg">
 <style>
   :root{ --bg:#121210; --surface:#1b1a17; --line:#38352c; --text:#ece6d6; --muted:#9c9587; --accent:#e8b923; }
@@ -22,9 +22,9 @@
 <body>
 <main>
 <h1>Shop Terms</h1>
-<p class="muted">Bell(e)s n' Barz shop, on the website and in the Android app. Version 2, 2 December 2026 (reserving items while you pay, the basket, and cancelling unpaid orders added).</p>
+<p class="muted">Belle's n' Barz shop, on the website and in the Android app. Version 2, 2 December 2026 (reserving items while you pay, the basket, and cancelling unpaid orders added).</p>
 
-<p>These terms apply when you order from the Bell(e)s n' Barz shop. They sit alongside your rights under Kenyan law, including the Consumer Protection Act, 2012, and nothing here takes those rights away.</p>
+<p>These terms apply when you order from the Belle's n' Barz shop. They sit alongside your rights under Kenyan law, including the Consumer Protection Act, 2012, and nothing here takes those rights away.</p>
 
 <div class="box">
 <p><b>In short:</b> some items are sold by the gym and some by independent sellers: shops we've partnered with, or one of our coaches selling their own merchandise. Every product shows who sells it. You always pay the gym, and the gym deals with the seller for you, so if anything goes wrong, come to us first.</p>
@@ -32,7 +32,7 @@
 
 <h2>1. Who sells what</h2>
 <ul>
-  <li>Every product shows its seller under <b>Sold by</b>. If it says Bell(e)s n' Barz, the gym is the seller.</li>
+  <li>Every product shows its seller under <b>Sold by</b>. If it says Belle's n' Barz, the gym is the seller.</li>
   <li>Other sellers are independent businesses, or coaches selling their own merchandise. Each has signed an agreement with the gym and agreed to its rules on quality, delivery and refunds.</li>
   <li>The seller is responsible for the product: that it's genuine, safe, as described, within its expiry date and legal to sell in Kenya. The gym checks every listing before it goes on sale, but doesn't make or test the products.</li>
 </ul>
@@ -104,7 +104,7 @@
       if (v.gym_legal === v.gym_name) v.gym_legal = '';
       document.querySelectorAll('[data-gym]').forEach(function(el){
         var k = el.getAttribute('data-gym');
-        el.textContent = v[k] || (k === 'gym_name' ? "Bell(e)s n' Barz" : '');
+        el.textContent = v[k] || (k === 'gym_name' ? "Belle's n' Barz" : '');
         if (el.hasAttribute('data-gym-href') && v[k]) el.href = el.getAttribute('data-gym-href') + v[k].replace(/\s/g, '');
       });
       document.querySelectorAll('[data-gym-wrap]').forEach(function(el){ if (!v[el.getAttribute('data-gym-wrap')]) el.remove(); });

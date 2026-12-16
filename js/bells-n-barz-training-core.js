@@ -1,6 +1,6 @@
 
 /* =========================================================================
-   BELL(E)S N' BARZ — PROGRAM DATA / ADMIN CRUD / LOGSHEET / PDF+ODT EXPORT
+   BELLE'S N' BARZ — PROGRAM DATA / ADMIN CRUD / LOGSHEET / PDF+ODT EXPORT
    ========================================================================= */
 (function(){
 
@@ -532,7 +532,7 @@
   }
 
   function buildSessionText(snap){
-    let out = "BELL(E)S N' BARZ — LIVE SESSION LOG\n";
+    let out = "BELLE'S N' BARZ — LIVE SESSION LOG\n";
     out += "===================================\n\n";
     out += `Trainee:     ${snap.trainee}\n`;
     out += `Day:         ${snap.title}\n`;
@@ -1382,7 +1382,7 @@
     box.style.display = guest ? '' : 'none';
     if (!guest) return;
     const g = loadGuestProgram();
-    document.getElementById('mls-guest-program-name').textContent = g ? g.name : "The Bells n Barz week";
+    document.getElementById('mls-guest-program-name').textContent = g ? g.name : "The Belle's n' Barz week";
   }
   function useGuestProgram(p){
     try {
@@ -1393,7 +1393,7 @@
     rerenderProgramViews();
     renderGuestTools();
     const picker = document.getElementById('mls-program-picker'); if (picker) picker.hidden = true;
-    if (window.BNB_UI) window.BNB_UI.toast((p ? p.name : "The Bells n Barz week") + ' is your program now.', 3000);
+    if (window.BNB_UI) window.BNB_UI.toast((p ? p.name : "The Belle's n' Barz week") + ' is your program now.', 3000);
   }
   async function openProgramPicker(){
     const picker = document.getElementById('mls-program-picker');
@@ -1408,7 +1408,7 @@
     const days = data => DAY_ORDER.filter(d => (data[d] || []).length).length;
     picker.innerHTML = '<div class="mls-pp-head"><b>Pick a program</b> <span class="field-hint">' + (list.length + 1) + ' to choose from. Your log and history stay as they are.</span></div>' +
       '<div class="mls-pp-list">' +
-      '<div class="mls-pp-item' + (cur ? '' : ' on') + '"><div><b>The Bells n Barz week</b><p>The Training Manual\'s own program, 6 training days.</p></div><button type="button" class="btn2" data-pp="">' + (cur ? 'Use this' : 'In use') + '</button></div>' +
+      '<div class="mls-pp-item' + (cur ? '' : ' on') + '"><div><b>The Belle\'s n\' Barz week</b><p>The Training Manual\'s own program, 6 training days.</p></div><button type="button" class="btn2" data-pp="">' + (cur ? 'Use this' : 'In use') + '</button></div>' +
       list.map((p, i) => '<div class="mls-pp-item' + (p.id === cur ? ' on' : '') + '"><div><b>' + esc(p.name) + '</b> <span class="field-hint">' + days(p.data) + ' training days</span>' +
         '<p>' + esc(String(p.description || '').slice(0, 220)) + (String(p.description || '').length > 220 ? '…' : '') + '</p></div>' +
         '<button type="button" class="btn2" data-pp="' + i + '">' + (p.id === cur ? 'In use' : 'Use this') + '</button></div>').join('') +
@@ -1463,7 +1463,7 @@
     if (!history.length){ if (window.BNB_UI) window.BNB_UI.toast('Log a workout first, then save your booklet.', 3500); return; }
     if (!window.BNB_BOOKLET) return;
     const name = owner === MLS_GUEST ? '' : (owner.name === 'You' ? '' : owner.name);
-    const blob = window.BNB_BOOKLET.epub(history, name, 'Bells n Barz');
+    const blob = window.BNB_BOOKLET.epub(history, name, 'Belle\'s n\' Barz');
     const url = URL.createObjectURL(blob), a = document.createElement('a');
     a.href = url; a.download = window.BNB_BOOKLET.fileName(history); document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
@@ -1482,7 +1482,7 @@
       let d;
       try { d = JSON.parse(reader.result); } catch(e){ d = null; }
       if (!d || d.app !== 'bells-n-barz-workout' || !Array.isArray(d.history)){
-        if (window.BNB_UI) window.BNB_UI.toast("That isn't a Bells n Barz workout backup.", 4000);
+        if (window.BNB_UI) window.BNB_UI.toast("That isn't a Belle's n' Barz workout backup.", 4000);
         return;
       }
       const have = loadGuestHistory();
@@ -1735,10 +1735,10 @@
         const pageW = doc.internal.pageSize.getWidth();
         let y = 40;
 
-        doc.setProperties({ title: "Bell(e)s N' Barz \u2014 " + snap.title + ' \u2014 ' + (snap.trainee || 'Session') });
+        doc.setProperties({ title: "Belle's n' Barz \u2014 " + snap.title + ' \u2014 ' + (snap.trainee || 'Session') });
 
         doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.setTextColor(...gold);
-        doc.text("BELL(E)S N' BARZ  •  LIVE SESSION LOG", 40, y);
+        doc.text("BELLE'S N' BARZ  •  LIVE SESSION LOG", 40, y);
         doc.setFontSize(20); doc.setTextColor(...ink);
         y += 26; doc.text(snap.title, 40, y);
         doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(...muted);

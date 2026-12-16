@@ -1,5 +1,5 @@
 /* =========================================================================
-   BELL(E)S N' BARZ — MEMBER TODAY CARD
+   BELLE'S N' BARZ — MEMBER TODAY CARD
    One card at the top of the Member page's card screen: today's workout
    from the member's program, check-in (or the check-in code), streak and
    points, and the next class or 1-on-1 they're booked into. Everything

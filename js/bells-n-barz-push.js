@@ -1,5 +1,5 @@
 /* =========================================================================
-   BELL(E)S N' BARZ — PUSH NOTIFICATIONS
+   BELLE'S N' BARZ — PUSH NOTIFICATIONS
    "Alerts on this device" in the bell menu: the browser's push address for
    this device is saved for the signed-in account (save_push_subscription,
    sql/86), and the send-push Edge Function delivers every new notification

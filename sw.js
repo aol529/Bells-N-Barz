@@ -109,7 +109,7 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
       if (clientList.some((c) => c.visibilityState === 'visible')) return;
-      return self.registration.showNotification(data.title || "Bell(e)s n' Barz", {
+      return self.registration.showNotification(data.title || "Belle's n' Barz", {
         body: data.body || '',
         icon: 'icon-192.png',
         badge: 'icon-192.png',

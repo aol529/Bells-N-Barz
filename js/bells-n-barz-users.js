@@ -710,7 +710,7 @@
     return new Promise(resolve => {
       let done = false;
       const m = window.BNB_UI.modal('Two-step sign-in',
-        '<p>Open your authenticator app and enter the 6-digit code for Bells n Barz.</p>' +
+        '<p>Open your authenticator app and enter the 6-digit code for Belle\'s n\' Barz.</p>' +
         '<div class="field"><label for="tsv-code">Code</label><input id="tsv-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" style="font-size:22px; letter-spacing:.3em; text-align:center;"></div>' +
         '<div class="field-hint" id="tsv-msg" role="alert"></div>' +
         '<button type="button" class="btn2 primary" id="tsv-go">Continue</button>' +
@@ -1820,7 +1820,7 @@
     // Clear any half-finished set-up first.
     const { data: lf } = await bnbClient.auth.mfa.listFactors();
     for (const f of ((lf && lf.all) || []).filter(f => f.status !== 'verified')) await bnbClient.auth.mfa.unenroll({ factorId: f.id }).catch(()=>{});
-    const { data, error } = await bnbClient.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Bells n Barz ' + new Date().toISOString().slice(0, 10) });
+    const { data, error } = await bnbClient.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Belle\'s n\' Barz ' + new Date().toISOString().slice(0, 10) });
     if (error){ showToast(error.message || 'Two-step sign-in isn\'t available right now.'); return; }
     const m = window.BNB_UI.modal('Turn on two-step sign-in',
       '<ol class="tsv-steps"><li>Install an authenticator app if you don\'t have one: Google Authenticator, Microsoft Authenticator or Authy.</li>' +

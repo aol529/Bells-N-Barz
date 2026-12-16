@@ -1,5 +1,5 @@
 /* =========================================================================
-   BELL(E)S N' BARZ — WORKOUT FEED + KUDOS (sql/151-workout-feed-badges.sql)
+   BELLE'S N' BARZ — WORKOUT FEED + KUDOS (sql/151-workout-feed-badges.sql)
    Lazy-loaded for Member > Feed. Strava-style cards for every finished
    workout in the gym over the last 30 days: who, when, a "Morning workout"
    title, then three big numbers (sets, volume, time, or exercises when no

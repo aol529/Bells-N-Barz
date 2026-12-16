@@ -1,5 +1,5 @@
 /* =========================================================================
-   BELL(E)S N' BARZ — LEADERBOARD, CHALLENGES & PROGRESS PHOTOS
+   BELLE'S N' BARZ — LEADERBOARD, CHALLENGES & PROGRESS PHOTOS
    Lazy-loaded (see bnbLoadModule) for Member > Leaderboard and Me > Photos.
    - Leaderboard (sql/84): this month's or last month's most check-ins,
      logged sessions or points, from leaderboard() — first name + initial

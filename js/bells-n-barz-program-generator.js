@@ -1,5 +1,5 @@
 /* =========================================================================
-   BELL(E)S N' BARZ — BUILD A PROGRAM (Coach > Programs)
+   BELLE'S N' BARZ — BUILD A PROGRAM (Coach > Programs)
    Makes a program in the Training Manual's own format from what a client
    has to train with: pick the equipment, days a week, goal and session
    length, and it lays out each day as

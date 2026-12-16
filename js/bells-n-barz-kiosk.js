@@ -1,5 +1,5 @@
 /* =========================================================================
-   BELL(E)S N' BARZ — FRONT DOOR KIOSK (kiosk.html, sql/87)
+   BELLE'S N' BARZ — FRONT DOOR KIOSK (kiosk.html, sql/87)
    A tablet at the door. Members check in by:
    - scanning the QR code with their phone (a fresh code every 30 seconds;
      the app sends it to qr_checkin() and this screen picks the result up

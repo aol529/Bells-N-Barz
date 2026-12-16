@@ -1,5 +1,5 @@
 /* =========================================================================
-   BELL(E)S N' BARZ — PARKING (Admin > Parking, sql/88)
+   BELLE'S N' BARZ — PARKING (Admin > Parking, sql/88)
    - Car In: the guard types the plate as the car arrives.
    - Car Out: the desk finds the car (type the plate or tap it in the
      Parked Now list), sees the fee (per started hour) and the paybill

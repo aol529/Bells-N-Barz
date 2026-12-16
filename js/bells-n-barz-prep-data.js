@@ -752,7 +752,7 @@ window.BNB_PREP_DATA = {
       "region": "",
       "drills": [
        {
-        "name": "Complete Bell(e)s n' Barz Joint Mobility Sequence"
+        "name": "Complete Belle's n' Barz Joint Mobility Sequence"
        }
       ]
      }
@@ -802,7 +802,7 @@ window.BNB_PREP_DATA = {
   "Broad Jumps",
   "Cat-Cow",
   "Clap Push-ups",
-  "Complete Bell(e)s n' Barz Joint Mobility Sequence",
+  "Complete Belle's n' Barz Joint Mobility Sequence",
   "Crab Walk",
   "Crawling Pattern rotation",
   "Dead Bug",
