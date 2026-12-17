@@ -75,5 +75,5 @@
     toast('Gym details saved.');
   }
 
-  window.bnbGymDetailsOnTabShown = function(){ render(); load(); };
+  window.bnbGymDetailsOnTabShown = function(){ render(); load(); window.BNB_DIRECTORY?.review(); };
 })();

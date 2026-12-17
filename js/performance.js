@@ -123,8 +123,9 @@
     show('Choose a workout',tc.DAY_ORDER.map(d=>'<button class="wf-option" data-pick="'+d+'"><b>'+names[d]+' · '+esc(homeTitle(d))+'</b><small>'+esc(homeDose(d))+'</small></button>').join(''));
     all('[data-pick]',body).forEach(el=>el.onclick=()=>begin(el.dataset.pick));
   };
-  // Our own gym's Visit section (ChatGPT's outside-gyms directory was left out).
-  $('wf-gym').onclick=()=>$('wf-visit').scrollIntoView({behavior:'smooth',block:'start'});
+  for(const kind of ['trainer','gym']){
+    $('wf-'+kind).onclick=()=>window.BNB_DIRECTORY.open(kind,{show,modal,body,who});
+  }
   $('wf-personal').onclick=()=>{
     show('Personalise today',`<form id="wf-choices">
       <label>Goal<select name="goal"><option value="muscle">Build muscle</option><option value="strength">Strength</option><option value="fitness">General fitness</option></select></label>

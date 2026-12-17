@@ -1,8 +1,8 @@
 /* Keep stable storage keys when a coach changes the order of a day. */
 (()=>{
-  const defaults=['pulse','mobilize','core','activate','potentiate'];   // the manual's order
+  const defaults=['pulse','activate','mobilize','core','potentiate'];
   const legacy=['pulse','mobilize','core','activate','potentiate'];
-  const names={pulse:'Pulse',activate:'Activate',mobilize:'Mobilize',core:'Core',potentiate:'Potentiate'};
+  const names={pulse:'Raise',activate:'Activate',mobilize:'Mobilise',core:'Core',potentiate:'Potentiate'};
   function normalize(order,available=defaults){
     const requested=Array.isArray(order)?order:[];
     return [...new Set([...requested,...defaults])].filter(k=>defaults.includes(k)&&available.includes(k));
@@ -27,7 +27,7 @@
     status.setAttribute('role','status');
     box.append(list);
     const reset=document.createElement('button');
-    reset.type='button';reset.className='btn2';reset.textContent='Reset this day to the manual order';
+    reset.type='button';reset.className='btn2';reset.textContent='Reset this day to Extended RAMP';
     box.append(reset,status);
     function update(next){
       if(!commit(next)){status.textContent='Wait for the programme to load.';return false}
