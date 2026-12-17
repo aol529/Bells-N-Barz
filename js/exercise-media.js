@@ -61,7 +61,7 @@
     const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
     const onMotion=()=>{if(reduced.matches&&stage.dataset.mode==='Animation')show('Stills')};
     reduced.addEventListener?.('change',onMotion);
-    show(reduced.matches&&media.photos.length?'Stills':modes[0]);
+    show((reduced.matches||globalThis.document?.documentElement?.classList?.contains('ps-still'))&&media.photos.length?'Stills':modes[0]);
     return ()=>{stop();reduced.removeEventListener?.('change',onMotion);stage.replaceChildren()};
   }
   window.BNB_MEDIA={mediaFor,mount};

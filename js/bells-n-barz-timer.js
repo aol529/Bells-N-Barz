@@ -11,6 +11,9 @@
   const KEY = 'bnb-gym-timer';
   const PRESETS = [
     { name: 'Tabata',     prepare: 10, work: 20,  rest: 10, cycles: 8,  sets: 1, setRest: 0,  cooldown: 0 },
+    { name: 'Kettlebell swings', prepare: 10, work:20, rest:10, cycles:8, sets:5, setRest:60, cooldown:0 },
+    { name: 'HIIT rower', prepare:10, work:180, rest:60, cycles:4, sets:1, setRest:0, cooldown:0 },
+    { name: 'AMRAP', prepare:10, work:600, rest:0, cycles:1, sets:1, setRest:0, cooldown:0 },
     { name: 'EMOM',       prepare: 10, work: 60,  rest: 0,  cycles: 10, sets: 1, setRest: 0,  cooldown: 0 },
     { name: '30/30',      prepare: 10, work: 30,  rest: 30, cycles: 10, sets: 1, setRest: 0,  cooldown: 0 },
     { name: '40/20',      prepare: 10, work: 40,  rest: 20, cycles: 8,  sets: 1, setRest: 0,  cooldown: 0 },

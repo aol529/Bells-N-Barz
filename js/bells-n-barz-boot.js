@@ -154,6 +154,8 @@ function bnbLoadModule(key){
     script.onerror = () => reject(new Error('Failed to load ' + mod.file));
     document.body.appendChild(script);
   }));
+  // A failed offline request must not block the next attempt after reconnect.
+  promise.catch(()=>{if(BNB_MODULE_PROMISES[key]===promise)delete BNB_MODULE_PROMISES[key]});
   BNB_MODULE_PROMISES[key] = promise;
   return promise;
 }

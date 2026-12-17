@@ -59,6 +59,7 @@
   // The seasonal theme is a display-only override for today's visit — it
   // never overwrites the member's saved preference, so it quietly goes back
   // to normal the day after without them having to switch back manually.
+  window.BnbThemes={names:THEMES.slice(),current:currentTheme,choose:name=>{if(THEMES.includes(name))applyTheme(name)}};
   const special = specialThemeForToday();
   applyTheme(special || currentTheme(), /* persist */ !special);
 
@@ -1798,7 +1799,7 @@ function createIntervalTimer(ids, getConfig, opts){
     for (let s = 1; s <= cfg.sets; s++){
       for (let c = 1; c <= cfg.cycles; c++){
         seq.push({type:'work', duration:cfg.work, cycle:c, set:s});
-        seq.push({type:'rest', duration:cfg.rest, cycle:c, set:s});
+        if(cfg.rest>0&&(!cfg.between||c<cfg.cycles))seq.push({type:'rest', duration:cfg.rest, cycle:c, set:s});
       }
       if (s < cfg.sets && cfg.restBetweenSets > 0){
         seq.push({type:'restSet', duration:cfg.restBetweenSets, cycle:cfg.cycles, set:s});
@@ -1810,10 +1811,7 @@ function createIntervalTimer(ids, getConfig, opts){
   }
 
   function totalSeconds(cfg){
-    return cfg.prep
-      + cfg.sets * cfg.cycles * (cfg.work + cfg.rest)
-      + Math.max(0, cfg.sets - 1) * cfg.restBetweenSets
-      + cfg.cooldown;
+    return buildSequence(cfg).reduce((n,p)=>n+p.duration,0);
   }
 
   function updateTotalLabel(){
@@ -1859,16 +1857,16 @@ function createIntervalTimer(ids, getConfig, opts){
   }
 
   function advancePhase(){
-    seqIndex++;
+    let overrun=-remaining;
+    while(++seqIndex<sequence.length-1&&overrun>=sequence[seqIndex].duration)overrun-=sequence[seqIndex].duration;
     const phase = sequence[seqIndex];
     if (!phase) { finish(); return; }
-    remaining = phase.duration;
+    remaining = Math.max(0,phase.duration-overrun);
     if (phase.type === 'work') playTone(1046, 0.15);
     else if (phase.type === 'rest' || phase.type === 'restSet') playTone(660, 0.15);
     else if (phase.type === 'cooldown') playTone(523, 0.2);
     else if (phase.type === 'done') { playTone(1568, 0.35); render(); finish(); return; }
     render();
-    lastTs = null;
     rafId = requestAnimationFrame(tick);
   }
 
@@ -1964,6 +1962,7 @@ createIntervalTimer(
       return Math.max(min, Math.min(max, v));
     };
     return {
+      between: document.getElementById("tt-between").checked,
       prep: clamp(fieldEls.prep.value, 0, 3600, 10),
       work: clamp(fieldEls.work.value, 1, 3600, 30),
       rest: clamp(fieldEls.rest.value, 0, 3600, 15),
@@ -1977,16 +1976,26 @@ createIntervalTimer(
   const customTimer = createIntervalTimer(
     {card:'custom-card', phase:'custom-phase', clock:'custom-clock', round:'custom-round', progress:'custom-progress', total:'custom-total', start:'custom-start', pause:'custom-pause', reset:'custom-reset'},
     readConfig,
-    {lockInputs: (locked) => { for (const k in fieldEls) fieldEls[k].disabled = locked; }}
+    {lockInputs: (locked) => { for (const k in fieldEls) fieldEls[k].disabled = locked; document.getElementById("tt-between").disabled=locked; }}
   );
 
-  for (const k in fieldEls) {
-    fieldEls[k].addEventListener('input', () => {
-      customTimer.updateTotalLabel();
-      customTimer.reset();
-    });
+  const rule=document.getElementById('tt-between');
+  function edited(){
+    document.getElementById('tt-label').textContent='Custom Timer';
+    document.getElementById('tt-description').textContent='Your custom intervals';
+    customTimer.updateTotalLabel();customTimer.reset();
   }
-
+  rule.onchange=edited;
+  for(const input of Object.values(fieldEls))input.addEventListener('input',edited);
+  window.loadTrainingPreset=p=>{
+    if(fieldEls.work.disabled&&!confirm('Replace the current interval session?'))return;
+    for(const k in fieldEls)fieldEls[k].value=p[k];
+    rule.checked=p.between;
+    customTimer.reset();customTimer.updateTotalLabel();
+    document.getElementById('tt-label').textContent=p.name;
+    document.getElementById('tt-description').textContent=p.description;
+    document.getElementById('custom-card').scrollIntoView({block:'center'});
+  };
   // "Load into Custom" preset buttons on the Training Formats cards below
   const dataAttrMap = {
     prep:'prep', work:'work', rest:'rest', cycles:'cycles',
@@ -1996,6 +2005,10 @@ createIntervalTimer(
     const btn = card.querySelector('.format-load-btn');
     if (!btn) return;
     btn.addEventListener('click', () => {
+      if(fieldEls.work.disabled&&!confirm('Replace the current interval session?'))return;
+      rule.checked=false;
+      document.getElementById('tt-label').textContent=card.querySelector('h4').textContent;
+      document.getElementById('tt-description').textContent=card.querySelector('.spec').textContent;
       for (const k in fieldEls) {
         const attrVal = card.getAttribute('data-' + dataAttrMap[k]);
         if (attrVal !== null) fieldEls[k].value = attrVal;
@@ -2705,10 +2718,13 @@ function showToolsPage(page){
   document.querySelectorAll('#tab-tools .tools-page').forEach(el => { el.style.display = el.id === 'tools-page-' + page ? 'block' : 'none'; });
   const panel = document.getElementById('tab-tools');
   if (panel) panel.classList.add('tools-page-mode');
+  if(page==='timers')window.TrainingTools?.refresh();
+  window.BnbPages?.track('tools:'+page);
 }
 function showToolsCards(){
   const panel = document.getElementById('tab-tools');
   if (panel) panel.classList.remove('tools-page-mode');
+  if(panel?.classList.contains('active'))window.BnbPages?.track('tools');
   document.querySelectorAll('#tools-page-tabs [data-tools-page]').forEach(b => b.classList.remove('active'));
 }
 window.bnbShowToolsPage = showToolsPage;

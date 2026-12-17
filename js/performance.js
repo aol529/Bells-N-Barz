@@ -57,13 +57,15 @@
     if(k==='review'){
       document.body.dataset.peView=k;
       stats();
-      setTimeout(()=>$('pe-review').scrollIntoView({block:'start'}),360);
+      window.BnbPages?.track('session:review');
+      setTimeout(()=>{if(document.body.dataset.peView==='review'&&$('site-gym').classList.contains('active'))$('pe-review').scrollIntoView({block:'start'})},360);
     }
     syncDock();
   }
   document.addEventListener('click',e=>{
     const b=e.target.closest('[data-pe]');if(b)go(b.dataset.pe);
   });
+  $('release-profile').onclick=()=>$('account-profile-btn').click();
   $('pe-login').onclick=()=>window.bnbEnterGym('login');
   function preview(day){
     if(!tc)return;
@@ -89,6 +91,8 @@
   function paintHome(){
     if(!tc)return;
     const d=today();
+    $('release-profile').hidden=!who();
+    $('pe-login').hidden=!!who();
     $('wf-date').textContent=names[d]+' / Today’s workout';
     $('wf-title').textContent=homeTitle(d);$('wf-dose').textContent=homeDose(d);
     $('wf-start').textContent=lifts(d).length?'▶ Start workout':'▶ Start recovery';
@@ -134,6 +138,7 @@
       <fieldset><legend>Available equipment · leave blank for bodyweight</legend>
       ${[['db','Dumbbells'],['bench','Bench'],['bb','Barbell'],['cable','Machines'],['bar','Pull-up bar']].map(([k,l])=>'<label><input type="checkbox" name="equipment" value="'+k+'"> '+l+'</label>').join('')}</fieldset>
       <button class="pe-primary">Preview session</button></form><div id="wf-result" aria-live="polite"></div>`);
+    window.BnbSettings?.fill($('wf-choices'));
     $('wf-choices').onsubmit=async e=>{
       e.preventDefault();const form=e.currentTarget, data=new FormData(form),result=$('wf-result');
       result.textContent='Building your workout…';

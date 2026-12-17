@@ -110,7 +110,6 @@
   <h1 id="wf-title">Train today</h1>
   <p id="wf-dose"></p>
   <div class="pe-actions"><button class="pe-primary" id="wf-start">▶ Start workout</button><button id="wf-browse">Browse workouts</button></div>
-  <div class="pe-actions wf-links"><button data-open-exercises>Exercise library</button><button id="wf-personal">Personalise</button><button id="wf-build">Programme builder</button><button data-site-jump="shop">Shop</button><button data-pe="feed">Community</button><button id="pe-login">Member sign in ↗</button></div>
   <small id="wf-note">No account needed. Guest workouts stay in this browser.</small>
  </div>
 </div>
@@ -119,6 +118,10 @@
  <button id="wf-trainer"><span>Find a trainer</span><small>Coaching &amp; bookings</small></button>
  <button id="wf-gym"><span>Find a gym</span><small>Hours, location &amp; membership</small></button>
  <button data-recovery><span>Recovery</span><small>Check-in &amp; routines</small></button>
+</nav>
+<nav class="pe-wrap wf-links" aria-label="Workout tools and account">
+ <button data-training-tools>Training tools</button><button data-open-exercises>Exercise library</button><button id="wf-personal">Personalise today</button><button id="wf-build">Programme builder</button>
+ <button data-site-jump="shop">Shop</button><button data-pe="feed">Community</button><button data-settings>Settings</button><button id="pe-login">Member sign in ↗</button><button id="release-profile" hidden>My profile →</button>
 </nav>
 <dialog id="wf-modal" aria-labelledby="wf-heading">
  <form method="dialog"><button aria-label="Close" class="wf-close">×</button></form>
@@ -683,6 +686,7 @@
   </button>
   <div class="account-menu-dropdown" id="account-menu-dropdown">
     <button type="button" id="account-profile-btn">My Profile</button>
+    <button type="button" data-settings>Settings</button>
     <button type="button" id="account-logout-btn">Log Out</button>
   </div>
 </div>
@@ -2541,7 +2545,7 @@
   </div>
   <div id="mls-prep"></div>
   <div class="cs-mode-row" id="mls-mode-row">
-    <button type="button" class="btn2 small" data-open-exercises>Exercise library</button><span class="cs-mode-label">Log:</span>
+    <button type="button" class="btn2 small" data-training-tools>Timers &amp; lifting</button><button type="button" class="btn2 small" data-open-exercises>Exercise library</button><span class="cs-mode-label">Log:</span>
     <button class="cs-mode-btn active" id="mls-mode-program" type="button">Day's Program</button>
     <button class="cs-mode-btn" id="mls-mode-freeform" type="button">Freeform</button>
   </div>
@@ -2805,14 +2809,31 @@
 <div class="day-head"><h2>Tools</h2><span class="day-sub">Free for everyone, no account needed</span></div>
 <button class="tools-back-btn" id="tools-back-btn" type="button">&larr; Back to Tools</button>
 <div class="sched-sub" id="tools-page-tabs">
-<button data-tools-page="timers" type="button"><span class="plate-title">Timers</span><span class="plate-desc">Tabata clock and a custom interval timer</span></button>
+<button data-tools-page="timers" type="button"><span class="plate-title">Timers &amp; lifting</span><span class="plate-desc">Intervals, stopwatch, rest and strength tracking</span></button>
 <button data-tools-page="challenges" type="button"><span class="plate-title">Challenges</span><span class="plate-desc">Themed workouts built around a beat</span></button>
 <button data-tools-page="body" type="button"><span class="plate-title">Body Calculators</span><span class="plate-desc">BMI, body fat % and waist measures</span></button>
 <button data-tools-page="calories" type="button"><span class="plate-title">Calories &amp; Macros</span><span class="plate-desc">Daily calorie needs and macro split</span></button>
 <button data-open-plates type="button"><span class="plate-title">Plate Calculator</span><span class="plate-desc">What to load on each side of the bar</span></button>
 </div>
 <div class="tools-page" id="tools-page-timers">
-<div class="day-focus">A ready-made Tabata clock, plus a fully editable interval timer for anything else</div>
+<div id="tt-nav" class="pe-actions"><button data-tt="intervals" aria-pressed="true">Intervals</button><button data-tt="clock">Stopwatch &amp; countdown</button><button data-tt="strength">Strength &amp; rest</button><a href="timer.html" target="_blank" rel="noopener">Full-screen timer ↗</a></div>
+<div id="tt-clock" class="tt-panel" hidden>
+<div class="tt-fields"><label>Mode<select id="tt-mode"><option>Stopwatch</option><option>Countdown</option><option>AMRAP</option></select></label>
+<label id="tt-limit" hidden>Duration (seconds)<input id="tt-duration" type="number" min="1" max="86400" step="1" value="600"></label></div>
+<div id="tt-time" role="timer">00:00.0</div><p id="tt-state" role="status">Ready</p>
+<div class="pe-actions"><button id="tt-run">Start</button><button id="tt-lap" disabled>Lap</button><button id="tt-reset">Reset</button></div>
+<ol id="tt-splits"></ol></div>
+<div id="tt-strength" hidden>
+<section class="tt-panel"><h3>One-rep max estimate</h3><div class="tt-fields">
+<label>Weight<input type="number" id="tt-load" min="0.01" step="any" placeholder="Weight lifted"></label><label>Unit<select id="tt-unit"><option>kg</option><option>lb</option></select></label>
+<label>Reps (1–12)<input type="number" id="tt-reps" min="1" max="12" value="5"></label></div>
+<p id="tt-estimate" role="status"></p><button class="btn2" data-open-plates>Plate calculator</button></section>
+<section class="tt-panel"><h3>Progressive overload</h3><div class="tt-fields"><label>Exercise<select id="tt-lift"></select></label>
+<label>Minimum reps<input id="tt-min" type="number" min="1" max="99" value="8"></label><label>Maximum reps<input id="tt-max" type="number" min="1" max="99" value="12"></label></div><div id="tt-trend"></div></section>
+<section class="tt-panel"><h3>Automatic rest</h3><div id="tt-rest"></div><p>Programme rest times take priority over the default. Paired exercises wait until the end of the round.</p></section></div>
+<div id="tt-intervals">
+<div id="tt-presets" class="pe-actions"><button data-preset="swings">Kettlebell swings</button><button data-preset="row">HIIT rower</button><button data-preset="emom">EMOM</button><button data-preset="hiit">HIIT</button><button data-preset="tabata">Tabata</button></div>
+<p id="tt-description" role="status">Choose a preset to load the editable timer below.</p>
 <div class="timer-grid">
 <div class="timer-card" data-phase="idle" id="tabata-card">
 <div class="timer-meta">
@@ -2832,7 +2853,7 @@
 </div>
 <div class="timer-card" data-phase="idle" id="custom-card">
 <div class="timer-meta">
-<span class="timer-name">Custom Timer</span>
+<span class="timer-name" id="tt-label">Custom Timer</span>
 <span class="timer-total mono" id="custom-total">4:40 total</span>
 </div>
 <div class="timer-fields">
@@ -2844,7 +2865,7 @@
 <label>Rest btwn sets (s)<input id="custom-restsets" max="3600" min="0" type="number" value="0"/></label>
 <label>Cool down (s)<input id="custom-cooldown" max="3600" min="0" type="number" value="0"/></label>
 </div>
-<div class="timer-phase" id="custom-phase">GET READY</div>
+<label class="tt-rule"><input type="checkbox" id="tt-between"> Short rests only between rounds within a set</label><div class="timer-phase" id="custom-phase">GET READY</div>
 <div class="timer-clock mono" id="custom-clock">0:10</div>
 <div class="timer-round mono" id="custom-round">Round 0 / 6</div>
 <div class="timer-progress"><div class="timer-progress-bar" id="custom-progress"></div></div>
@@ -2881,14 +2902,15 @@
 <button class="format-load-btn" type="button">Load into Custom</button>
 </div>
 </div>
-<div class="format-card" data-cooldown="0" data-cycles="10" data-fmt="emom" data-prep="10" data-rest="20" data-restsets="0" data-sets="1" data-work="40">
+<div class="format-card" data-cooldown="0" data-cycles="10" data-fmt="emom" data-prep="10" data-rest="0" data-restsets="0" data-sets="1" data-work="60">
 <div class="format-tag">FORMAT</div>
 <h4>EMOM</h4>
 <p>"Every Minute On the Minute" — a fixed number of reps performed at the start of each 60-second window, then whatever time is left over is rest. The faster the reps get done, the more rest that round; the interval length never changes.</p>
-<p class="format-note">The timer's Work/Rest split can only approximate this: set Work to a target rep-cap time and Rest to whatever's left in the minute (e.g. 40/20). True EMOM rest is self-paced, not fixed.</p>
+<p class="format-note">Each minute starts a new round. Rest for the remainder after completing your reps.</p>
 <div class="format-setup">
-<span class="spec">10s prep · 40/20 · ×10</span>
+<span class="spec">10s prep · 10 one-minute rounds</span>
 <button class="format-load-btn" type="button">Load into Custom</button>
+</div>
 </div>
 </div>
 </div>
@@ -3177,7 +3199,7 @@
 <script src="js/bells-n-barz-checkin.js?v=__BUILD__"></script>
 <script src="js/bells-n-barz-parking.js?v=__BUILD__"></script>
 <script src="js/bells-n-barz-training-core.js?v=__BUILD__"></script>
-<script src="js/exercise-browser.js?v=__BUILD__"></script>
+<script src="js/personal-settings.js?v=__BUILD__"></script><script src="js/training-tools.js?v=__BUILD__"></script><script src="js/exercise-browser.js?v=__BUILD__"></script>
 <script src="js/bells-n-barz-today.js?v=__BUILD__"></script>
 <script src="js/bells-n-barz-push.js?v=__BUILD__"></script>
 

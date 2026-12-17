@@ -62,11 +62,36 @@
  <div id="ex-index"><div class="ex-filters"><input type="search" id="ex-search" placeholder="Search exercises or muscles" aria-label="Search exercises or muscles">
  <select id="ex-group" aria-label="Muscle group"><option value="">All muscle groups</option></select><select id="ex-gear" aria-label="Equipment"><option value="">All equipment</option></select>
  <button id="ex-starred" aria-pressed="false">★ Favourites</button><button id="ex-reset">Clear</button></div>
- <p id="ex-count" aria-live="polite"></p><div id="ex-grid"></div></div><div id="ex-detail" hidden></div><p id="ex-msg" role="status"></p>`;
+ <details class="offline-pack"><summary>Offline lessons</summary><p>Save the site and 51 illustrated lessons on this device (about 13 MB of media). Coach links still need internet.</p><button id="ex-save">Save for offline use</button> <button id="ex-remove">Remove saved lessons</button><p role="status" id="ex-offline"></p></details><p id="ex-count" aria-live="polite"></p><div id="ex-grid"></div></div><div id="ex-detail" hidden></div><p id="ex-msg" role="status"></p>`;
  const $=id=>dlg.querySelector('#ex-'+id);
  for(const [id,map] of [['group',groups],['gear',gear]])for(const k of Object.keys(map).sort())$(id).add(new Option(k,k));
  let stars=new Set(),member='',dispose,trail=[],scroll=0,bests=new Map();
  const plus=window.BNB_PLUS;
+ const pack='bnb-lessons-v1';
+ async function savePack(remove){
+   const info=$('offline');
+   if(!window.caches||!navigator.serviceWorker){info.textContent='Use HTTPS or localhost to enable offline lessons.';return}
+   if(remove&&!confirm('Remove offline copies of the illustrated lessons from this browser?'))return;
+   $('save').disabled=$('remove').disabled=true;
+   try{
+     if(remove){await caches.delete(pack);info.textContent='Offline lesson copies removed.';return}
+     info.textContent='Preparing site files…';
+     if(!await window.bnbPrepareOffline?.())throw Error('Site unavailable');
+     const cache=await caches.open(pack);
+     const queue=[...new Set(all.flatMap(g=>[g.clip,...g.images]))],total=queue.length;
+     let n=0;
+     for(const file of queue){
+       const response=await fetch(file,{cache:'reload'});
+       if(response.status!==200||!(/^(video|image)\//.test(response.headers.get('content-type')||'')))throw Error('Missing media');
+       await cache.put(file,response);
+       info.textContent='Saving media · '+(++n)+' / '+total;
+     }
+     info.textContent='Saved 51 illustrated lessons for offline use.';
+   }catch{info.textContent='Could not finish. Check your connection and available storage, then retry.'}
+   finally{$('save').disabled=$('remove').disabled=false}
+ }
+ $('save').onclick=()=>savePack(false);
+ $('remove').onclick=()=>savePack(true);
  function updateRecords(){
    if(!dlg.open||member!==owner())return;
    bests=records(window.BNB_TRAINING?.history()||[],member,window.BNB_TC.localIsoDate(),plus.guideKey);

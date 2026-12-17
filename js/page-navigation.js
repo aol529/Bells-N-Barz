@@ -39,7 +39,9 @@
      window.switchSite(site);
      if(site==='gym'&&sub){
        const [main,section]=sub.split(':');
-       window.switchTab(main);
+       if(main==='session'&&section==='review')document.querySelector('#site-home [data-pe="review"]')?.click();
+       else window.switchTab(main);
+       if(section&&main==='tools')document.querySelector('[data-tools-page="'+section+'"]')?.click();
        if(section&&['me','coach'].includes(main)){
          const buttons=document.querySelectorAll('#'+main+'-section-switch button');
          Array.from(buttons).find(b=>b.getAttribute('data-'+main+'-section')===section)?.click();

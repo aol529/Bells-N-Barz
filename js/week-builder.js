@@ -64,6 +64,7 @@
     <details><summary>Progressive overload</summary><p>For numeric rep ranges, the last logged session for each exercise sets the next optional rep target. All planned working sets must reach the lower bound. At the upper bound, review your load. Timed exercises and warm-ups are excluded. No load is changed automatically.</p></details>
    </div>`);
    const $=id=>body.querySelector('#wb-'+id),stage=$('stage'),form=$('gen').querySelector('form');
+   window.BnbSettings?.fill(form);
    const history=window.BNB_TRAINING.history()||[];
    const fresh=()=>({name:'',sets:3,reps:'8–10',rest:'60 sec'});
    const note=t=>$('note').textContent=t;

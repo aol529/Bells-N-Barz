@@ -56,43 +56,49 @@
   }
 
   /* ---------------- WARM THE CACHE ---------------- */
-  // The three pages, every script and stylesheet they load, and every lazy
-  // module. Fetched through sw.js, which keeps a copy of each.
-  const PAGES = ['./', 'staff.html', 'kiosk.html', 'timer.html'];
-  function controlled(){
-    if (navigator.serviceWorker.controller) return Promise.resolve();
-    return new Promise(r => navigator.serviceWorker.addEventListener('controllerchange', r, { once: true }));
+  const PAGES=['./','index.html','staff.html','kiosk.html','timer.html','privacy.html','shop-terms.html'];
+  const marker='bnb-offline-warm';
+  let pending;
+  function prepare(){
+    if(!hasSW||!window.caches||!navigator.onLine)return Promise.resolve(false);
+    if(!pending)pending=warm().catch(()=>false).finally(()=>pending=null);
+    return pending;
   }
   async function warm(){
-    if (!hasSW || !navigator.onLine) return;
-    if (navigator.connection && navigator.connection.saveData) return;
-    const build = BUILD;
-    let done = '';
-    try { done = localStorage.getItem('bnb-offline-warm') || ''; } catch(e){}
-    if (done === build) return;
-    try {
-      await navigator.serviceWorker.ready;
-      await controlled();
-      const files = new Set(['img/performance.jpg','img/logo-header.png','img/backdrops/plates-wide.jpg'].map(f=>new URL(f,location.href).href));
-      for (const p of PAGES){
-        const html = await (await fetch(p, { cache: 'no-cache' })).text();
-        const doc = new DOMParser().parseFromString(html, 'text/html');
-        doc.querySelectorAll('script[src], link[rel="stylesheet"][href], link[rel="icon"][href], link[rel="manifest"][href]').forEach(el => {
-          const u = el.getAttribute('src') || el.getAttribute('href');
-          files.add(new URL(u.replace('__BUILD__', build), new URL(p, location.href)).href);
-        });
-      }
-      // The lazy modules, listed in bells-n-barz-boot.js (read from the file
-      // itself, since kiosk.html doesn't load it).
-      const boot = await (await fetch('js/bells-n-barz-boot.js?v=' + build)).text();
-      for (const m of boot.matchAll(/file:\s*'(js\/[^']+\.js)'/g)) files.add(new URL(m[1] + '?v=' + build, location.href).href);
-      for (const f of files){
-        const cross = new URL(f).origin !== location.origin;
-        // Libraries are saved readable (cors), so scripts with integrity checks can use them offline.
-        await fetch(f, cross ? { mode: 'cors', credentials: 'omit' } : {}).catch(() => cross ? fetch(f, { mode: 'no-cors' }).catch(() => {}) : null);
-      }
-      localStorage.setItem('bnb-offline-warm', build);
-    } catch(e){ /* try again on the next visit */ }
+    await navigator.serviceWorker.ready;
+    if(!navigator.serviceWorker.controller)await new Promise(resolve=>navigator.serviceWorker.addEventListener('controllerchange',resolve,{once:true}));
+    const site=await caches.open('bnb-site-v2'),lib=await caches.open('bnb-lib-v1');
+    const absolute=f=>new URL(f,location.href).href;
+    const files=new Set(['img/performance.jpg','img/logo-header.png','img/backdrops/plates-wide.jpg','icon-192.png','icon-512.png'].map(absolute));
+    async function checked(f){
+      const url=new URL(f,location.href),local=url.origin===location.origin;
+      const res=await fetch(url.href,local?{cache:'no-cache'}:{mode:'cors',credentials:'omit'});
+      if(!res.ok)throw Error('Asset unavailable');
+      const saved=await (local?site:lib).match(local?url.origin+url.pathname:url.href);
+      if(!saved?.ok)throw Error('Storage unavailable');
+      return res;
+    }
+    for(const page of PAGES){
+      const html=await (await checked(page)).text();
+      const doc=new DOMParser().parseFromString(html,'text/html');
+      doc.querySelectorAll('script[src],link[rel="stylesheet"][href],link[rel="icon"][href],link[rel="manifest"][href]').forEach(el=>{
+        const url=new URL(el.getAttribute('src')||el.getAttribute('href'),absolute(page));
+        if(url.origin===location.origin||url.hostname==='cdn.jsdelivr.net')files.add(url.href);
+      });
+    }
+    const boot=await (await checked('js/bells-n-barz-boot.js?v='+BUILD)).text();
+    for(const m of boot.matchAll(/file:\s*'(js\/[^']+\.js)'/g))files.add(absolute(m[1]+'?v='+BUILD));
+    const queue=[...files];
+    await Promise.all(Array.from({length:4},async()=>{while(queue.length)await checked(queue.shift())}));
+    try{localStorage.setItem(marker,BUILD)}catch{}
+    return true;
   }
-  window.addEventListener('load', () => setTimeout(warm, 8000));
+  window.bnbPrepareOffline=prepare;
+  async function automatic(){
+    if(navigator.connection?.saveData||!hasSW||!navigator.onLine)return;
+    try{if(localStorage.getItem(marker)===BUILD&&await caches.match(new URL('index.html',location.href).href))return}catch{}
+    await prepare();
+  }
+  window.addEventListener('online',automatic);
+  window.addEventListener('load',()=>setTimeout(automatic,8000));
 })();

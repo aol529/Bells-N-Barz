@@ -218,8 +218,8 @@
   // Wires a settingsHtml() block (used in each logger's toolbar).
   function wireSettings(root){
     const on = root.querySelector('[data-rest-on]'), def = root.querySelector('[data-rest-default]');
-    if (on) on.onchange = () => { restOn = on.checked; try { localStorage.setItem(REST_ON_KEY, restOn ? 'on' : 'off'); } catch(e){} if (!restOn) stop(); };
-    if (def) def.onchange = () => { restDefault = parseInt(def.value, 10) || 90; try { localStorage.setItem(REST_KEY, restDefault); } catch(e){} };
+    if (on) on.onchange = () => { restOn = on.checked; document.querySelectorAll('[data-rest-on]').forEach(x=>x.checked=restOn); try { localStorage.setItem(REST_ON_KEY, restOn ? 'on' : 'off'); } catch(e){} if (!restOn) stop(); };
+    if (def) def.onchange = () => { restDefault = parseInt(def.value, 10) || 90; document.querySelectorAll('[data-rest-default]').forEach(x=>x.value=restDefault); try { localStorage.setItem(REST_KEY, restDefault); } catch(e){} };
   }
 
   window.BNB_REST = { start, stop, settingsHtml, wireSettings };

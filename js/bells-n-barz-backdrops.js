@@ -169,7 +169,7 @@
     const motion = page !== 'signin' && effective().motion === 'gentle';
     // A clip plays on Home for people following the gym, unless they want less motion or data.
     const following = !(isMine() && mine.settings);
-    const quiet = matchMedia('(prefers-reduced-motion: reduce)').matches || !!(navigator.connection && navigator.connection.saveData);
+    const quiet = root.classList.contains('ps-still') || matchMedia('(prefers-reduced-motion: reduce)').matches || !!(navigator.connection && navigator.connection.saveData);
     const video = page === 'home' && following && !quiet && pic && pic.video ? pic.video : '';
     setVideo(video);
     const sig = page + '|' + (pic ? pic.tall + '|' + pic.wide : '') + '|' + op + '|' + motion + '|' + video;
@@ -179,7 +179,7 @@
     root.style.setProperty('--bd-tall', cssUrl(pic && pic.tall));
     root.style.setProperty('--bd-op', String(Math.min(0.85, op).toFixed(3)));
     root.classList.toggle('has-bd', !!pic);
-    root.classList.toggle('bd-motion', !!pic && motion && !video);
+    root.classList.toggle('bd-motion', !!pic && motion && !quiet && !video);
   }
   // The clip layer, made when first needed; it sits over the photo, which shows until it plays.
   function setVideo(url){
@@ -798,6 +798,7 @@
     });
   }
 
+  document.addEventListener('bnb-display-change',applySoon);
   window.bnbWallpaperOnShown = function(){ renderPicker(); load().then(loadMine); };
   document.addEventListener('bnb-auth-changed', e => {
     if (e.detail && e.detail.signedIn) loadMine();
