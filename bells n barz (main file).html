@@ -99,6 +99,47 @@
       <button class="outer-link" data-site="about">About</button>
       <button class="outer-link" data-site="contacts">Contacts</button>
     </nav>
+    <!-- Signed-in tools, moved up from the old second bar on the Gym page (Dec 2026).
+         The theme button stays (hidden) for the theme script; themes live in Settings. -->
+    <div class="header-right outer-tools">
+<div class="notif-bell" id="notif-bell" style="display:none;">
+  <button class="notif-bell-btn" id="notif-bell-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Notifications">
+    🔔<span class="notif-bell-count" id="notif-bell-count" style="display:none;"></span>
+  </button>
+  <div class="notif-bell-dropdown" id="notif-bell-dropdown">
+    <div class="notif-bell-header">
+      <span>Notifications</span>
+      <button type="button" id="notif-mark-all-btn">Mark all read</button>
+      <button type="button" id="notif-delete-read-btn">Delete read</button>
+    </div>
+    <div id="notif-bell-list"></div>
+    <!-- Live message alerts (js/bells-n-barz-shell.js, LIVE MESSAGE ALERTS) -->
+    <div class="notif-bell-settings">
+      <label><input type="checkbox" id="notif-sound-toggle" checked> Sound for new messages</label>
+      <label><input type="checkbox" id="notif-push-toggle"> Alerts on this device, even with the app closed</label>
+      <!-- sql/117: saved on the account, so the app shows the same switches -->
+      <label class="notif-pref" hidden><input type="checkbox" id="notif-pref-recap"> Sunday fresh-week message</label>
+      <label class="notif-pref" hidden><input type="checkbox" id="notif-pref-share"> Tell my buddies when I've been away 3+ days</label>
+      <button type="button" id="notif-desktop-btn">Enable desktop alerts</button>
+      <div class="notif-desktop-hint" id="notif-desktop-hint" hidden></div>
+    </div>
+  </div>
+</div>
+<div class="account-menu" id="account-menu" style="display:none;">
+  <button class="account-menu-btn" id="account-menu-btn" type="button" aria-haspopup="true" aria-expanded="false">
+    <span class="account-menu-icon" aria-hidden="true">👤</span><span id="account-menu-name">Account</span> <span class="account-menu-caret">▾</span>
+  </button>
+  <div class="account-menu-dropdown" id="account-menu-dropdown">
+    <button type="button" id="account-profile-btn">My Profile</button>
+    <button type="button" data-settings>Settings</button>
+    <button type="button" id="account-logout-btn">Log Out</button>
+  </div>
+</div>
+<button aria-label="Switch theme" class="theme-toggle" id="theme-toggle" title="Switch theme" type="button" hidden>
+<span aria-hidden="true" class="theme-toggle-icon" id="theme-toggle-icon">☾</span>
+<span class="theme-toggle-label" id="theme-toggle-label">Dark</span>
+</button>
+    </div>
     <button class="outer-nav-toggle" id="outer-nav-toggle" aria-label="Menu" type="button">☰</button>
   </div>
 </header>
@@ -650,53 +691,6 @@
 </section>
 
 <section class="site-page gym-manual-mode" id="site-gym">
-<header class="site">
-<div class="wrap site-title-row">
-<div>
-<div class="site-title">BELL<span class="amp">(E)</span>S N' BARZ</div>
-<div class="site-tag">Complete Training Manual — Movement Preparation System, with Integrated Core Programming</div>
-</div>
-<div class="header-right">
-<div class="notif-bell" id="notif-bell" style="display:none;">
-  <button class="notif-bell-btn" id="notif-bell-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Notifications">
-    🔔<span class="notif-bell-count" id="notif-bell-count" style="display:none;"></span>
-  </button>
-  <div class="notif-bell-dropdown" id="notif-bell-dropdown">
-    <div class="notif-bell-header">
-      <span>Notifications</span>
-      <button type="button" id="notif-mark-all-btn">Mark all read</button>
-      <button type="button" id="notif-delete-read-btn">Delete read</button>
-    </div>
-    <div id="notif-bell-list"></div>
-    <!-- Live message alerts (js/bells-n-barz-shell.js, LIVE MESSAGE ALERTS) -->
-    <div class="notif-bell-settings">
-      <label><input type="checkbox" id="notif-sound-toggle" checked> Sound for new messages</label>
-      <label><input type="checkbox" id="notif-push-toggle"> Alerts on this device, even with the app closed</label>
-      <!-- sql/117: saved on the account, so the app shows the same switches -->
-      <label class="notif-pref" hidden><input type="checkbox" id="notif-pref-recap"> Sunday fresh-week message</label>
-      <label class="notif-pref" hidden><input type="checkbox" id="notif-pref-share"> Tell my buddies when I've been away 3+ days</label>
-      <button type="button" id="notif-desktop-btn">Enable desktop alerts</button>
-      <div class="notif-desktop-hint" id="notif-desktop-hint" hidden></div>
-    </div>
-  </div>
-</div>
-<div class="account-menu" id="account-menu" style="display:none;">
-  <button class="account-menu-btn" id="account-menu-btn" type="button" aria-haspopup="true" aria-expanded="false">
-    <span id="account-menu-name">Account</span> <span class="account-menu-caret">▾</span>
-  </button>
-  <div class="account-menu-dropdown" id="account-menu-dropdown">
-    <button type="button" id="account-profile-btn">My Profile</button>
-    <button type="button" data-settings>Settings</button>
-    <button type="button" id="account-logout-btn">Log Out</button>
-  </div>
-</div>
-<button aria-label="Switch theme" class="theme-toggle" id="theme-toggle" title="Switch theme" type="button">
-<span aria-hidden="true" class="theme-toggle-icon" id="theme-toggle-icon">☾</span>
-<span class="theme-toggle-label" id="theme-toggle-label">Dark</span>
-</button>
-</div>
-</div>
-</header>
 <nav class="rack rack-top">
 <div class="rack-inner" id="rack-top-inner">
     <div class="nav-pill" id="main-pill-switch">

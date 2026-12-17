@@ -4777,3 +4777,21 @@ html[data-theme="green"]{--accent-3:#c3e86b; --accent-3-rgb:195,232,107;}
 .me-pill{flex:none; padding:8px 16px; min-height:40px; border-radius:999px; border:1px solid var(--line); background:var(--surface); color:var(--text); font:500 13.5px 'IBM Plex Sans',sans-serif; cursor:pointer;}
 .me-pill:hover{border-color:var(--accent-dim);}
 .me-pill.active{background:var(--accent); border-color:var(--accent); color:var(--on-accent);}
+
+/* ---------- Gym's second bar removed (Dec 2026) ----------
+   The bell and the account menu now sit in the top bar on every page;
+   the theme switch is in Settings. */
+.theme-toggle[hidden]{display:none;}
+.outer-header-inner > .outer-nav{margin-left:auto;}
+.outer-tools{gap:8px; width:auto !important; justify-content:flex-end !important;}
+.outer-tools:not(:has(> .notif-bell:not([style*="none"]), > .account-menu:not([style*="none"]))){display:none;}
+.outer-tools .notif-bell-btn{width:30px; height:30px; font-size:13px;}
+.outer-tools .account-menu-btn{padding:5px 10px; font-size:11px; max-width:160px;}
+.outer-tools #account-menu-name{overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.account-menu-icon{display:none;}
+.outer-tools .account-menu-icon{display:inline;}
+@media (max-width:760px){
+  .outer-tools #account-menu-name, .outer-tools .account-menu-caret{display:none;}
+  .outer-tools .account-menu-btn{padding:0; width:30px; height:30px; justify-content:center; border-radius:50%;}
+  .outer-tools{margin-left:auto; margin-right:8px;}
+}
