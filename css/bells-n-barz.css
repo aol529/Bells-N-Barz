@@ -4777,3 +4777,25 @@ html[data-theme="green"]{--accent-3:#c3e86b; --accent-3-rgb:195,232,107;}
 .me-pill{flex:none; padding:8px 16px; min-height:40px; border-radius:999px; border:1px solid var(--line); background:var(--surface); color:var(--text); font:500 13.5px 'IBM Plex Sans',sans-serif; cursor:pointer;}
 .me-pill:hover{border-color:var(--accent-dim);}
 .me-pill.active{background:var(--accent); border-color:var(--accent); color:var(--on-accent);}
+
+/* Home hero: logo, "Be the 1%", join + explore (2026-12-17). Dark in both
+   themes, the logo's black, gold and crimson. */
+.home-hero{background:radial-gradient(120% 140% at 85% 20%,#2a1210 0%,#0b0b0b 55%);color:#f5f2e9;padding:44px 0 40px;border-bottom:1px solid #2a2a2a;}
+.home-hero-inner{display:flex;align-items:center;gap:clamp(20px,5vw,56px);}
+.home-hero-logo{width:clamp(150px,26vw,280px);height:auto;flex:none;filter:drop-shadow(0 18px 40px rgba(0,0,0,.6));}
+.home-hero-copy{min-width:0;}
+.home-hero-eyebrow{font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#d4af37;}
+.home-hero-title{font-family:'Oswald',sans-serif;font-weight:700;text-transform:uppercase;font-size:clamp(44px,8vw,88px);line-height:.95;margin:6px 0 4px;color:#f5f2e9;letter-spacing:.01em;}
+.home-hero-tag{font-family:'Oswald',sans-serif;text-transform:uppercase;letter-spacing:.18em;font-size:clamp(13px,1.6vw,16px);color:#d4af37;margin:0 0 14px;}
+.home-hero .home-start-text{color:#d9d4c7;max-width:46ch;margin:0 0 18px;}
+.home-hero-actions{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px;}
+.home-hero .home-start-btn{margin:0;}
+.home-hero-explore{font:inherit;font-weight:600;padding:12px 20px;border-radius:999px;border:1px solid #d4af3799;background:transparent;color:#f5f2e9;cursor:pointer;}
+.home-hero-explore:hover{border-color:#d4af37;color:#d4af37;}
+.home-hero .home-app-link{color:#d4af37;margin:0;padding-top:0;}
+@media (max-width:640px){
+  .home-hero{padding:28px 0 30px;}
+  .home-hero-inner{flex-direction:column;text-align:center;gap:14px;}
+  .home-hero .home-start-text{margin-left:auto;margin-right:auto;}
+  .home-hero-actions{justify-content:center;}
+}

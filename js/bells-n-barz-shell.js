@@ -2742,10 +2742,10 @@ function refreshHomeStart(){
   const homeStartText = document.getElementById('home-start-text');
   if (!homeStartBtn) return;
   const signedIn = isSignedIn();
-  homeStartBtn.innerHTML = signedIn ? 'Open my Member Area &rarr;' : 'Start at Belle\'s n\' Barz &rarr;';
+  homeStartBtn.innerHTML = signedIn ? 'Open my Member Area &rarr;' : 'Join Belle\'s n\' Barz &rarr;';
   if (homeStartText) homeStartText.textContent = signedIn
     ? 'Log today\'s session, book a class or message your coach.'
-    : 'Create your account to book sessions, log your workouts and message your coach.';
+    : 'Log your workouts free. Members also book sessions and message their coach.';
 }
 const homeStartBtnEl = document.getElementById('home-start-btn');
 if (homeStartBtnEl) homeStartBtnEl.addEventListener('click', () => {
