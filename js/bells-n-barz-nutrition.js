@@ -1,4 +1,38 @@
 (function(){
+// Nutrition planner uses existing targets. No nutrient values are assigned to dish names.
+const BNB_KITCHEN=(()=>{
+ function week(date){
+   return Array.from({length:7},(_,i)=>{
+     const d=new Date(date+'T12:00:00');d.setDate(d.getDate()+i);
+     return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+   });
+ }
+ function add(old,date,meal){
+   const row={...old,date};
+   for(const key of ['calories','proteinG','carbsG','fatG','waterMl']){
+     if(meal[key]!=null&&meal[key]!=='')row[key]=Math.max(0,Math.round(((Number(old?.[key])||0)+Number(meal[key]))*10)/10);
+   }
+   if(meal.dish)row.notes=[row.notes,meal.dish.trim()+' ('+meal.calories+' kcal)'].filter(Boolean).join(' · ');
+   return row;
+ }
+ function menu(day,diet,training,change,targets){
+   const mains=['Githeri with avocado and cabbage','Ndengu, rice and sukuma wiki','Matoke with beans and managu','Ugali, kunde and tomato stew','Chapati with lentils and spinach'];
+   if(diet!=='plant')mains.push('Tilapia, ugali and sukuma wiki','Omena, rice and kachumbari');
+   if(diet==='mixed')mains.push('Chicken stew, mukimo and greens','Beef stew with matoke and cabbage');
+   const breakfast=['Millet uji with banana and groundnuts','Sweet potato, avocado and fruit','Arrowroot with bean stew'];
+   if(diet==='mixed')breakfast.push('Eggs, chapati and tomato');
+   const snack=['Mango and groundnuts','Roasted maize and avocado','Banana and cashew nuts','Pawpaw and pumpkin seeds'];
+   const seed=Math.floor(Date.parse(day)/86400000);
+   const shares=training?[25,30,15,30]:[25,35,10,30];
+   return [breakfast,mains,snack,mains].map((list,i)=>{
+     const at=(seed+(i===3?3:0)+(change[i]||0))%list.length;
+     const values=[targets?.calories,targets?.protein,targets?.carbs,targets?.fat].map(v=>v==null?null:Math.round(v*shares[i]/100));
+     return {name:['Breakfast','Lunch','Snack','Dinner'][i],dish:list[at],values};
+   });
+ }
+ return {week,add,menu};
+})();
+
   const dateInput = document.getElementById('nutrition-date');
   const caloriesInput = document.getElementById('nutrition-calories');
   const proteinInput = document.getElementById('nutrition-protein');
@@ -97,7 +131,7 @@
     // Only a convenience default before any goals are saved — never
     // overwrites a value the member already typed or already saved.
     if (goalsCache || ccWeightInput.value) return;
-    const entries = window.BNB_WEIGHT && window.BNB_WEIGHT.getEntries ? window.BNB_WEIGHT.getEntries() : [];
+    const entries=weights.filter(w=>w.date<=todayIso()).slice().reverse().map(x=>({kg:Number(x.weight)}));
     if (entries.length){
       ccWeightInput.value = kgToDisplayWeight(entries[entries.length - 1].kg).toFixed(1);
     }
@@ -109,6 +143,7 @@
       bnbClient.from('nutrition_goals').select('*').eq('user_id', me.id).maybeSingle(),
       bnbClient.from('meal_plans').select('content, coach_id, updated_at').eq('member_id', me.id).maybeSingle()
     ]);
+    if(me.id!==owner())return;
     if (error) { console.error('Supabase load nutrition_goals failed:', error); return; }
     goalsCache = data || null;
     const t = plan && !plan.error && plan.data && plan.data.content && plan.data.content.targets;
@@ -122,6 +157,7 @@
     if (!me) return;
     const payload = Object.assign({ user_id: me.id, updated_at: new Date().toISOString() }, row);
     const { error } = await bnbClient.from('nutrition_goals').upsert([payload], { onConflict: 'user_id' });
+    if(me.id!==owner())return;
     if (error) { console.error('Supabase save nutrition_goals failed:', error); return; }
     goalsCache = payload;
     renderGoalSummary();
@@ -134,6 +170,7 @@
     return null;
   }
   function renderGoalSummary(){
+    overview();
     const coachName = coachTargets && window.BNB_USERS && window.BNB_USERS.getName ? (window.BNB_USERS.getName(coachTargets.coachId) || 'your coach') : 'your coach';
     goalSource.style.display = coachTargets ? '' : 'none';
     goalSource.textContent = coachTargets ? 'Targets set by ' + coachName + ' in your Meal Plan.' : '';
@@ -210,7 +247,8 @@
       carbs_g: e.carbsG, fat_g: e.fatG, water_ml: e.waterMl, notes: e.notes || null
     };
   }
-  const sync = bnbTableSync('nutrition_log');
+  let writes=Promise.resolve();
+  let sync = bnbTableSync('nutrition_log');
 
   function loadEntries(){
     // Instant read from cache; starts empty until the first Supabase
@@ -222,7 +260,9 @@
     const me = window.BNB_USERS && window.BNB_USERS.getSelf && window.BNB_USERS.getSelf();
     if (!me) return; // nobody logged in yet — nothing to fetch
     const { data, error } = await bnbClient.from('nutrition_log').select('*').eq('user_id', me.id);
-    if (error) { console.error('Supabase load nutrition_log failed:', error); return; }
+    if(me.id!==owner())return;
+    if(error){message('Food log unavailable. Reopen Nutrition to retry.');return}
+    ready=true;
     entriesCache = (data || []).map(nutritionRowToEntry);
     sync.reset(entriesCache.map(e => entryToNutritionRow(e, me.id)));
     if (typeof render === 'function') render();
@@ -236,7 +276,8 @@
     // to delete all of the member's rows and re-insert them, so a dropped
     // connection in between wiped their whole food history.
     entries.forEach(e => { if (!e.id) e.id = window.BNB_UUID(); });
-    sync.save(entries.map(e => entryToNutritionRow(e, me.id)));
+    const batch=entries.map(e=>entryToNutritionRow(e,me.id)),writer=sync;
+    writes=writes.then(()=>owner()===me.id&&writer===sync?writer.save(batch):false).catch(()=>{if(owner()===me.id)message('Could not save. Check your connection.')});
   }
 
   function todayIso(){
@@ -320,10 +361,11 @@
 
   function render(){
     const entries = loadEntries();
-    const last7 = entries.slice(-7);
+    const cutoff=new Date(todayIso()+'T12:00:00');cutoff.setDate(cutoff.getDate()-6);
+    const last7=entries.filter(e=>e.date<=todayIso()&&new Date(e.date+'T12:00:00')>=cutoff);
 
     // ---- 7-day average stats ----
-    if (!entries.length){
+    if (!last7.length){
       statsBox.style.display = 'none';
     } else {
       statsBox.style.display = 'grid';
@@ -348,6 +390,7 @@
 
     // ---- day log (most recent first) ----
     if (entries.length === 0){
+      historyBody.replaceChildren();
       historyTable.style.display = 'none';
       historyEmpty.style.display = 'block';
     } else {
@@ -375,7 +418,10 @@
   }
 
   submitBtn.addEventListener('click', () => {
+    if(!ready||!uid||uid!==owner())return alert('Wait for your food log to load.');
+    if(![dateInput,caloriesInput,proteinInput,carbsInput,fatInput,waterInput].every(n=>n.reportValidity()))return;
     const date = dateInput.value || todayIso();
+    if(loadEntries().some(e=>e.date===date)&&!confirm('Replace all totals, water and notes for '+date+'? Blank fields will be cleared.'))return;
     upsertEntry({
       date,
       calories: num(caloriesInput.value),
@@ -403,9 +449,109 @@
     }
   });
 
-  dateInput.value = todayIso();
-  dateInput.max = todayIso();
-  render();
-  refreshEntriesFromSupabase(); // async — replaces empty start once Supabase responds
-  refreshGoalsFromSupabase();
+  const nf=id=>document.getElementById('nf-'+id),root=document.getElementById('nf');
+  const owner=()=>window.BNB_USERS?.getSelf()?.id;
+  const meal=nf('meal').querySelector('form'),supp=nf('supp');
+  let uid,preferences,weights=[],ready=false,serial=0;
+  const message=s=>nf('status').textContent=s;
+  function storePrefs(){
+    if(!uid||uid!==owner())return false;
+    try{localStorage.setItem('bnb.kitchen.'+uid,JSON.stringify(preferences));return true}
+    catch{message('Browser storage unavailable. Changes cannot be saved on this device.');return false}
+  }
+  function diary(){
+    nf('list').replaceChildren();
+    for(const item of [...preferences.items].sort((a,b)=>(b.day+b.clock).localeCompare(a.day+a.clock))){
+      const row=document.createElement('div'),btn=document.createElement('button');
+      row.className='nf-row';row.append([item.day,item.clock,item.item,item.amount].join(' · '));
+      btn.textContent='Remove';btn.onclick=()=>{
+        if(!confirm('Remove this supplement entry?'))return;
+        const old=preferences.items;preferences.items=old.filter(x=>x!==item);
+        if(!storePrefs())preferences.items=old;diary();
+      };row.append(btn);nf('list').append(row);
+    }
+  }
+  function plan(){
+    if(!uid||uid!==owner())return;
+    const day=nf('day').value,goal=activeTargets(),training=window.BNB_TRAINING?.plannedDays().includes(new Date(day+'T12:00:00').getDay());
+    const choices=preferences.swaps[day]||[0,0,0,0];
+    nf('plan-label').textContent=(training?'Scheduled training day':'Rest day')+' · '+(goal?'Approximate meal budgets from '+(coachTargets?'your coach':'your calculator'):'Set goals to see meal budgets');
+    nf('menu').replaceChildren();
+    BNB_KITCHEN.menu(day,preferences.diet,training,choices,goal).forEach(({name,dish,values},i)=>{
+      const row=document.createElement('div'),info=document.createElement('div'),label=document.createElement('b'),detail=document.createElement('small');
+      row.className='nf-row';label.textContent=name;
+      detail.textContent=values.map((v,j)=>v==null?'':v+[' kcal',' g protein',' g carbs',' g fat'][j]).filter(Boolean).join(' · ');
+      info.append(label,document.createTextNode(dish),detail);row.append(info);
+      function button(text,fn){const b=document.createElement('button');b.textContent=text;b.onclick=fn;row.append(b)}
+      button('Swap',()=>{choices[i]++;preferences.swaps[day]=choices;storePrefs();plan()});
+      if(day===todayIso())button('Log',()=>{if(meal.elements.dish.value&&!confirm('Replace the unfinished meal?'))return;meal.reset();nf('meal').open=true;meal.elements.dish.value=dish;meal.elements.dish.focus()});
+      nf('menu').append(row);
+    });
+  }
+  function overview(){
+    if(!uid||uid!==owner())return;
+    const today=todayIso(),work=window.BNB_TRAINING?.today(),water=loadEntries().find(x=>x.date===today)?.waterMl||0;
+    nf('title').textContent=work?.exercises.length?work.title||'Training day':'Rest day';
+    nf('context').textContent=(coachTargets?'Coach targets':goalsCache?({lose:'Lose weight',gain:'Gain muscle',maintain:'Maintain weight'}[goalsCache.goal]||'My targets'):'Set your nutrition goals')+' · '+(work?.exercises.length||0)+' exercises planned';
+    nf('water').textContent=water.toLocaleString()+' ml'+(preferences.target?' / '+preferences.target+' ml':'');
+    nf('bar').hidden=!preferences.target;nf('bar').max=preferences.target||1;nf('bar').value=water;
+    const logs=window.BNB_TRAINING?.history()||[];
+    const byDay=new Map(logs.filter(x=>x.dateIso&&x.dateIso<=today&&/^\d+(\.\d+)?\s*(kg)?$/i.test(String(x.bw).trim())).map(x=>[x.dateIso,parseFloat(x.bw)]));
+    for(const x of weights)if(x.date<=today&&x.weight>0)byDay.set(x.date,Number(x.weight));
+    const points=[...byDay].sort(([a],[b])=>a.localeCompare(b)),last=points.at(-1),prior=points.at(-2);
+    nf('weight').textContent=last?'Bodyweight · '+last[1]+' kg on '+last[0]+(prior?' · '+(last[1]-prior[1]).toFixed(1)+' kg since '+prior[0]:''):'Log a weigh-in to see your trend.';
+    plan();
+  }
+  async function context(){
+    if(!uid||uid!==owner())return;
+    const token=++serial;
+    const [w,f]=await Promise.all([bnbClient.from('weight_log').select('date,weight').eq('user_id',uid).order('date',{ascending:false}).limit(10),
+      bnbClient.from('fasting_log').select('fast_start').eq('user_id',uid).is('fast_end',null).order('fast_start',{ascending:false}).limit(1)]);
+    if(token!==serial||uid!==owner())return;
+    weights=w.data||[];prefillWeightFromTracker();
+    nf('fast').textContent=f.error?'Fasting status unavailable':f.data?.length?'Started '+new Date(f.data[0].fast_start).toLocaleString():'No active fast';
+    overview();
+  }
+  function resetKitchen(){
+    ccGoalSelect.value='maintain';ccSexSelect.selectedIndex=0;ccActivitySelect.selectedIndex=0;
+    ccResultsBox.style.display='none';ccNote.style.display='none';uid=owner();ready=false;serial++;weights=[];entriesCache=null;goalsCache=null;coachTargets=null;sync=bnbTableSync('nutrition_log');
+    root.hidden=!uid;meal.reset();supp.reset();message('');nf('list').replaceChildren();nf('menu').replaceChildren();
+    for(const input of [caloriesInput,proteinInput,carbsInput,fatInput,waterInput,notesInput,ccWeightInput,ccHeightInput,ccAgeInput])input.value='';
+    dateInput.value=dateInput.max=todayIso();
+    if(!uid){render();return}
+    let saved;
+    try{saved=JSON.parse(localStorage.getItem('bnb.kitchen.'+uid))}catch{}
+    preferences={items:[],diet:'mixed',swaps:{},target:null,...saved};
+    nf('target').value=preferences.target||'';nf('diet').value=preferences.diet;
+    nf('day').replaceChildren(...BNB_KITCHEN.week(todayIso()).map(d=>new Option(fmtDate(d),d)));
+    supp.elements.day.value=supp.elements.day.max=todayIso();
+    supp.elements.clock.value=new Date().toTimeString().slice(0,5);
+    nf('fast').textContent='Checking fasting log…';diary();render();context();refreshEntriesFromSupabase();refreshGoalsFromSupabase();
+  }
+  nf('goal').onclick=()=>document.getElementById('calorie-counter-card').scrollIntoView({block:'center'});
+  nf('day').onchange=plan;
+  nf('diet').onchange=()=>{preferences.diet=nf('diet').value;storePrefs();plan()};
+  nf('target').onchange=()=>{if(nf('target').reportValidity()){preferences.target=Number(nf('target').value)||null;storePrefs();overview()}};
+  supp.onsubmit=e=>{
+    e.preventDefault();if(!uid||uid!==owner())return;
+    const item=Object.fromEntries(new FormData(supp));
+    if(!item.item.trim()||!item.amount.trim())return;
+    preferences.items.push(item);if(!storePrefs()){preferences.items.pop();return}
+    supp.elements.namedItem("item").value=supp.elements.amount.value='';diary();
+  };
+  function quick(values){
+    if(todayIso()!==dateInput.max){resetKitchen();message('New day started. Please try again.');return false}
+    if(!ready||!uid||uid!==owner()){message('Wait for the food log to load or reopen Nutrition.');return false}
+    const date=todayIso(),old=loadEntries().find(x=>x.date===date);
+    if(values.waterMl<0&&!old?.waterMl)return false;
+    upsertEntry(BNB_KITCHEN.add(old,date,values));render();message('Today’s totals updated.');return true;
+  }
+  root.querySelectorAll('[data-ml]').forEach(b=>b.onclick=()=>quick({waterMl:Number(b.dataset.ml)}));
+  meal.onsubmit=e=>{e.preventDefault();if(meal.elements.dish.value.trim()&&quick(Object.fromEntries(new FormData(meal))))meal.reset()};
+  document.addEventListener('bnb-auth-changed',()=>{if(uid!==owner())resetKitchen()});
+  new MutationObserver(()=>{if(document.getElementById('tab-nutrition').classList.contains('active')){
+    if(uid!==owner()||dateInput.max!==todayIso())resetKitchen();else{context();refreshGoalsFromSupabase();if(!ready)refreshEntriesFromSupabase()}
+  }}).observe(document.getElementById('tab-nutrition'),{attributes:true,attributeFilter:['class']});
+  resetKitchen();
+
 })();

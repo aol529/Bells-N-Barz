@@ -38,6 +38,7 @@
       return;
     }
     const { data, error } = await bnbClient.from('programs').select('*').eq('owner_id', me.id);
+    if (window.BNB_USERS?.getSelf()?.id !== me.id) return;   // signed out/switched while loading
     if (error) { console.error('Supabase load programs failed:', error); return; }
     if (data && data.length){
       programRowId = data[0].id;
@@ -52,6 +53,7 @@
     renderTodayProgram();
     renderMlsDay();
     if (typeof window.bnbCoachRerender === 'function') window.bnbCoachRerender(); // coach Live Session (staff.html)
+    window.bnbHomeDay?.();   // home "Today's workout" (js/performance.js)
     if (typeof window.bnbMemberTodayRender === 'function') window.bnbMemberTodayRender();
   }
   document.addEventListener('bnb-auth-changed', refreshProgramFromSupabase);
@@ -398,9 +400,9 @@
   // fixed to the program exercise even after it's been swapped. swapOf(b, e)
   // returns any swap already picked in Program mode for that log, so a
   // switch to Freeform keeps it; seed is the name it started with.
-  function freeformFromProgram(day, swapOf){
+  function freeformFromProgram(day, swapOf, source=programData){
     const list = [];
-    (programData[day] || []).forEach((block, bIdx) => (block.exercises || []).forEach((ex, eIdx) => {
+    (source[day] || []).forEach((block, bIdx) => (block.exercises || []).forEach((ex, eIdx) => {
       if (!ex || !String(ex.name || '').trim()) return;
       const nSets = Math.min(parseInt(ex.sets, 10) || 3, 10);
       const start = (swapOf && swapOf(bIdx, eIdx)) || splitAltFromName(ex.name).name;
@@ -686,7 +688,7 @@
     // A set ticked today (last week's ticks stay in the store): the session has moved on to Perform.
     performStarted: day => !!(window.BNB_PLUS && window.BNB_PLUS.startedAt(day)),
     // Phones show one stage at a time; Perform (mode row + blocks) only on its own tab.
-    showPerform: on => ['mls-mode-row', 'mls-blocks'].forEach(id => { const el = document.getElementById(id); if (el) el.classList.toggle('pp-hide', !on); })
+    showPerform: on => !document.getElementById('wv-bar') && ['mls-mode-row', 'mls-blocks'].forEach(id => { const el = document.getElementById(id); if (el) el.classList.toggle('pp-hide', !on); })
   });
   // Set types, notes, routines, kg/lb and the progress card (js/bells-n-barz-workout-more.js).
   if (window.BNB_MORE) window.BNB_MORE.init({
@@ -935,7 +937,7 @@
         }
         // Last time, what to try today, and the how-to (js/bells-n-barz-workout-plus.js).
         const PLUS = window.BNB_PLUS, exName = programExName(ex, mlsStore[swapKey]);
-        if (PLUS) PLUS.howToButton(exHead, exName, renderMlsDay);
+        if (PLUS) PLUS.howToButton(exHead, exName, renderMlsDay, mlsStore[swapKey]?null:ex.equipment);
         const sug = PLUS ? PLUS.extras(exDiv, exName, ex.reps, mlsPriorHistory(), liftKey, sg => {
           for (let s = 0; s < nSets; s++) fillFromSuggestion(sg, mlsKey(day,bIdx,eIdx,s,'wt'), mlsKey(day,bIdx,eIdx,s,'reps'));
           saveMlsStore(); renderMlsDay();
@@ -975,7 +977,7 @@
               autoMlsStartTime(mlsDay);
               const name = programExName(ex, mlsStore[swapKey]);
               const names = block.exercises.map((x, i) => splitAltFromName(programExName(x, mlsStore[mlsKey(day,bIdx,i,'swap')])).name);
-              const nextEl = () => { const all = bDiv.querySelectorAll('.ls-exercise'); const n = all[eIdx + 1]; if (n) n.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+              const nextEl = () => { const all = bDiv.querySelectorAll('.ls-exercise'); const n = all[eIdx + 1]; if (n) { window.bnbViews?.reveal(n); n.scrollIntoView({ behavior: 'smooth', block: 'center' }); } };
               if (!(superset && MORE.afterTick(names, eIdx, s, nextEl))) startRest(ex, name);
               if (mlsStore[mlsKey(day,bIdx,eIdx,s,'type')] !== 'w') { if (checkForPr(name, mlsStore[wtKey], mlsStore[repsKey])) setDiv.classList.add('pr'); }
             }
@@ -1014,6 +1016,7 @@
       if (groupHead) bDiv.appendChild(groupHead);
       const exDiv = document.createElement('div');
       exDiv.className = 'ls-exercise cs-freeform-exercise';
+      exDiv.dataset.group=ex.group||'Freeform';   // js/workout-views.js phases
 
       const exHead = document.createElement('div');
       exHead.className = 'ls-ex-head cs-freeform-ex-head';
@@ -1101,7 +1104,7 @@
               let a = eIdx; while (a > 0 && list[a - 1].group === ex.group) a--;
               let z = eIdx; while (z < list.length - 1 && list[z + 1].group === ex.group) z++;
               const names = list.slice(a, z + 1).map(x => x.name || 'the next exercise');
-              handled = MORE.afterTick(names, eIdx - a, sIdx, () => { const all = bDiv.querySelectorAll('.cs-freeform-exercise'); if (all[eIdx + 1]) all[eIdx + 1].scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+              handled = MORE.afterTick(names, eIdx - a, sIdx, () => { const all = bDiv.querySelectorAll('.cs-freeform-exercise'); if (all[eIdx + 1]) { window.bnbViews?.reveal(all[eIdx + 1]); all[eIdx + 1].scrollIntoView({ behavior: 'smooth', block: 'center' }); } });
             }
             if (!handled) startRest(null, ex.name);
             if (set.type !== 'w' && checkForPr(ex.name, set.wt, set.reps)) setDiv.classList.add('pr');
@@ -2133,6 +2136,23 @@
   // Shared with js/bells-n-barz-coach.js (staff.html only), which runs after
   // this file. programData and mlsDay change, so they're getters/setters.
   window.BNB_TC = {
+    // Home "Today's workout" / Recovery (js/performance.js): open a day in the
+    // log, optionally with a custom list of blocks added as a freeform workout.
+    openHomeDay(day, custom){
+      if(!DAY_ORDER.includes(day))return false;
+      const key=mlsFreeformKey(day);
+      if(custom){
+        const prior=mlsStore[key]?getMlsFreeformExercises(day).filter(e=>e.name||e.sets.some(x=>x.wt||x.reps||x.done)):[];
+        if(custom.length && prior.length && !confirm('Add these exercises to your existing freeform workout? Your logged sets will stay in place.'))return false;
+        const fresh=freeformFromProgram(day,null,{[day]:custom});
+        const list=prior.concat(fresh);
+        mlsStore[key]=JSON.stringify(list.length?list:[blankMlsFreeformExercise()]);
+      }
+      mlsDay=day;
+      // Opening a screen is not a logged session.
+      mlsStore[mlsModeKey(day)]=custom?'freeform':'program';
+      renderMlsDayTabs();renderMlsDay();return true;
+    },
     DEFAULT_PROGRAM, DAY_META, DAY_ORDER, clone, prescString, metaLine, renderAllPerform, renderTodayProgram, esc, ensureJsPdf, drawPdfStar, drawPdfSetChips, splitAltFromName, freeformFromProgram, buildAltPicker, buildFreeformNameRow, programExName, fillProgramExHead, localIsoDate, startRest, slugify, buildSessionMarkdown, buildSessionText, downloadTextFile, getMlsMode, setMlsMode, getMlsFreeformExercises, saveMlsFreeformExercises, refreshMlsHistoryFromSupabase, renderMlsDayTabs, renderMlsDay, liftKey, memberHistory, bestsFrom, parseWorkoutText, blockToken, structuredExercise, freeformGroupHead, workoutStats,
     get programData(){ return programData; }, set programData(v){ programData = v; },
     get mlsDay(){ return mlsDay; }, set mlsDay(v){ mlsDay = v; }

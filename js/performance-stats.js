@@ -6,8 +6,10 @@
     date.setDate(date.getDate()-(date.getDay()+6)%7-21);
     const dates=Array.from({length:28},()=>{const d=iso(date);date.setDate(date.getDate()+1);return d});
     const days=new Set(),groups=new Map(),best=new Map(),records=[],volume=[0,0,0,0],sets=[0,0,0,0];
-    const today=iso(now);
+    const today=iso(now), daily=new Map(), weights=new Map();
     for(const h of [...history].filter(h=>h.dateIso && h.dateIso<=today).sort((a,b)=>a.dateIso.localeCompare(b.dateIso))){
+      const bw=String(h.bw||'').trim().match(/^([0-9]+(?:[.][0-9]+)?)\s*(?:kg)?$/i);
+      if(bw && Number.isFinite(+bw[1]) && +bw[1]>0)weights.set(h.dateIso,+bw[1]);
       const idx=dates.indexOf(h.dateIso),week=Math.floor(idx/7);
       for(const ex of h.exercises||[]){
         const name=(ex.name||'').trim()||'Other';
@@ -19,6 +21,9 @@
             best.set(name,kg);
           }
           if(idx<0)continue;
+          if(!daily.has(h.dateIso))daily.set(h.dateIso,new Map());
+          const log=daily.get(h.dateIso);
+          log.set(name,(log.get(name)||0)+1);
           sets[week]++;
           if(kg>0 && reps>0 && isFinite(kg*reps))volume[week]+=kg*reps;
           if(week===3)days.add(h.dateIso);
@@ -30,7 +35,7 @@
       }
     }
     const expected=dates.slice(-7).filter((d,i)=>plan.includes((i+1)%7));
-    return {dates,sets,volume,days:days.size,matched:expected.filter(d=>days.has(d)).length,planned:expected.length,groups:[...groups],records:records.reverse()};
+    return {daily,weights:[...weights],today,dates,sets,volume,days:days.size,matched:expected.filter(d=>days.has(d)).length,planned:expected.length,groups:[...groups],records:records.reverse()};
   }
   root.BNB_PERFORMANCE={analyse};
 })(globalThis);

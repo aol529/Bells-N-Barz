@@ -73,7 +73,7 @@
     try {
       await navigator.serviceWorker.ready;
       await controlled();
-      const files = new Set();
+      const files = new Set(['img/performance.jpg','img/logo-header.png','img/backdrops/plates-wide.jpg'].map(f=>new URL(f,location.href).href));
       for (const p of PAGES){
         const html = await (await fetch(p, { cache: 'no-cache' })).text();
         const doc = new DOMParser().parseFromString(html, 'text/html');

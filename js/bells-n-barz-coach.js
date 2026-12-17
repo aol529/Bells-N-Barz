@@ -111,6 +111,7 @@
   async function fetchAdminProgramFor(ownerId){
     const token=++generation;
     draft=false;ready=false;saving=false;showDraft('Loading programme…');
+    document.getElementById('ramp-editor')?.replaceChildren();
     document.getElementById('admin-blocks').inert=true;
     document.getElementById('admin-blocks').replaceChildren();
     adminProgramRowId=null;adminProgramData=clone(DEFAULT_PROGRAM);
@@ -196,6 +197,13 @@
   }
 
   function renderAdminBlocks(){
+    const owner=adminOwnerId,day=adminDay,program=adminProgramData;
+    window.BNB_RAMP.editor(document.getElementById('ramp-editor'),program,day,next=>{
+      if(!ready||!owner||owner!==adminOwnerId||program!==adminProgramData||day!==adminDay)return false;
+      program.prepOrder={...program.prepOrder,[day]:next.slice()};
+      saveAdminProgram();
+      return true;
+    });
     renderBlockEditor(document.getElementById('admin-blocks'), adminProgramData[adminDay] || [], saveAdminProgram, renderAdminBlocks,
       { blockExtras: blockWorkoutLink, stats: true, onChange: renderAdminDayStats, splitBlocks: true });
     renderAdminDayStats();

@@ -71,6 +71,7 @@ async function cacheFirst(req){
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
+  if (req.headers.has('Range')) return;   // video seeking (img/lessons/*.mp4)
   const url = new URL(req.url);
   if (url.origin === self.location.origin) {
     // A page or file of the site, saved under its plain address (no ?v=

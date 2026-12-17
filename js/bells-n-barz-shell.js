@@ -457,7 +457,7 @@ function switchTab(rawTab, scrollTop){
   // section pre-selected) writes '#member'/'#admin' instead of the resolved
   // sub-tab — a refresh must restore the tile screen, not jump straight
   // into whichever section the alias happens to resolve to.
-  if(rawTab==='member') document.body.dataset.peView='member';
+  if(rawTab==='member'||rawTab==='session') document.body.dataset.peView=rawTab;
   history.replaceState(null, '', '#' + (rawTab === 'member' || rawTab === 'admin' ? rawTab : tab));
 }
 

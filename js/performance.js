@@ -54,6 +54,7 @@
     window.switchTab(inner?'me':k==='review'?'session':k);
     if(inner)document.querySelector('[data-me-section="'+k+'"]')?.click();
     if(k==='review'){
+      document.body.dataset.peView=k;
       stats();
       setTimeout(()=>$('pe-review').scrollIntoView({block:'start'}),360);
     }
@@ -65,17 +66,92 @@
   $('pe-login').onclick=()=>window.bnbEnterGym('login');
   function preview(day){
     if(!tc)return;
-    const blocks=tc.DEFAULT_PROGRAM[day]||[];
-    const meta=tc.DAY_META[day];
+    const blocks=tc.programData[day]||[];
+
     all('.pe-days button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.day===day)));
-    $('pe-plan').innerHTML='<h3>'+esc(meta.title)+'</h3><span>'+esc(meta.duration)+'</span><div class="pe-grid">'+blocks.map(b=>'<article><b>'+esc(b.name)+'</b>'+b.exercises.map(x=>'<p>'+esc(x.name)+'<small>'+esc([x.sets,x.reps].filter(Boolean).join(' × '))+'</small></p>').join('')+'</article>').join('')+'</div><button class="pe-link">Open manual →</button>';
-    $('pe-plan').querySelector('button').onclick=()=>go(day);
+    $('pe-plan').innerHTML='<h3>'+names[day]+' · '+esc(homeTitle(day))+'</h3><span>'+esc(homeDose(day))+'</span><div class="pe-grid">'+blocks.map(b=>'<article><b>'+esc(b.name)+'</b>'+b.exercises.map(x=>'<p>'+esc(x.name)+'<small>'+esc([x.sets,x.reps].filter(Boolean).join(' × '))+'</small></p>').join('')+'</article>').join('')+'</div><button class="pe-link">Open session →</button>';
+    $('pe-plan').querySelector('button').onclick=()=>begin(day);
   }
+  const modal=$('wf-modal'),body=$('wf-content'), today=()=>tc.DAY_ORDER[(new Date().getDay()+6)%7];
+  const names={mon:'Monday',tue:'Tuesday',wed:'Wednesday',thu:'Thursday',fri:'Friday',sat:'Saturday',sun:'Sunday'};
+  const lifts=d=>(tc.programData[d]||[]).flatMap(b=>b.exercises||[]);
+  function homeTitle(d){
+    if(!lifts(d).length)return 'Rest day';
+    if(JSON.stringify(tc.programData[d])===JSON.stringify(tc.DEFAULT_PROGRAM[d]))return tc.DAY_META[d].title.split('—').pop().trim();
+    return lifts(d).slice(0,2).map(e=>tc.splitAltFromName(e.name).name).join(' + ');
+  }
+  function homeDose(d){
+    if(!lifts(d).length)return 'Recovery on the schedule. Choose another session if you prefer.';
+    const st=tc.workoutStats({exercises:lifts(d)});
+    return lifts(d).length+' exercises · '+tc.programData[d].length+' blocks'+(st.minutes?' · ≈ '+st.minutes+' min':'');
+  }
+  function paintHome(){
+    if(!tc)return;
+    const d=today();
+    $('wf-date').textContent=names[d]+' / Today’s workout';
+    $('wf-title').textContent=homeTitle(d);$('wf-dose').textContent=homeDose(d);
+    $('wf-start').textContent=lifts(d).length?'▶ Start workout':'▶ Start recovery';
+    $('wf-note').textContent=who()?'Your programme · '+names[d]:'No account needed. Guest workouts stay in this browser.';
+    preview(d);
+  }
+  window.bnbHomeDay=paintHome;
+  function show(title,html){
+    $('wf-heading').textContent=title;body.innerHTML=html;
+    if(!modal.open)modal.showModal();modal.scrollTop=0;
+  }
+  function begin(d,custom){
+    if(!custom&&!lifts(d).length){
+      custom=[{name:'Recovery',exercises:[{name:'Easy walk',sets:'1',reps:'5 min'},{name:'Gentle mobility',sets:'1',reps:'3 min'}]}];
+    }
+    if(!tc.openHomeDay(d,custom))return;
+    modal.close();go('session');
+    window.bnbViews?.refresh(true);
+    requestAnimationFrame(()=>window.bnbViews?.scroll());
+  }
+  document.addEventListener('click',e=>{
+    if(!e.target.closest('[data-recovery]'))return;
+    if(!$('site-home').classList.contains('active')){
+      const anchor=modal.nextSibling;
+      document.body.append(modal);
+      modal.addEventListener('close',()=>{if(!modal.open)$('site-home').insertBefore(modal,anchor)},{once:true});
+    }
+    window.BNB_RECOVERY.open({modal,body,show,begin,today,homeTitle,esc});
+  });
+  $('wf-start').onclick=()=>begin(today());
+  $('wf-build').onclick=()=>begin(today(),[]);
+  $('wf-browse').onclick=()=>{
+    show('Choose a workout',tc.DAY_ORDER.map(d=>'<button class="wf-option" data-pick="'+d+'"><b>'+names[d]+' · '+esc(homeTitle(d))+'</b><small>'+esc(homeDose(d))+'</small></button>').join(''));
+    all('[data-pick]',body).forEach(el=>el.onclick=()=>begin(el.dataset.pick));
+  };
+  // Our own gym's Visit section (ChatGPT's outside-gyms directory was left out).
+  $('wf-gym').onclick=()=>$('wf-visit').scrollIntoView({behavior:'smooth',block:'start'});
+  $('wf-personal').onclick=()=>{
+    show('Personalise today',`<form id="wf-choices">
+      <label>Goal<select name="goal"><option value="muscle">Build muscle</option><option value="strength">Strength</option><option value="fitness">General fitness</option></select></label>
+      <label>Time<select name="minutes"><option>45</option><option>60</option><option>75</option></select> minutes</label>
+      <fieldset><legend>Available equipment · leave blank for bodyweight</legend>
+      ${[['db','Dumbbells'],['bench','Bench'],['bb','Barbell'],['cable','Machines'],['bar','Pull-up bar']].map(([k,l])=>'<label><input type="checkbox" name="equipment" value="'+k+'"> '+l+'</label>').join('')}</fieldset>
+      <button class="pe-primary">Preview session</button></form><div id="wf-result" aria-live="polite"></div>`);
+    $('wf-choices').onsubmit=async e=>{
+      e.preventDefault();const form=e.currentTarget, data=new FormData(form),result=$('wf-result');
+      result.textContent='Building your workout…';
+      try{
+        await bnbLoadModule('programGenerator');
+        const plan=window.bnbBuildProgram({equipment:data.getAll('equipment'),goal:data.get('goal'),minutes:+data.get('minutes'),days:'3',method:'manual',shuffle:0,progress:'auto',pairing:'template',warmup:false,hold:false,recovery:false});
+        const blocks=plan.data.mon;
+        result.innerHTML=blocks.map(b=>'<h3>'+esc(b.name)+'</h3>'+b.exercises.map(x=>'<p>'+esc(x.name)+' · '+esc(x.sets)+' × '+esc(x.reps)+'</p>').join('')).join('')+'<button class="pe-primary">Start this workout</button>';
+        result.querySelector('button').onclick=()=>begin(today(),blocks);
+        form.oninput=()=>result.replaceChildren();result.scrollIntoView({block:'nearest'});
+      }catch{result.textContent='Could not load the workout builder. Try reconnecting or browse your week.'}
+    };
+  };
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)paintHome()});
+
   if(tc){
     tc.DAY_ORDER.forEach(day=>{
       const b=document.createElement('button');b.textContent=day.toUpperCase();b.dataset.day=day;b.onclick=()=>preview(day);document.querySelector('.pe-days').append(b);
     });
-    preview(tc.DAY_ORDER[(new Date().getDay()+6)%7]);
+    paintHome();
   }
   async function details(){
     if(typeof bnbClient==='undefined')return;
@@ -85,6 +161,7 @@
     for(const k of ['coaches','stories'])if(c['gym_'+k])$('pe-'+k).textContent=c['gym_'+k];
     $('pe-rates').prepend((c.gym_rates||'Ask at reception for current rates.')+'\n');
     all('.pe-contact').forEach(el=>{
+      el.dataset.address=c.gym_address||'';
       el.textContent=[c.gym_address,c.gym_hours].filter(Boolean).join('\n');
       for(const [prefix,value] of [['tel:',c.gym_phone],['mailto:',c.gym_email]]){
         if(!value)continue;
@@ -103,21 +180,59 @@
   const priceObserver=new IntersectionObserver(entries=>{
     if(entries.some(x=>x.isIntersecting)){priceObserver.disconnect();packages().catch(()=>{})}
   },{rootMargin:'300px'});priceObserver.observe($('pe-rates'));
+  function progress(box,s,me,day,unit){
+    const panel=document.createElement('div');
+    panel.className='pr-panel';
+    const label=d=>new Date(d+'T12:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric'});
+    const last=s.weights.at(-1),before=s.weights.at(-2);
+    const change=before?Math.round((last[1]-before[1])*100)/100:0;
+    panel.innerHTML=`<div class="pe-actions"><button data-jump="mls-graph-section">Strength &amp; bests ↓</button>
+      <button data-jump="mls-history-section">Workout history ↓</button><button data-jump="pr-body">Measurements ↓</button></div>
+      <div class="pe-actions"><button data-recovery>Recovery &amp; wellness</button><span>${esc(window.BNB_RECOVERY.badge())}</span></div>
+      <div class="pr-split"><article><div class="pe-kicker">Consistency · 4 weeks</div>
+      <h3>${s.daily.size} active days</h3>
+      <div class="pr-grid">${[...'MTWTFSS'].map(x=>'<span>'+x+'</span>').join('')}
+      ${s.dates.map(d=>'<button aria-label="'+d+(s.daily.has(d)?' trained':'')+'" data-date="'+d+'" '+(s.daily.has(d)?'':'disabled')+'>'+Number(d.slice(-2))+'</button>').join('')}</div>
+      <div class="pr-detail" aria-live="polite">Log a working set to highlight a day.</div></article>
+      <article><div class="pe-kicker">Weekly workload</div><div class="pe-actions"><button data-unit="sets">Sets</button><button data-unit="volume">Volume (kg)</button></div><div class="pr-bars" aria-live="polite"></div><p>Weeks start Monday. The current week is still in progress.</p></article></div>
+      <article id="pr-body"><div class="pe-kicker">Body measurements</div><h3>${last?last[1]+' kg · '+esc(last[0]):'Track your bodyweight'}</h3>
+      <p>${before?(change>0?'+':'')+change+' kg since '+esc(before[0])+' · ':''}Uses the bodyweight field in your workout log.</p>
+      ${me?'<div class="pe-actions"><button data-pe="weight">Weigh-ins &amp; tape measurements</button><button data-pe="photos">Photos</button><button data-pe="track">Progression</button></div>':'<p>Guest logs stay in this browser. Sign in for tape measurements and photos.</p><div class="pe-actions"><button data-pe="weight">Sign in</button></div>'}</article>`;
+    box.querySelector('.pe-metrics').nextElementSibling.after(panel);
+    all('[data-jump]',panel).forEach(b=>b.onclick=()=>$(b.dataset.jump).scrollIntoView({block:'start'}));
+    const days=all('[data-date]:enabled',panel);
+    days.forEach(b=>b.onclick=()=>{
+      days.forEach(n=>n.setAttribute('aria-pressed',String(n===b)));
+      const d=b.dataset.date;
+      panel.querySelector('.pr-detail').textContent=label(d)+' · '+[...s.daily.get(d)].map(([name,n])=>name+' × '+n+(n===1?' set':' sets')).join(' · ');
+    });
+    (days.find(b=>b.dataset.date===day)||days.at(-1))?.onclick();
+    const units=all('[data-unit]',panel);
+    units.forEach(b=>b.onclick=()=>{
+      units.forEach(n=>n.setAttribute('aria-pressed',String(n===b)));
+      const values=s[b.dataset.unit],max=Math.max(1,...values);
+      panel.querySelector('.pr-bars').innerHTML=values.map((v,i)=>'<div><span>'+label(s.dates[i*7])+'</span><i><b style="width:'+100*v/max+'%"></b></i><strong>'+v.toLocaleString(undefined,{maximumFractionDigits:1})+'</strong></div>').join('');
+    });
+    (units.find(b=>b.dataset.unit===unit)||units[0]).onclick();
+  }
   function stats(){
     const t=window.BNB_TRAINING, box=$('pe-review'), week=$('pe-week');
     if(!t||!window.BNB_PERFORMANCE)return;
     const me=who(),s=window.BNB_PERFORMANCE.analyse(t.history()||[],t.plannedDays(),n=>window.BNB_MORE?.musclesOf(n)||['Other']);
+    $('wf-week').textContent=s.days+' days · '+s.sets[3]+' sets this week';
     const metrics='<div class="pe-metrics">'+[[s.days,'Days logged'],[s.matched+' / '+s.planned,'Planned days hit'],[s.sets[3],'Working sets'],[Math.round(s.volume[3]).toLocaleString(),'Volume · kg']].map(([n,l])=>'<div><strong>'+n+'</strong>'+l+'</div>').join('')+'</div>';
     week.innerHTML=me?'<div class="pe-kicker">This week · '+esc(me.mstatus||'Account')+'</div>'+metrics+'<div class="pe-actions"><button data-pe="session">Train</button><button data-pe="review">Progress</button><button data-pe="nutrition">Nutrition</button><button data-pe="schedule">Bookings</button></div>':'';
     const max=Math.max(1,...s.groups.flatMap(x=>x[1]));
+    const activeDay=box.querySelector('[data-date][aria-pressed=true]')?.dataset.date;
+    const activeUnit=box.querySelector('[data-unit][aria-pressed=true]')?.dataset.unit;
     const selected=box.querySelector('select')?.value, expanded=box.querySelector('details')?.open;
-    box.innerHTML='<div class="pe-kicker">Training review / This week</div>'+metrics+
+    box.innerHTML='<div class="pe-actions"><h2 style="margin-right:auto">My progress</h2><button data-pe="session">Train now →</button></div><div class="pe-kicker">This week</div>'+metrics+
       '<p>Planned days count logs on scheduled weekdays. Volume uses weight × reps, excluding warm-ups.</p>'+
-      (me?'<div class="pe-actions"><button data-pe="weight">Body metrics</button><button data-pe="track">Progression</button><button data-pe="photos">Photos</button></div>':'')+
       (s.groups.length?'<h3>Working sets by muscle</h3><p>Four weeks starting on the dates below. A compound lift can count for several muscles.</p><table><thead><tr><th>Week of</th>'+[0,7,14,21].map(i=>'<th>'+s.dates[i].slice(5)+'</th>').join('')+'</tr></thead><tbody>'+s.groups.map(([g,v])=>'<tr><th>'+esc(g)+'</th>'+v.map(n=>'<td style="background:rgba(211,161,27,'+(.04+.48*n/max)+')">'+n+'</td>').join('')+'</tr>').join('')+'</tbody></table>':'<p>Log a working set to start your four-week chart.</p>')+
       '<h3>New weight records</h3>'+(s.records.slice(0,6).map(r=>'<p>'+esc(r.date)+' · '+esc(r.name)+' <b>'+r.kg+' kg</b></p>').join('')||'<p>Beat a previous weight to see a record here.</p>')+
       '<details><summary>Plan a deload</summary><p>Preview a lighter week. This does not change your programme.</p><label>Reduce planned sets by <select><option>20</option><option>30</option><option>40</option><option>50</option></select> %</label><div class="pe-deload"></div></details>';
     const sel=box.querySelector('select');
+    progress(box,s,me,activeDay,activeUnit);
     if(selected)sel.value=selected;
     if(expanded)box.querySelector('details').open=true;
     sel.onchange=()=>{box.querySelector('.pe-deload').innerHTML=tc.DAY_ORDER.map(d=>{
@@ -127,7 +242,7 @@
     }).join('')};sel.onchange();
   }
   window.bnbRefreshPerformance=stats;
-  document.addEventListener('bnb-auth-changed',()=>{syncDock();stats()});
+  document.addEventListener('bnb-auth-changed',()=>{syncDock();stats();paintHome();if(modal.open)modal.close()});
   window.addEventListener('pageshow',syncDock);
   syncDock();stats();
   const log=$('mls-blocks'),floor=$('pe-floor');
@@ -148,7 +263,8 @@
     return next;
   }
   $('pe-focus').onclick=()=>{focus=!focus;updateFloor()};
-  $('pe-next').onclick=()=>updateFloor()?.scrollIntoView({block:'center'});
+  $('pe-next').onclick=()=>{const next=updateFloor();if(next){window.bnbViews?.reveal(next);next.scrollIntoView({block:'center'})}};
   new MutationObserver(updateFloor).observe(log,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
   updateFloor();
 })();
+

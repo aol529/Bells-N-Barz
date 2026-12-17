@@ -21,18 +21,18 @@
    ========================================================================= */
 (function(){
   const D = window.BNB_PREP_DATA || { days: {}, index: [] };
-  const ORDER = ['pulse', 'mobilize', 'core', 'activate', 'potentiate'];
-  const LABEL = { pulse: '① Pulse', mobilize: '② Mobilize', core: '◆ Core', activate: '③ Activate', potentiate: '④ Potentiate' };
-  const SHORT = { pulse: 'Pulse', mobilize: 'Mobilize', core: 'Core', activate: 'Activate', potentiate: 'Potentiate' };
+  const ramp=window.BNB_RAMP, SHORT=ramp.names;
+  const label=(k,order)=> (order.indexOf(k)+1)+'. '+SHORT[k];
   const DAYNAME = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
   const esc = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   let api = null;
+  const signatures={};
   const tabs = {};          // day -> current tab
   const holdTimers = {};    // day -> start time while the hold is running
   const holdPaused = {};    // day -> ms held so far while paused (members' pause button)
 
   const plan = day => D.days[day] || null;
-  const stagesOf = day => { const p = plan(day); return p ? ORDER.filter(k => p[k]) : []; };
+  const stagesOf = day => ramp.forDay(window.BNB_TC?.programData,day);
   const planned = (day, k) => { const p = plan(day); return p && p[k] ? p[k].groups.flatMap(g => g.drills) : []; };
   const st = () => api.store();
   const parse = s => { try { return JSON.parse(s || 'null'); } catch(e){ return null; } };
@@ -90,6 +90,8 @@
     const ks = stagesOf(day);
     if (!ks.length){ box.innerHTML = ''; api.showPerform(true); return; }
     const o = load(day);
+    const signature=ks.join(',');
+    if(signatures[day]!==signature){delete tabs[day];signatures[day]=signature}
     let cur = tabs[day];
     if (!cur || (cur !== 'perform' && !ks.includes(cur))) cur = tabs[day] = defaultTab(day, o);
     api.showPerform(cur === 'perform');
@@ -100,8 +102,8 @@
       h += '<button type="button" class="btn2 pp-same-all">↻ Same prep as last ' + esc(DAYNAME[day] || day) + '</button>';
     h += '<div class="pp-strip" role="tablist" aria-label="Session stages">' +
       ks.map(k => { const s = status(day, o, k); return '<button type="button" role="tab" class="pp-tab pp-' + s + (cur === k ? ' on' : '') + '" data-pp-tab="' + k + '" aria-selected="' + (cur === k) + '">' +
-        '<span>' + LABEL[k].split(' ')[0] + (icon(s) ? ' ' + icon(s) : '') + '</span><small>' + SHORT[k] + '</small></button>'; }).join('') +
-      '<button type="button" role="tab" class="pp-tab pp-perform' + (cur === 'perform' ? ' on' : '') + '" data-pp-tab="perform" aria-selected="' + (cur === 'perform') + '"><span>⑤</span><small>Perform</small></button></div>';
+        '<span>' + String(ks.indexOf(k)+1) + (icon(s) ? ' ' + icon(s) : '') + '</span><small>' + SHORT[k] + '</small></button>'; }).join('') +
+      '<button type="button" role="tab" class="pp-tab pp-perform' + (cur === 'perform' ? ' on' : '') + '" data-pp-tab="perform" aria-selected="' + (cur === 'perform') + '"><span>'+(ks.length+1)+'</span><small>Perform</small></button></div>';
     h += '<div class="pp-stages">' + ks.map((k, i) => panel(day, o, k, ks[i + 1], prev, cur === k)).join('') + '</div>';
     h += '<datalist id="pp-index">' + (D.index || []).map(n => '<option value="' + esc(n) + '">').join('') + '</datalist></div>';
     box.innerHTML = h;
@@ -123,7 +125,7 @@
       return x;
     };
     let h = '<section class="pp-panel' + (on ? ' on' : '') + '" data-pp-stage="' + k + '" role="tabpanel">' +
-      '<div class="pp-head"><b>' + LABEL[k] + '</b>' + (p.presc ? '<span class="pp-presc">' + esc(p.presc) + '</span>' : '') + '<span class="pp-acts">' +
+      '<div class="pp-head"><b>' + label(k,stagesOf(day)) + '</b>' + (p.presc ? '<span class="pp-presc">' + esc(p.presc) + '</span>' : '') + '<span class="pp-acts">' +
       (prev && prev.stages && prev.stages[k] && (prev.stages[k].items || []).length ? '<button type="button" class="wm-link" data-pp-same="' + k + '">↻ Same as last ' + esc((DAYNAME[day] || '').slice(0, 3)) + '</button>' : '') +
       (k !== 'pulse' ? '<button type="button" class="wm-link" data-pp-all="' + k + '">All</button>' : '') + '</span></div>';
     p.groups.forEach(g => {
@@ -284,7 +286,8 @@
     });
     if (skipped.length) out.skipped = skipped;
     if (o.hold && o.hold.secs) out.hold = { name: o.hold.name || (plan(day) || {}).hold, secs: o.hold.secs };
-    return Object.keys(out).length ? out : null;
+    // order only beside real stages: the app counts any key but 'skipped' as a done warm-up (Sync.kt prepDone).
+    return Object.keys(out).length ? (Object.keys(out).some(k => k !== 'skipped') ? {...out,order:stagesOf(day)} : out) : null;
   }
 
   /* ---------------- the session sheet ---------------- */
@@ -313,7 +316,7 @@
     let h = '<div class="pp-sheet"><div class="pp-sheet-head"><div><b>' + esc(data.title) + '</b><span>' + esc(data.dateLabel) + '</span></div>' +
       (data.stats && data.stats.length ? '<div class="pp-sheet-stats">' + data.stats.map(([v, l]) => '<span><b>' + esc(v) + '</b> ' + esc(l) + '</span>').join('') + '</div>' : '') + '</div>';
     h += '<table class="pp-sheet-t">';
-    ORDER.forEach(k => { if (prep[k]) h += '<tr><th>' + LABEL[k] + '</th><td>' + prepLine(k, prep[k]) + '</td></tr>'; });
+    ramp.history(prep).forEach(k => { if (prep[k]) h += '<tr><th>' + label(k,ramp.history(prep)) + '</th><td>' + prepLine(k, prep[k]) + '</td></tr>'; });
     const ex = (data.exercises || []).filter(e => (e.sets || []).some(s => s.done || String(s.wt || '').trim() || String(s.reps || '').trim()));
     if (ex.length) h += '<tr><th>⑤ Perform</th><td>' + ex.map(e => '<div class="pp-sheet-ex"><b>' + esc(e.name) + (data.records && data.records.has(e.name) ? ' <span class="pp-pr">★ PR</span>' : '') + '</b> ' + setsLine(e) + '</div>').join('') +
       '<div class="pp-faint">Weights in ' + (window.BNB_MORE ? window.BNB_MORE.unit() : 'kg') + '. W = warm-up.</div></td></tr>';
@@ -331,7 +334,7 @@
     const out = ['*' + String(data.title).toUpperCase() + '*', data.dateLabel];
     if (data.stats && data.stats.length) out.push(data.stats.map(([v, l]) => v + ' ' + l).join(' · '));
     out.push('');
-    ORDER.forEach(k => { if (prep[k]) out.push('*' + LABEL[k] + '*  ' + strip(prepLine(k, prep[k]))); });
+    ramp.history(prep).forEach(k => { if (prep[k]) out.push('*' + label(k,ramp.history(prep)) + '*  ' + strip(prepLine(k, prep[k]))); });
     const ex = (data.exercises || []).filter(e => (e.sets || []).some(s => s.done || String(s.wt || '').trim() || String(s.reps || '').trim()));
     if (ex.length){
       out.push('*⑤ Perform*');
@@ -379,7 +382,7 @@
     has: day => stagesOf(day).length > 0,
     render, holdRow, snapshot, sheetHtml, sheetText, openSheet,
     // Plain text for the booklet (js/bells-n-barz-booklet.js): [label, text] per prep stage, and one exercise's sets.
-    lines: prep => ORDER.filter(k => prep && prep[k]).map(k => [LABEL[k], plain(prepLine(k, prep[k]))]),
+    lines: prep => ramp.history(prep).filter(k => prep && prep[k]).map(k => [label(k,ramp.history(prep)), plain(prepLine(k, prep[k]))]),
     setsText: e => plain(setsLine(e)),
     reset(day){ delete tabs[day]; }
   };

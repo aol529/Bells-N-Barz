@@ -89,6 +89,7 @@
     return String(name || '').split(' — ')[0].split(' - ')[0].split('(')[0]
       .trim().toLowerCase().replace(/\s+/g, ' ').replace(/s$/, '');
   }
+  const starterGuides=index(window.BNB_STARTER_GUIDES||[]);
   let guides = null, loading = null;
   const GUIDE_CACHE = 'bnb-exercise-guides-v1';
   try { const c = JSON.parse(localStorage.getItem(GUIDE_CACHE)); if (Array.isArray(c)) guides = index(c); } catch(e){}
@@ -113,41 +114,48 @@
   }
 
   // A small "How to" button in the exercise's header.
-  function howToButton(exHead, name, redraw){
-    if (!String(name || '').trim()) return;
-    const g = guides && guides.get(guideKey(name));
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'wp-howto';
-    b.textContent = g ? 'How to' : (canEdit() ? '+ Guide' : 'How to');
-    // The guide's first photo as a thumbnail, so the move is recognisable at a glance.
-    const pic = g && (g.images || [])[0];
-    if (pic){ const i = document.createElement('img'); i.src = pic; i.alt = ''; i.loading = 'lazy'; b.classList.add('wp-howto-pic'); b.prepend(i); }
-    b.onclick = () => openGuide(name, redraw);
-    exHead.appendChild(b);
+  function howToButton(exHead, name, redraw, equipment){
+    const input=exHead.querySelector('.cs-freeform-name');
+    if (!input && !String(name || '').trim()) return;
+    const current=()=>String(input?input.value:name||'').trim();
+    const b=document.createElement('button');
+    b.type='button'; b.className='wp-howto';
+    function sync(){
+      const key=guideKey(current()),live=guides?.get(key),starter=starterGuides.get(key);
+      const media=window.BNB_MEDIA.mediaFor(live,starter);
+      b.hidden=!current();
+      b.textContent=media.loop?'▶ Demo':'How to';
+      b.setAttribute('aria-label','Exercise guide for '+current());
+      b.classList.toggle('wp-howto-pic',!!media.photos.length);
+      if(media.photos.length){
+        const pic=document.createElement('img');pic.loading='lazy';pic.alt='';pic.src=media.photos[0];b.prepend(pic);
+      }
+    }
+    input?.addEventListener('change',sync);
+    input?.addEventListener('input',()=>{b.hidden=!current()});
+    exHead.addEventListener('change',sync);
+    b.onclick=()=>openGuide(current(),redraw,equipment);
+    exHead.append(b);sync();
   }
 
-  function openGuide(name, redraw){
-    const g = guides && guides.get(guideKey(name));
-    if (!g && canEdit()) return editGuide(name, null, redraw);
-    let html;
-    if (!g){
-      html = '<p class="wp-muted">No guide for this one yet. Ask your coach on the floor to show you.</p>' +
-        '<p><a class="btn2" target="_blank" rel="noopener" href="' + esc(ytSearch(name)) + '">Search YouTube</a></p>';
-    } else {
-      const cues = String(g.cues || '').split('\n').map(c => c.trim()).filter(Boolean);
-      const pics = (g.images || []).filter(Boolean);
-      html = (pics.length ? '<div class="wp-pics">' + pics.map(u => '<img loading="lazy" alt="" src="' + esc(u) + '">').join('') + '</div>' : '') +
-        (g.muscles ? '<div class="wp-lbl">Works</div><p><b>' + esc(g.muscles) + '</b></p>' : '') +
-        (cues.length ? '<div class="wp-lbl">How to</div><ol class="wp-cues">' + cues.map(c => '<li>' + esc(c) + '</li>').join('') + '</ol>' : '') +
-        (g.mistakes ? '<div class="wp-lbl">Watch out for</div><p class="wp-muted">' + esc(g.mistakes) + '</p>' : '') +
-        '<p class="wp-actions">' + (g.video_url ? '<a class="btn2 primary" target="_blank" rel="noopener" href="' + esc(g.video_url) + '">Watch the video</a> ' :
-          '<a class="btn2" target="_blank" rel="noopener" href="' + esc(ytSearch(g.name)) + '">Search YouTube</a> ') +
-        (canEdit() ? '<button type="button" class="btn2" data-wp-edit>Edit guide</button>' : '') + '</p>';
-    }
-    const m = UI.modal(g ? g.name : name, html);
-    const edit = m.body.querySelector('[data-wp-edit]');
-    if (edit) edit.onclick = () => { m.close(); editGuide(name, g, redraw); };
+  function openGuide(name,redraw,equipment){
+    const key=guideKey(name),live=guides?.get(key),starter=starterGuides.get(key);
+    const g=live||starter;
+    if(!g&&canEdit())return editGuide(name,null,redraw);
+    const cues=String(g?.cues||'').split('\n').map(c=>c.trim()).filter(Boolean);
+    const html='<div class="em-media"></div>'+
+      (g?.muscles?'<div class="wp-lbl">Works</div><p><b>'+esc(g.muscles)+'</b></p>':'')+
+      (equipment?'<div class="wp-lbl">Equipment</div><p>'+esc(equipment)+'</p>':'')+
+      (cues.length?'<div class="wp-lbl">How to</div><ol class="wp-cues">'+cues.map(c=>'<li>'+esc(c)+'</li>').join('')+'</ol>':'')+
+      (g?.mistakes?'<div class="wp-lbl">Watch out for</div><p class="wp-muted">'+esc(g.mistakes)+'</p>':'')+
+      (!g?'<p>No local guide for this exercise yet.</p>':'')+
+      '<p class="wp-actions"><a class="btn2" target="_blank" rel="noopener noreferrer" href="'+esc(ytSearch(name))+'">Search YouTube</a>'+
+      (canEdit()?'<button type="button" class="btn2" data-wp-edit>'+(live?'Edit guide':'Add coach guide')+'</button>':'')+'</p>';
+    let dispose;
+    const m=UI.modal(g?.name||name,html,{wide:true,onClose:()=>dispose?.()});
+    dispose=window.BNB_MEDIA.mount(m.body.querySelector('.em-media'),name,window.BNB_MEDIA.mediaFor(live,starter));
+    const edit=m.body.querySelector('[data-wp-edit]');
+    if(edit)edit.onclick=()=>{m.close();editGuide(name,live||null,redraw)};
   }
 
   const MAX_PICS = 4, PIC_BUCKET = 'exercise-images';

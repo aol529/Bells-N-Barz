@@ -106,16 +106,26 @@
 <section class="site-page active" id="site-home">
 <div class="pe-hero">
  <div class="pe-wrap">
-  <div class="pe-kicker">Belle’s n’ Barz &nbsp; / &nbsp; Strength &amp; coaching</div>
-  <h1>BE THE <em>1%.</em></h1>
-  <p class="pe-tag">Strength. Discipline. Longevity.</p>
-  <div class="pe-actions"><button id="home-start-btn" class="pe-primary">Join the gym →</button><button data-pe="session">Try a workout</button></div>
-  <p id="home-start-text">Log a workout free. Gym membership unlocks bookings and coach messages.</p>
-  <button class="pe-link" id="pe-login">Member sign in ↗</button>
+  <div class="pe-kicker" id="wf-date">Today’s workout</div>
+  <h1 id="wf-title">Train today</h1>
+  <p id="wf-dose"></p>
+  <div class="pe-actions"><button class="pe-primary" id="wf-start">▶ Start workout</button><button id="wf-browse">Browse workouts</button></div>
+  <div class="pe-actions wf-links"><button id="wf-personal">Personalise</button><button id="wf-build">Build my own</button><button id="pe-login">Member sign in ↗</button></div>
+  <small id="wf-note">No account needed. Guest workouts stay in this browser.</small>
  </div>
 </div>
+<nav class="pe-wrap wf-shortcuts" aria-label="Training shortcuts">
+ <button data-pe="review"><span>My progress</span><small id="wf-week">History &amp; records</small></button>
+ <button data-site-jump="contacts"><span>Coaching</span><small>Book a trainer at the gym</small></button>
+ <button id="wf-gym"><span>Find the gym</span><small>Hours, location &amp; membership</small></button>
+ <button data-recovery><span>Recovery</span><small>Check-in &amp; routines</small></button>
+</nav>
+<dialog id="wf-modal" aria-labelledby="wf-heading">
+ <form method="dialog"><button aria-label="Close" class="wf-close">×</button></form>
+ <h2 id="wf-heading"></h2><div id="wf-content"></div>
+</dialog>
 <div class="pe-wrap pe-body">
- <section><div class="pe-kicker">01 / The method</div><h2>Build a stronger week</h2>
+ <section><div class="pe-kicker">01 / The method</div><h2>Your training week</h2>
  <p>Prepare for each lift, train in blocks and use your last session to plan the next. Pick a day to see the programme.</p>
  <div class="pe-days" role="group" aria-label="Training day"></div>
  <div id="pe-plan" aria-live="polite"></div>
@@ -125,7 +135,7 @@
  <section><div class="pe-kicker">02 / Access</div><h2>Choose how you train</h2>
  <div class="pe-grid">
  <article><b>Free workout log</b><p>Start without an account. Guest records stay in this browser. Export a backup from Workout.</p><button data-pe="session">Start a session →</button></article>
- <article class="pe-accent"><b>Gym membership</b><p id="pe-rates">Creating an account is the first step. The gym activates your membership.</p><button data-pe="join">Create account →</button></article>
+ <article class="pe-accent"><b>Gym membership</b><p id="pe-rates">Creating an account is the first step. The gym activates your membership.</p><p id="home-start-text"></p><button id="home-start-btn">Join the gym →</button></article>
  <article><b>Personal coaching</b><p>Buy one-on-one session credits separately from your gym membership.</p><div id="pe-prices"></div><button data-site-jump="shop" data-shop-filter="package">Session packages →</button></article>
  </div></section>
  <section><div class="pe-kicker">03 / On the floor</div><h2>Inside the gym</h2>
@@ -135,7 +145,7 @@
  </section>
  <section><div class="pe-kicker">04 / Beyond the gym</div><h2>Train anywhere</h2>
  <div class="pe-actions"><a id="home-app-link" href="app.html">Member app ↗</a><a href="chuma.html">Cham-Chuma · offline training ↗</a><button id="home-recipes-link">Recipes</button><button data-site-jump="gym">Training manual</button><button data-site-jump="shop">Shop</button></div></section>
- <section><div class="pe-kicker">05 / Visit</div><h2>Find the gym</h2><div class="pe-contact"></div><div class="pe-actions"><button data-site-jump="contacts">Contacts &amp; bookings →</button><a href="privacy.html">Privacy</a><a href="staff.html">Staff portal ↗</a></div></section>
+ <section id="wf-visit"><div class="pe-kicker">05 / Visit</div><h2>Find the gym</h2><strong>BE THE 1%.</strong><div class="pe-contact"></div><div class="pe-actions"><button data-site-jump="contacts">Contacts &amp; bookings →</button><a href="privacy.html">Privacy</a><a href="staff.html">Staff portal ↗</a></div></section>
 </div></section>
 
 <section class="site-page" id="site-blog">
@@ -1749,7 +1759,7 @@
 </section>
 <!-- ================= FOOD LOG (section key stays 'nutrition') ================= -->
 <section class="me-section" id="tab-nutrition"><div class="pe-actions"><button data-pe="mealplan">Meal plan</button><button data-pe="recipes">Recipes</button><button data-pe="fasting">Fasting</button></div><div id="pe-food"></div>
-<div class="day-head"><h2>Food Log</h2></div>
+<div class="day-head"><h2>Nutrition</h2></div>
 <div class="day-focus">Log what you ate each day and watch the trend, not any single day</div>
 
 <div class="weight-stats" id="nutrition-goal-summary" style="display:none;margin-bottom:20px;">
@@ -1760,6 +1770,34 @@
 </div>
 <div class="field-hint" id="nutrition-goal-source" style="display:none;margin:-12px 0 20px;"></div>
 <div class="field-hint" id="nutrition-goal-empty" style="margin-bottom:20px;">Set your calorie &amp; macro goals in the calculator below to see today's progress here.</div>
+
+<div id="nf" hidden>
+ <div class="pe-kicker">Nutrition · Today</div>
+ <h2 id="nf-title"></h2><p id="nf-context"></p>
+ <div class="pe-actions"><button id="nf-goal">Review goals</button><button data-pe="weight">Weigh in</button><button data-pe="review">Workout progress</button></div>
+ <div class="nf-grid">
+  <article><h3>Water today</h3><strong id="nf-water"></strong><progress id="nf-bar" aria-label="Water logged"></progress>
+  <div class="pe-actions"><button data-ml="250">+250 ml</button><button data-ml="500">+500 ml</button><button data-ml="-250">−250 ml</button></div>
+  <label>My daily target (ml)<input id="nf-target" type="number" min="1" max="99999" placeholder="Optional"></label></article>
+  <article><h3>Fasting</h3><p id="nf-fast"></p><div class="pe-actions"><button data-pe="fasting">Open fasting timer</button></div><p id="nf-weight"></p></article>
+ </div>
+ <article><div class="pe-kicker">Kenyan kitchen</div><h3>Plan your week</h3>
+ <div class="nf-grid"><label>Day<select id="nf-day"></select></label><label>Menu<select id="nf-diet"><option value="mixed">Mixed</option><option value="plant">Plant-based</option><option value="fish">Fish &amp; plant-based</option></select></label></div>
+ <p id="nf-plan-label"></p><div id="nf-menu"></div>
+ <p>Numbers show a share of your daily targets. Enter actual portions and nutrients separately. Check ingredients against your dietary needs.</p>
+ <details id="nf-meal"><summary>Add a meal to today’s totals</summary>
+ <form><label>Meal and portion<input name="dish" required maxlength="120"></label>
+ <div class="nf-grid"><label>Calories<input type="number" name="calories" min="0" max="99999" required></label>
+ <label>Protein (g)<input type="number" name="proteinG" step="0.1" min="0" max="9999"></label>
+ <label>Carbs (g)<input type="number" name="carbsG" step="0.1" min="0" max="9999"></label>
+ <label>Fat (g)<input type="number" name="fatG" step="0.1" min="0" max="9999"></label></div>
+ <p>Only entered values are added. Totals may be incomplete if macros are omitted.</p>
+ <button>Add to food log</button></form></details></article>
+ <p role="status" id="nf-status"></p>
+ <article><h3>Supplement diary</h3><p>Record what you took. This diary, your water target and menu choices stay in this browser under your account.</p>
+ <form id="nf-supp"><div class="nf-grid"><label>Supplement<input name="item" required maxlength="70"></label><label>Amount and unit<input name="amount" maxlength="45" required></label><label>Date<input type="date" name="day" required></label><label>Time<input name="clock" type="time" required></label></div><button>Record supplement</button></form>
+ <div id="nf-list"></div></article>
+</div>
 
 <div class="weight-grid">
 <div class="weight-card">
@@ -1781,7 +1819,7 @@
 <input id="nutrition-notes" placeholder="e.g. cheat day" type="text"/>
 <button class="weight-submit" id="nutrition-submit" type="button">Log Day</button>
 </div>
-<p class="weight-hint">Logging the same date again overwrites that day's entry.</p>
+<p class="weight-hint">This form replaces the selected day’s totals. Use Add a meal above for individual meals.</p>
 </div>
 <div class="side-col">
 <div class="weight-stats" id="nutrition-stats" style="display:none;">
@@ -2521,6 +2559,11 @@
     <div class="ls-field"><label>Bodyweight</label><input type="text" id="mls-bw" placeholder="kg or BW"></div>
   </div>
 
+  <div id="wv-bar">
+    <div role="group" aria-label="Workout view" class="wv-switch"><button type="button" data-wv="phase" aria-pressed="true">Phases</button><button type="button" data-wv="guided">Guided</button><button type="button" data-wv="full">Full workout</button></div>
+    <small id="wv-status" role="status"></small><small id="wv-hint" hidden>Tick the drills you do. Use Next to skip alternatives.</small>
+    <div id="wv-controls"><select id="wv-picker" aria-label="Jump to a phase or exercise"></select><button type="button" data-wv-prev>← Back</button><button type="button" data-wv-next>Next →</button></div>
+  </div>
   <div id="mls-prep"></div>
   <div class="cs-mode-row" id="mls-mode-row">
     <span class="cs-mode-label">Log:</span>
@@ -2531,6 +2574,8 @@
 
   <div id="pe-floor" hidden><div class="pe-actions"><strong id="pe-count" role="status"></strong><button id="pe-next" type="button">Next set ↓</button><button id="pe-focus" type="button" aria-pressed="false">Focus block</button></div><progress aria-label="Sets completed"></progress></div>
   <div id="mls-blocks"></div>
+  <section id="wv-recovery"><h3>Cool down &amp; review</h3><p>Ease out of the session at your own pace. Check your logged sets, then add any notes before finishing.</p></section>
+  <div id="wv-bottom"><button type="button" data-wv-prev>← Back</button><button type="button" data-wv-next>Next →</button></div>
 
   <div class="ls-field" style="width:100%;margin-bottom:10px;">
     <label>Session Notes / RPE</label>
@@ -3145,11 +3190,14 @@
 })();
 </script>
 <script src="js/bells-n-barz-lift-tools.js?v=__BUILD__"></script>
+<script src="js/exercise-library.js?v=__BUILD__"></script>
+<script src="js/exercise-media.js?v=__BUILD__"></script>
 <script src="js/bells-n-barz-workout-plus.js?v=__BUILD__"></script>
 <script src="js/bells-n-barz-workout-more.js?v=__BUILD__"></script>
 <script src="js/bells-n-barz-my-stats.js?v=__BUILD__"></script>
 <script src="js/bells-n-barz-booklet.js?v=__BUILD__"></script>
 <script src="js/bells-n-barz-prep-data.js?v=__BUILD__"></script>
+<script src="js/ramp-order.js?v=__BUILD__"></script>
 <script src="js/bells-n-barz-prep.js?v=__BUILD__"></script>
 <script src="js/bells-n-barz-checkin.js?v=__BUILD__"></script>
 <script src="js/bells-n-barz-parking.js?v=__BUILD__"></script>
@@ -3211,6 +3259,6 @@
 <!-- LAZY-LOADED MODULE: bells-n-barz-migrate.js (loaded on demand — see bnbLoadModule) -->
 </script>
 
-<script src="js/performance-stats.js?v=__BUILD__"></script><script src="js/performance.js?v=__BUILD__"></script>
+<script src="js/performance-stats.js?v=__BUILD__"></script><script src="js/recovery.js?v=__BUILD__"></script><script src="js/performance.js?v=__BUILD__"></script><script src="js/workout-views.js?v=__BUILD__"></script>
 </body>
 </html>
