@@ -550,6 +550,10 @@ Run in order, after 153–155. `bnb-sql-156-161.sql` is all six in one paste.
 - **161-member-calendar.sql**: private personal calendar plans; `weekly_pt` books 2–8 matching weekly
   trainer slots through `book_pt_slot` in one go.
 
+## Trainer qualifications (Dec 2026)
+
+- `162-trainer-profile-fields.sql`: optional **specialisations** and **qualifications** on trainer listings (needs 153). The website's trainer application form shows the two fields only once this has run; the Android app (12.8) reads them too. Safe to run again.
+
 ## Already applied elsewhere, not part of this folder
 
 - **`promote kevin to admin and coach.sql`** — a one-off account change,

@@ -3,9 +3,13 @@
  const db=()=>bnbClient.from('provider_directory');
  const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const label=k=>k==='gym'?'gym':'trainer';
- const match=(r,q)=>[r.title,r.area,r.services].join(' ').toLowerCase().includes(q.trim().toLowerCase());
+ const match=(r,q)=>[r.title,r.area,r.services,r.specialisations,r.qualifications].join(' ').toLowerCase().includes(q.trim().toLowerCase());
+ // sql/162: trainers' specialisations and qualifications (optional; only once 162 has run).
+ const qualFields='id,specialisations,qualifications';
+ const extras=r=>(r.specialisations?'<p class="pd-extra"><b>Specialisations</b> · '+esc(r.specialisations)+'</p>':'')+
+   (r.qualifications?'<p class="pd-extra"><b>Qualifications</b> · '+esc(r.qualifications)+'</p>':'');
  function card(r){
-   return '<article class="pd-card"><small>'+label(r.kind)+' · '+esc(r.area)+'</small><h3>'+esc(r.title)+'</h3><p>'+esc(r.services)+'</p><p>'+esc(r.rates||'Ask about rates')+'</p><a href="tel:'+esc(r.phone)+'">Call '+esc(r.phone)+'</a></article>';
+   return '<article class="pd-card"><small>'+label(r.kind)+' · '+esc(r.area)+'</small><h3>'+esc(r.title)+'</h3><p>'+esc(r.services)+'</p>'+extras(r)+'<p>'+esc(r.rates||'Ask about rates')+'</p><a href="tel:'+esc(r.phone)+'">Call '+esc(r.phone)+'</a></article>';
  }
  const when=x=>new Date(x).toLocaleString('en-KE',{timeZone:'Africa/Nairobi',dateStyle:'medium',timeStyle:'short'})+' EAT';
  const price=v=>v==null?'Ask for pricing':v===0?'Free':'KES '+Number(v).toLocaleString('en-KE');
@@ -221,7 +225,7 @@
    secondary.textContent=trainer?'Session packages':'Contact the gym';
    secondary.onclick=()=>{modal.close();if(trainer)document.querySelector('#site-home [data-shop-filter]').click();else window.switchSite('contacts')};
    const result=find('.pd-results'),apply=find('.pd-apply'),search=find('input[type=search]');
-   let rows=[],meta=null,gymReady=false;
+   let rows=[],meta=null,gymReady=false,qualReady=false;
    if(notice){
      const msg=document.createElement('p');msg.setAttribute('role','status');
      msg.textContent={request:'Request sent. Wait for the gym to confirm.',confirm:'Booking confirmed.',decline:'Request declined.',attend:'Attendance recorded.',offer:'Slot published.',cancel:'Booking cancelled.',remove:'Slot removed.',book:'Booking confirmed. See My consultations for contact details.',rate:'Rating submitted.'}[notice];
@@ -239,6 +243,10 @@
    const mine=who()?await bnbClient.rpc('my_provider_cards'):{data:[]};
    const row=mine.data?.find(r=>r.kind===kind);
    if(trainer){
+     try{
+       const q=await db().select(qualFields).eq('kind','trainer').eq('status','approved');
+       if(!q.error){qualReady=true;rows.forEach(r=>Object.assign(r,q.data.find(x=>x.id===r.id)||{}));search.oninput()}
+     }catch{}
      try{meta=(await bnbClient.rpc('trainer_catalogue')).data}catch{}
      if(!body.contains(result))return;
      if(meta){
@@ -278,7 +286,10 @@
    apply.innerHTML=`<details><summary>Apply as an independent ${kind}</summary>
    <form><label>Public name<input name="title" minlength="2" maxlength="80" required></label>
    <label>Town or neighbourhood<input name="area" minlength="2" maxlength="80" required></label>
-   <label>${trainer?'Specialities and training format':'Equipment, facilities and hours'}<textarea name="services" minlength="5" maxlength="450" required></textarea></label>
+   <label>${trainer?(qualReady?'Services and training format':'Specialities and training format'):'Equipment, facilities and hours'}<textarea name="services" minlength="5" maxlength="450" required></textarea></label>
+   ${trainer&&qualReady?`<label>Specialisations (optional)<input name="specialisations" maxlength="250" placeholder="e.g. strength, weight loss, pre- and post-natal"></label>
+   <label>Qualifications (optional)<textarea name="qualifications" maxlength="450" placeholder="Certificates, courses, years coaching"></textarea></label>
+   <p>Reviewers check qualifications before approval. List only what you can show proof of.</p>`:''}
    ${meta?`<label>Experience coached<select name="experience"><option>All levels</option>${levels}</select></label>
    <label>30-minute consultation fee · KES<input type="number" name="fee_kes" required min="0" max="1000000" step="1"></label>`:''}
    ${gymReady?gymForm:''}
@@ -318,7 +329,9 @@
    list.textContent=data.length?'':'No applications yet.';
    const extra=await db().select('id,fee_kes,experience').eq('kind','trainer');
    const gymExtra=await db().select(gymFields).eq('kind','gym');
+   const qualExtra=await db().select(qualFields).eq('kind','trainer');
    for(const r of data){
+     if(!qualExtra.error)Object.assign(r,qualExtra.data.find(x=>x.id===r.id)||{});
      const div=document.createElement('div');div.innerHTML=card(r);
      const article=div.firstChild;list.append(article);
      const gymInfo=gymExtra.data?.find(x=>x.id===r.id);
