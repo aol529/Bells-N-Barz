@@ -616,6 +616,30 @@
     } catch(e){ /* storage unavailable */ }
   }
 
+  /* Two devices, one record (Dec 2026): the phone app and this page both
+     save the whole live store to mls_live_store. So neither wipes the
+     other's sets, each keeps the last copy it agreed with the server (the
+     "base") and sends a key-by-key merge: keys changed here since the base
+     win, every other key is taken from the server's current copy. The app
+     does the same (WorkoutLocal.merge). */
+  const MLS_BASE_KEY = "bnb-member-livesession-base-v1:";
+  function mlsBase(ownerId){
+    try { const raw = localStorage.getItem(MLS_BASE_KEY + ownerId); return raw ? JSON.parse(raw) : null; }
+    catch(e){ return null; }
+  }
+  function setMlsBase(ownerId, store){
+    try { localStorage.setItem(MLS_BASE_KEY + ownerId, JSON.stringify(store || {})); } catch(e){}
+  }
+  function mergeMlsStores(base, mine, server){
+    if (!base) return Object.assign({}, mine);   // no base yet: this device's copy, as before
+    const out = {}, same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    new Set([...Object.keys(mine || {}), ...Object.keys(server || {}), ...Object.keys(base)]).forEach(k => {
+      const v = same((mine || {})[k], base[k]) ? (server || {})[k] : (mine || {})[k];
+      if (v !== undefined) out[k] = v;
+    });
+    return out;
+  }
+
   let mlsSaveStatus = isMlsPending() ? 'offline' : 'idle'; // idle|saving|saved|offline
   function setMlsSaveStatus(status){
     mlsSaveStatus = status;
@@ -645,6 +669,7 @@
     }
     if (data && data.length && data[0].data) {
       mlsStore = data[0].data;
+      setMlsBase(owner.id, mlsStore);
       persistMlsStoreLocal();
       if (typeof renderMlsDay === 'function') renderMlsDay();
     }
@@ -670,11 +695,24 @@
   }
   async function pushMlsStoreToSupabase(owner){
     try {
+      // Read the server's copy first and merge (see mergeMlsStores).
+      const sending = JSON.parse(JSON.stringify(mlsStore));
+      const { data: rows, error: readError } = await bnbClient.from('mls_live_store').select('data').eq('owner_id', owner.id);
+      if (readError) throw readError;
+      const server = (rows && rows[0] && rows[0].data) || {};
+      const merged = mergeMlsStores(mlsBase(owner.id), sending, server);
       const { error } = await bnbClient.from('mls_live_store')
-        .upsert([{ owner_id: owner.id, data: mlsStore, updated_at: new Date().toISOString() }], { onConflict: 'owner_id' });
+        .upsert([{ owner_id: owner.id, data: merged, updated_at: new Date().toISOString() }], { onConflict: 'owner_id' });
       if (error) throw error;
-      setMlsPending(false);
-      setMlsSaveStatus('saved');
+      setMlsBase(owner.id, merged);
+      // Anything typed while this was going up stays on top, still waiting.
+      const typedMeanwhile = JSON.stringify(mlsStore) !== JSON.stringify(sending);
+      mlsStore = typedMeanwhile ? mergeMlsStores(sending, mlsStore, merged) : merged;
+      persistMlsStoreLocal();
+      if (JSON.stringify(merged) !== JSON.stringify(sending) && typeof renderMlsDay === 'function') renderMlsDay();
+      setMlsPending(typedMeanwhile);
+      setMlsSaveStatus(typedMeanwhile ? 'saving' : 'saved');
+      if (typedMeanwhile) saveMlsStore();
     } catch(e){
       console.warn('Supabase save mls_live_store failed:', e);
       setMlsSaveStatus('offline');
