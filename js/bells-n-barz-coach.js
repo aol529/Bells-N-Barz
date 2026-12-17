@@ -32,6 +32,24 @@
   let adminLoading = Promise.resolve();  // the client load in flight (see loadAdminProgramFor)
   let adminNotifiedThisLoad = false; // saveAdminProgram() fires on every keystroke — only notify once per client selected, not once per edit
 
+  let draft=false, ready=false, saving=false, generation=0, edits=0;
+  const approval=document.getElementById('pe-approve');
+  const status=document.getElementById('pe-draft');
+  function showDraft(message){
+    status.textContent=message;
+    approval.hidden=!draft;
+    approval.disabled=saving||!ready;
+  }
+  approval.onclick=()=>{
+    const picker=document.getElementById('admin-client-picker');
+    if(!draft||!ready||saving||picker.value!==adminOwnerId)return;
+    if(confirm('Publish the full training week for '+picker.selectedOptions[0].textContent+'?'))saveAdminProgram(true);
+  };
+  window.addEventListener('beforeunload',e=>{if(draft){e.preventDefault();e.returnValue=''}});
+  document.addEventListener('bnb-auth-changed',()=>{
+    generation++;draft=false;ready=false;saving=false;adminOwnerId=null;
+    adminProgramRowId=null;adminProgramData=clone(DEFAULT_PROGRAM);showDraft('');
+  });
   function populateAdminClientPicker(){
     const sel = document.getElementById('admin-client-picker');
     const me = window.BNB_USERS && window.BNB_USERS.getSelf && window.BNB_USERS.getSelf();
@@ -83,29 +101,48 @@
   // (loading a preset or a built program) waits for that to finish, so it
   // never saves onto the previous client's row.
   function loadAdminProgramFor(ownerId){
+    if(draft && ownerId!==adminOwnerId && (saving||!confirm('Discard unpublished changes and switch clients?'))){
+      document.getElementById('admin-client-picker').value=adminOwnerId;
+      syncProgramsPicker();return adminLoading;
+    }
     adminLoading = fetchAdminProgramFor(ownerId);
     return adminLoading;
   }
   async function fetchAdminProgramFor(ownerId){
+    const token=++generation;
+    draft=false;ready=false;saving=false;showDraft('Loading programme…');
+    document.getElementById('admin-blocks').inert=true;
+    document.getElementById('admin-blocks').replaceChildren();
+    adminProgramRowId=null;adminProgramData=clone(DEFAULT_PROGRAM);
     adminOwnerId = ownerId;
     const { data, error } = await bnbClient.from('programs').select('*').eq('owner_id', ownerId);
-    if (error) { console.error('Supabase load programs failed:', error); return; }
+    if(token!==generation)return;
+    if(error){showDraft('Could not load this programme. Select the client again to retry.');return}
+    ready=true;document.getElementById('admin-blocks').inert=false;showDraft('Ready to edit.');
     if (data && data.length){ adminProgramRowId = data[0].id; adminProgramData = data[0].data; }
     else { adminProgramRowId = null; adminProgramData = clone(DEFAULT_PROGRAM); }
     adminNotifiedThisLoad = false;
     renderAdminDayTabs(); renderAdminBlocks();
   }
 
-  function saveAdminProgram(){
+  function saveAdminProgram(approved=false){
     const me = window.BNB_USERS && window.BNB_USERS.getSelf && window.BNB_USERS.getSelf();
-    if (!me || !adminOwnerId) return;
+    if (!me || !adminOwnerId || !ready) return;
+    const client=adminOwnerId!==me.id;
+    if(client && approved!==true){
+      edits++;draft=true;showDraft('Client draft · review all seven days before publishing.');return;
+    }
+    const token=generation, version=edits;
+    if(client){saving=true;showDraft('Publishing…')}
     (async () => {
       try {
-        const row = { owner_id: adminOwnerId, name: 'Default Program', data: adminProgramData, updated_at: new Date().toISOString() };
+        const row = { owner_id: adminOwnerId, name: 'Default Program', data: clone(adminProgramData), updated_at: new Date().toISOString() };
         if (adminProgramRowId) row.id = adminProgramRowId;
         if (adminOwnerId !== me.id){ row.assigned_by = me.id; row.assigned_at = new Date().toISOString(); }
         const { data, error } = await bnbClient.from('programs').upsert([row], { onConflict: 'owner_id' }).select();
+        if(token!==generation)return;
         if (error) throw error;
+        if(client){saving=false;draft=edits!==version;showDraft(draft?'Published. Newer edits are still a draft.':'Published to the client.')}
         if (data && data[0]) adminProgramRowId = data[0].id;
         // Editing your own program through this picker is functionally
         // the same program the Manual/Overview/Live Session Log render —
@@ -123,6 +160,7 @@
           }]).then(({ error: notifErr }) => { if (notifErr) console.warn('Supabase insert notification failed:', notifErr); });
         }
       } catch(e){
+        if(token===generation){saving=false;showDraft('Could not save. Check your connection and try again.')}
         console.warn('Supabase save programs failed:', e);
       }
     })();
@@ -461,15 +499,17 @@
         if (!preset) return;
         const picker = document.getElementById('programs-client-picker');
         const who = picker && picker.selectedOptions[0] ? picker.selectedOptions[0].textContent.trim() : 'the client chosen above';
-        if (!confirm('Load "' + preset.name + '" for ' + who + '? This replaces every day of their current program.')) return;
-        loadProgramForClient(preset.data).then(()=>{ alert('Preset loaded — opening it in Program Builder.'); openProgramBuilder(); });
+        if (!confirm('Load "' + preset.name + '" for ' + who + '? This replaces the week in the editor. Client changes require approval.')) return;
+        loadProgramForClient(preset.data).then(ok=>{ if(ok===false)return; alert('Preset loaded — opening it in Program Builder.'); openProgramBuilder(); });
       };
     });
   })();
   // Replace the selected client's whole program (a preset, or one made by
   // Build a Program in js/bells-n-barz-program-generator.js).
   async function loadProgramForClient(data){
+    const selected=adminOwnerId;
     await adminLoading;
+    if(!ready||!selected||selected!==adminOwnerId){alert('Wait for the client programme to load, then retry.');return false}
     adminProgramData = clone(data);
     saveAdminProgram(); renderAdminBlocks(); renderMlsDay();
   }

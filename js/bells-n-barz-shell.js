@@ -457,6 +457,7 @@ function switchTab(rawTab, scrollTop){
   // section pre-selected) writes '#member'/'#admin' instead of the resolved
   // sub-tab — a refresh must restore the tile screen, not jump straight
   // into whichever section the alias happens to resolve to.
+  if(rawTab==='member') document.body.dataset.peView='member';
   history.replaceState(null, '', '#' + (rawTab === 'member' || rawTab === 'admin' ? rawTab : tab));
 }
 
@@ -2742,10 +2743,14 @@ function refreshHomeStart(){
   const homeStartText = document.getElementById('home-start-text');
   if (!homeStartBtn) return;
   const signedIn = isSignedIn();
-  homeStartBtn.innerHTML = signedIn ? 'Open my Member Area &rarr;' : 'Join Belle\'s n\' Barz &rarr;';
+  homeStartBtn.innerHTML = signedIn ? 'Open my Member Area &rarr;' : 'Join the gym &rarr;';
+  const login = document.getElementById('pe-login');
+  if (login) login.hidden = signedIn;
+  const join = document.querySelector('[data-pe="join"]');
+  if (join) join.textContent = signedIn ? 'My member area →' : 'Create account →';
   if (homeStartText) homeStartText.textContent = signedIn
-    ? 'Log today\'s session, book a class or message your coach.'
-    : 'Log your workouts free. Members also book sessions and message their coach.';
+    ? (bnbHasMembership() ? 'Log a session, book a class or message your coach.' : 'Log a session. Ask the gym to activate booking and messaging.')
+    : 'Log a workout free. Gym membership unlocks bookings and coach messages.';
 }
 const homeStartBtnEl = document.getElementById('home-start-btn');
 if (homeStartBtnEl) homeStartBtnEl.addEventListener('click', () => {

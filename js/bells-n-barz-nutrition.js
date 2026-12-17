@@ -140,6 +140,17 @@
     ccCoachNote.style.display = coachTargets ? '' : 'none';
     ccCoachNote.textContent = coachTargets ? coachName + ' has set your targets in your Meal Plan, so those are used above. The calculator below is just for reference — it won\u2019t change them.' : '';
     const t = activeTargets();
+    const box = document.getElementById('pe-food');
+    if (box){
+      const logs = loadEntries();
+      const days = new Set();
+      for(let i=0;i<7;i++){
+        const d=new Date(); d.setDate(d.getDate()-i);
+        days.add([d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'));
+      }
+      const entries = new Set(logs.filter(x=>days.has(x.date)).map(x=>x.date));
+      box.textContent = entries.size + ' of the last 7 days logged';
+    }
     if (!t){
       goalSummaryBox.style.display = 'none';
       goalEmptyHint.style.display = '';
@@ -152,6 +163,13 @@
     ngsProtein.textContent = (today && today.proteinG != null ? today.proteinG : 0) + ' / ' + (t.protein != null ? t.protein : '—') + 'g';
     ngsCarbs.textContent = (today && today.carbsG != null ? today.carbsG : 0) + ' / ' + (t.carbs != null ? t.carbs : '—') + 'g';
     ngsFat.textContent = (today && today.fatG != null ? today.fatG : 0) + ' / ' + (t.fat != null ? t.fat : '—') + 'g';
+    for (const [node,amount,goal,label] of [[ngsCalories,today?.calories,t.calories,'Calories'],[ngsProtein,today?.proteinG,t.protein,'Protein'],[ngsCarbs,today?.carbsG,t.carbs,'Carbs'],[ngsFat,today?.fatG,t.fat,'Fat']]){
+      node.parentElement.querySelector('progress')?.remove();
+      if (!(Number(goal)>0)) continue;
+      const bar=document.createElement('progress');
+      bar.max=Number(goal); bar.value=Number(amount)||0; bar.setAttribute('aria-label',label);
+      node.after(bar);
+    }
   }
   ccWeightUnitLabel.textContent = getWeightUnit();
   ccCalculateBtn.addEventListener('click', () => {

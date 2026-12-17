@@ -1,0 +1,101 @@
+/* Performance Edition. Existing theme and backdrop choices remain available. */
+html:not([data-theme]),html[data-theme=dark]{--bg:#0b0b0b;--surface:#191919;--surface-2:#222220;--accent:#e7bd41;--text:#f5f2e9;--line:#3d3a32;--muted:#b6b1a5;--accent-rgb:231,189,65}
+:root{--pe-display:Oswald,'Arial Narrow',sans-serif;--pe-body:'IBM Plex Sans',system-ui,sans-serif;--pe-mono:'IBM Plex Mono',monospace}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.outer-header{border-bottom:1px solid var(--line)}
+.outer-brand{font-family:var(--pe-display);letter-spacing:.03em}
+#site-home{background:color-mix(in srgb,var(--bg) 87%,transparent);color:var(--text);font:16px/1.5 var(--pe-body)}
+.pe-wrap{width:min(100% - 10vw,1180px);margin-inline:auto}
+.pe-hero{background:linear-gradient(90deg,#080806eb,#08080680 42%,transparent 76%),url(../img/performance.jpg) center 33%/cover #111;color:#fffaf0;display:flex;align-items:center;min-height:clamp(510px,44vw,760px);padding-block:64px;border-bottom:1px solid #65502a}
+.pe-kicker{font:600 12px/1.4 var(--pe-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--accent);display:flex;align-items:center;gap:12px}
+.pe-kicker:before{content:'';width:29px;height:2px;background:currentColor}
+.pe-hero .pe-kicker,.pe-hero em{color:#efc44a}
+#site-home h1{font:700 clamp(65px,9.2vw,152px)/1.1 var(--pe-display);letter-spacing:-.045em;margin:20px 0 12px;color:inherit}
+.pe-hero em{font-style:normal}
+.pe-tag{font-size:clamp(18px,2vw,29px);margin:0 0 32px;color:#fffaf0}
+#home-start-text{color:#ddd8cd;max-width:365px;font-size:14px;margin:17px 0 6px}
+.pe-actions,.pe-days{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+:is(#site-home,.pe-actions) button,.pe-actions a,#pe-approve{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:6px;min-height:46px;padding:10px 18px;background:var(--surface-2);color:var(--text);font:600 15px/1.3 var(--pe-body);cursor:pointer;text-decoration:none}
+#site-home .pe-hero button{background:#151515af;border-color:#ffffff69;color:#fff}
+#site-home .pe-primary,#site-home .pe-days [aria-pressed=true],#pe-approve{background:#efc44a;color:#100f0c;border-color:#efc44a}
+#site-home .pe-link{background:none;color:var(--accent);border:none;padding:6px 0}
+#site-home .pe-hero .pe-link{color:#efc44a}
+:is(#site-home,.pe-actions) button:hover,.pe-actions a:hover{border-color:var(--accent);filter:brightness(1.14)}
+#site-home [hidden],#pe-dock[hidden],#pe-floor[hidden],.pe-filtered,#mls-blocks .ls-block[hidden]{display:none!important}
+.pe-body section{padding:clamp(34px,5vw,68px) 0;border-bottom:1px solid var(--line)}
+.pe-body h2,#pe-admin h2,#pe-coach h2{font:600 clamp(30px,4vw,53px)/1.15 var(--pe-display);letter-spacing:-.02em;color:var(--text);margin:12px 0 22px}
+.pe-body p,#pe-review p,.pe-contact{color:var(--muted);max-width:65ch;white-space:pre-line;overflow-wrap:anywhere}
+.pe-body h3,#pe-review h3{font:500 24px/1.3 var(--pe-display);margin:24px 0 4px}
+.pe-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:15px;margin:20px 0}
+.pe-grid article,.pe-method,#pe-review,#pe-week:not(:empty),#pe-floor,.today-card,.weight-chart-card,.weight-stat,.ls-block{border:1px solid var(--line);background:var(--surface);border-radius:13px}
+.pe-grid article,.pe-method,#pe-review,#pe-week:not(:empty),#pe-floor{padding:clamp(16px,2vw,26px)}
+.pe-grid article{display:flex;flex-direction:column;gap:9px;min-width:0}
+.pe-grid article b{font:500 23px var(--pe-display)}
+.pe-grid article p{margin:0 0 12px}
+.pe-grid article button{align-self:start;margin-top:auto}
+.pe-grid .pe-accent{border-color:var(--accent)}
+.pe-grid .pe-gallery{background:linear-gradient(#080808aa,#08080880),url(../img/backdrops/plates-wide.jpg) center/cover;color:#fff}
+.pe-gallery p{color:#ddd}
+.pe-days button{flex:1;padding-inline:4px!important;font:600 14px var(--pe-mono)!important}
+#pe-plan article{padding:18px}
+#pe-plan p{border-top:1px solid var(--line);padding:9px 0;margin:0}
+#pe-plan small{display:block;color:var(--accent);font:14px var(--pe-mono)}
+.pe-method,#pe-review details{margin-top:16px}
+:is(.pe-method,#pe-review) summary{cursor:pointer;font-weight:bold}
+.pe-contact a{display:block;margin:8px 0;color:var(--accent)}
+.pe-contact{margin-bottom:19px}
+#pe-week,#pe-review,#pe-floor,#pe-food,#pe-admin,#pe-coach{margin:16px 0 22px;scroll-margin-top:95px}
+#pe-week:empty,.member-content-mode #pe-week,.admin-content-mode #pe-admin,.coach-content-mode #pe-coach,#mls-mode-row.pp-hide + #pe-floor{display:none}
+.pe-metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0}
+.pe-metrics div{background:var(--surface-2);border-radius:9px;padding:14px;font-size:13px;color:var(--muted)}
+.pe-metrics strong{display:block;color:var(--accent);font:600 clamp(21px,2.4vw,33px) var(--pe-display)}
+#pe-review table{width:100%;font:13px var(--pe-mono);border-spacing:3px}
+#pe-review :is(td,th){padding:9px 4px;text-align:center;border:0;border-radius:4px}
+#pe-review th:first-child{text-align:left;white-space:normal}
+#pe-review select,#pe-admin input,#pe-coach input{padding:12px;border-radius:7px;background:var(--surface);border:1px solid var(--line);color:var(--text);font:16px var(--pe-body);max-width:100%}
+#pe-admin input,#pe-coach input{width:min(480px,100%)}
+#pe-food,#pe-count{color:var(--accent);font:600 15px var(--pe-mono)}
+#pe-floor progress,#nutrition-goal-summary progress{display:block;width:100%;height:10px;accent-color:var(--accent);margin-top:12px}
+#pe-next:disabled{opacity:.5}
+.ls-block-head{border-left:4px solid var(--accent)}
+.ls-set.done{box-shadow:inset 3px 0 var(--accent-3)}
+.ls-set input[type=checkbox]{accent-color:var(--accent);min-width:23px;min-height:23px}
+:is(#member-section-switch,#admin-section-switch,#coach-section-switch,#me-section-switch) button{border-radius:11px;transition:border-color .18s}
+:is(#member-section-switch,#admin-section-switch,#coach-section-switch,#me-section-switch) button:hover{border-color:var(--accent)}
+#pe-dock{display:none}
+@media(max-width:850px){
+ .pe-docked{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+ #pe-dock{display:flex;position:fixed;bottom:0;left:0;right:0;background:var(--surface);padding:6px 4px calc(6px + env(safe-area-inset-bottom));border-top:1px solid var(--line);z-index:140;box-shadow:0 -5px 25px #0002}
+ #pe-dock button{width:20%;padding:6px 0;background:transparent;color:var(--muted);font:600 11px var(--pe-body);display:grid;justify-items:center;gap:5px;border:0}
+ #pe-dock button[aria-current=page]{color:var(--accent);background:var(--surface-2);border-radius:7px}
+ .pe-metrics{grid-template-columns:1fr 1fr}
+ #mls-blocks .ls-set input[type=text]{min-height:42px;font-size:16px}
+ .pe-actions button{min-height:44px;padding:10px 13px}
+ #pe-review table{font-size:11px}
+}
+@media(max-width:650px){
+ .pe-hero{min-height:0;padding:clamp(220px, 60vw,340px) 0 32px;background-image:linear-gradient(0deg,#090908 30%,#090908d9 44%,transparent 78%),url(../img/performance.jpg);background-position:88% top;background-size:cover,auto 70%;background-repeat:no-repeat;align-items:end}
+ .pe-hero .pe-kicker{font-size:10px}
+ #site-home h1{font-size:clamp(51px,15.4vw,95px);margin:14px 0 8px}
+ .pe-tag{margin-bottom:22px}
+ #site-home .pe-hero .pe-actions button{padding-inline:12px;font-size:14px}
+ .pe-days{gap:4px}
+ .pe-days button{font-size:12px!important}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}*,*:before,*:after{transition-duration:0s!important;animation-duration:.01ms!important;animation-iteration-count:1!important}}
+@media print{#pe-dock,#pe-floor,#pe-review,#pe-week,#pe-admin,#pe-coach{display:none!important}}
+#pe-approve[hidden]{display:none}
+@media(max-width:850px){
+.pe-docked .rest-bar.show{bottom:calc(82px + env(safe-area-inset-bottom))}
+.pe-docked .bnb-offline-bar{bottom:calc(74px + env(safe-area-inset-bottom))}
+.pe-docked.bnb-is-offline .rest-bar.show{bottom:calc(132px + env(safe-area-inset-bottom))}
+}
+
+@media(min-width:1600px){
+ #tab-session.active>#pe-review{grid-column:2;margin-top:0}
+ #tab-session.active>.side-layout{grid-row:auto / span 4}
+ #pe-review .pe-metrics{grid-template-columns:1fr 1fr}
+}
+#pe-pending{color:var(--accent);overflow-wrap:anywhere}
+.pe-hero .pe-actions button:focus-visible{outline:3px solid white}
+#site-home > .pe-wrap{width:min(100% - 10vw,1180px);}   /* beats .site-page.active > * {width:100%} */

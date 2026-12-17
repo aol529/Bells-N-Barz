@@ -4,6 +4,10 @@
    without a code change, for whichever gym runs the app. */
 (function(){
   const FIELDS = [
+    {key:'gym_hours',label:'Opening hours',hint:'Public hours and closed days',type:'textarea'},
+    {key:'gym_rates',label:'Membership rates',hint:'Public prices, currency, duration and activation steps',type:'textarea'},
+    {key:'gym_coaches',label:'Coach introductions',hint:'Public names and specialities, with permission',type:'textarea'},
+    {key:'gym_stories',label:'Member story',hint:'Publish only with explicit consent. Avoid private health details.',type:'textarea'},
     { key: 'gym_name',    label: 'Gym name',         hint: 'As members know it', type: 'text' },
     { key: 'gym_legal',   label: 'Registered business name', hint: 'The name the business is registered under, if different', type: 'text' },
     { key: 'gym_address', label: 'Physical address', hint: 'Building, street, area and town', type: 'textarea' },
@@ -43,7 +47,7 @@
     let html = '';
     if (loadError) html += '<div class="admin-notice">Could not load the gym details: ' + esc(loadError) + '</div>';
     if (!admin) html += '<div class="admin-notice">Only admins can change these.</div>';
-    html += '<div class="admin-notice">Shown on the Shop terms and the privacy policy, so buyers know who they\'re dealing with (the Consumer Protection Act expects an online shop to show its address and contact details).</div>';
+    html += '<div class="admin-notice">These fields are public. Contact details also appear on the Shop terms and the privacy policy, so buyers know who they\'re dealing with (the Consumer Protection Act expects an online shop to show its address and contact details).</div>';
     html += '<div class="gym-details-form">' + FIELDS.map(f => {
       const v = values[f.key] || '', dis = (!admin || !loaded) ? ' disabled' : '';
       const input = f.type === 'textarea'

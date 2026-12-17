@@ -69,6 +69,7 @@
 <script>window.BNB_BUILD_STAMP = '__BUILD__';</script>
 <script src="js/bells-n-barz-boot.js?v=__BUILD__"></script>
 <script src="js/bells-n-barz-offline.js?v=__BUILD__"></script>
+<link rel="stylesheet" href="css/performance.css?v=__BUILD__">
 </head>
 <!--
   STAFF PORTAL: Admin and Coach on their own page (step 1 of splitting the
@@ -359,7 +360,7 @@
   <div class="day-head"><h2>Admin</h2><span class="day-sub">Pick a section to manage</span></div>
   <div class="sched-scope">
   <button class="admin-back-btn" id="admin-back-btn" type="button">&larr; Back</button>
-  <div class="sched-sub" id="admin-section-switch">
+  <div id="pe-admin"></div><div class="sched-sub" id="admin-section-switch">
     <button class="plate active" data-tab="billing"><span class="plate-title">Billing</span><span class="plate-desc">Invoices, payments and balances</span></button>
     <button class="plate" data-tab="users"><span class="plate-title">Users</span><span class="plate-desc">Member and staff accounts, roles and notes</span></button>
     <button class="plate" data-tab="sessions"><span class="plate-title">Sessions</span><span class="plate-desc">Classes, trainer availability and rosters</span></button>
@@ -1039,7 +1040,7 @@
 
 </div>
 </section>
-<section class="tab-panel" id="tab-coach">
+<section class="tab-panel" id="tab-coach"><div id="pe-coach"></div>
   <div class="day-head"><h2>Coach — Program &amp; Roster</h2><span class="day-sub">Perform block builder, class roster, and 1-on-1 availability</span></div>
   <div class="sched-scope">
   <button class="coach-back-btn" id="coach-back-btn" type="button">&larr; Back</button>
@@ -1062,7 +1063,8 @@
   </div>
 
   <div class="coach-section" id="coach-section-program">
-    <div class="admin-notice" id="admin-notice">Changes save to Supabase for whoever you're editing — select a client below, or "Myself" to edit your own program. Export/Import JSON below works per-client too, for backup or bulk edits.</div>
+    <div class="admin-notice" id="admin-notice">Your own programme saves automatically. Client edits stay here until you approve them. Leaving the page discards unpublished changes.</div>
+    <div class="pe-actions"><button id="pe-approve" type="button" hidden>Approve and publish</button><span id="pe-draft" role="status"></span></div>
     <div class="field" style="max-width:320px;margin-bottom:20px;">
       <label>Editing program for</label>
       <select id="admin-client-picker"></select>
@@ -1100,7 +1102,7 @@
   </div>
 
   <div class="coach-section" id="coach-section-programs">
-    <div class="admin-notice">Choose a program for a client: build one from their equipment, days and goal, or start from a preset. Loading replaces the client's whole program, then opens it in Program Builder to fine-tune.</div>
+    <div class="admin-notice">Choose a program for a client: build one from their equipment, days and goal, or start from a preset. Review the proposed week in Program Builder. Choose Approve and publish when it is ready for the client.</div>
     <div class="field" style="max-width:320px;margin-bottom:20px;">
       <label>Program for</label>
       <select id="programs-client-picker"></select>
@@ -1863,5 +1865,6 @@
 </script>
 
 <script src="js/bells-n-barz-staff.js?v=__BUILD__"></script>
+<script src="js/performance-stats.js?v=__BUILD__"></script><script src="js/performance.js?v=__BUILD__"></script>
 </body>
 </html>

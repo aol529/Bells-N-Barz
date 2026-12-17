@@ -1628,6 +1628,7 @@
      counted as 0. */
   const GRAPH_METRICS = { top: 'Heaviest set', e1rm: 'Estimated 1RM', volume: 'Volume (weight × reps)' };
   function renderMlsGraph(){
+    if (window.bnbRefreshPerformance) window.bnbRefreshPerformance();   // js/performance.js
     renderMlsPrBoard();
     if (window.BNB_MORE){
       const member = mlsOwner();

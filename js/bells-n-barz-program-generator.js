@@ -645,8 +645,8 @@
       if (!built || typeof window.bnbLoadProgramForClient !== 'function') return;
       const picker = document.getElementById('programs-client-picker') || document.getElementById('admin-client-picker');
       const who = picker && picker.selectedOptions[0] ? picker.selectedOptions[0].textContent.trim() : 'the client chosen above';
-      if (!confirm(`Load this program (${built.name}) for ${who}? This replaces every day of their current program.`)) return;
-      Promise.resolve(window.bnbLoadProgramForClient(built.data)).then(() => {
+      if (!confirm(`Load this program (${built.name}) for ${who}? This replaces the week in the editor. Client changes require approval.`)) return;
+      Promise.resolve(window.bnbLoadProgramForClient(built.data)).then(ok => { if(ok===false)return;
         alert('Program loaded — opening it in Program Builder.');
         if (typeof window.bnbOpenProgramBuilder === 'function') window.bnbOpenProgramBuilder();
       });

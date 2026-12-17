@@ -46,7 +46,7 @@ async function networkFirst(req, cacheName, key){
   try {
     const res = await fetch(req);
     if (res.ok) {
-      await cache.put(key || req, res.clone());
+      await cache.put(key || req, res.clone()).catch(() => {});
       if (cacheName === DATA_CACHE) trim(cache);
     }
     return res;
@@ -64,7 +64,7 @@ async function cacheFirst(req){
   // saved by an older offline warm-up: fetch a readable one instead.
   if (saved && !(saved.type === 'opaque' && req.mode === 'cors')) return saved;
   const res = await fetch(req);
-  if (res.ok || res.type === 'opaque') await cache.put(req, res.clone());
+  if (res.ok || res.type === 'opaque') await cache.put(req, res.clone()).catch(() => {});
   return res;
 }
 
