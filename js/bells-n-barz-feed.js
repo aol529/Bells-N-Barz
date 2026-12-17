@@ -66,9 +66,12 @@
 
   async function load(more){
     if (loading) return;
+    const viewer=me()?.id;
+    if(!viewer)return;
     loading = true;
     const before = more && rows.length ? rows[rows.length - 1].finished_at : null;
     const { data, error } = await bnbClient.rpc('workout_feed', { p_before: before, p_limit: PAGE });
+    if(me()?.id!==viewer)return;
     loading = false;
     if (error){ render(error); return; }
     rows = more ? rows.concat(data || []) : (data || []);
@@ -80,7 +83,8 @@
     const m = me();
     if (!m) return;
     const { data, error } = await bnbClient.from('member_prefs').select('hide_from_feed').eq('member_id', m.id).maybeSingle();
-    hidden = error ? null : !!(data && data.hide_from_feed);
+    const value=error?null:await window.BNB_CIRCLE.visibility(data,'hide_from_feed');
+    if(m.id===me()?.id)hidden=value===null?null:!value;
   }
 
   function render(err){
@@ -94,11 +98,11 @@
       return;
     }
     const pref = hidden === null ? '' :
-      '<label class="fd-pref"><input type="checkbox" data-fd-share' + (hidden ? '' : ' checked') + '> Show my finished workouts in the feed <span class="field-hint">(totals only: sets, volume, time)</span></label>';
+      '<label class="fd-pref"><input type="checkbox" data-fd-share' + (hidden ? '' : ' checked') + '> Show my finished workouts in the feed <span class="field-hint">(name, avatar, date, time, totals and heaviest lift including weight)</span></label>';
     body.innerHTML =
-      '<div class="fd-top-row"><div class="day-focus">Every finished workout at the gym in the last 30 days. Press <b>Finish workout</b> on Workout to post yours.</div>' + pref + '</div>' +
+      '<div class="fd-top-row"><div class="day-focus">Sharing includes finished workouts from the last 30 days. Your own entries remain visible to you when sharing is off.</div>' + pref + '</div>' +
       '<div class="fd-layout"><div>' +
-      (rows.length ? '<div class="fd-list">' + rows.map(card).join('') + '</div>' : '<div class="empty-msg">No finished workouts in the last 30 days yet. Log a session and press Finish workout to be the first.</div>') +
+      (rows.length ? '<div class="fd-list">' + rows.map(card).join('') + '</div>' : '<div class="empty-msg">No finished workouts in the last 30 days yet. Finish a workout to see it here.</div>') +
       (rows.length && !done ? '<button type="button" class="btn2 fd-more" data-fd-more>Show older workouts</button>' : '') +
       '</div><aside class="fd-rail" data-fd-rail></aside></div>';
     wire(body);
@@ -111,7 +115,10 @@
     const share = body.querySelector('[data-fd-share]');
     if (share) share.onchange = async () => {
       const m = me();
+      share.disabled=true;
       const { error } = await bnbClient.from('member_prefs').upsert([{ member_id: m.id, hide_from_feed: !share.checked, updated_at: new Date().toISOString() }]);
+      if(me()?.id!==m.id)return;
+      share.disabled=false;
       if (error){ UI.toast(error.message); share.checked = !share.checked; return; }
       hidden = !share.checked;
       UI.toast(hidden ? 'Your workouts are off the feed. Only you see them here.' : 'Your finished workouts show in the feed.');
@@ -143,6 +150,6 @@
   }
 
   window.bnbFeedOnTabShown = function(){ render(); loadPref().then(() => load(false)); };
-  document.addEventListener('bnb-auth-changed', () => { rows = []; hidden = null; if (document.getElementById('tab-feed') && document.getElementById('tab-feed').classList.contains('active')) window.bnbFeedOnTabShown(); });
+  document.addEventListener('bnb-auth-changed', () => { rows = []; loading=false; hidden = null; render(); if (document.getElementById('tab-feed') && document.getElementById('tab-feed').classList.contains('active')) window.bnbFeedOnTabShown(); });
   if (document.getElementById('tab-feed') && document.getElementById('tab-feed').classList.contains('active')) window.bnbFeedOnTabShown();
 })();

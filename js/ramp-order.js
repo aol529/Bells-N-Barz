@@ -7,6 +7,13 @@
     const requested=Array.isArray(order)?order:[];
     return [...new Set([...requested,...defaults])].filter(k=>defaults.includes(k)&&available.includes(k));
   }
+  function builderPlan(day){
+    const stage=(...names)=>({presc:'',groups:[{region:'',drills:names.map(name=>({name}))}]});
+    return {pulse:stage('March in place'),activate:stage('Glute Bridge','Bird Dog'),
+      mobilize:stage('Cat-Cow','Thread the Needle'),core:stage('Dead Bug'),
+      potentiate:stage('Rehearse the first movement without added weight'),...window.BNB_PREP_DATA?.days?.[day]};
+  }
+  function builderStages(program,day){return normalize(program?.prepOrder?.[day])}
   function forDay(program,day){
     const plan=window.BNB_PREP_DATA?.days?.[day]||{};
     return normalize(program?.prepOrder?.[day],defaults.filter(k=>plan[k]));
@@ -63,5 +70,5 @@
     }
     draw();
   }
-  window.BNB_RAMP={normalize,forDay,history,editor,names};
+  window.BNB_RAMP={builderPlan,builderStages,normalize,forDay,history,editor,names};
 })();

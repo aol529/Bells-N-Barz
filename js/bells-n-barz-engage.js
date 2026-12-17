@@ -39,13 +39,14 @@
       '</div>' +
       '<h3 class="lb-title">' + esc(METRICS[lbMetric].label) + ' · ' + esc(monthName) + '</h3>' +
       '<div class="lb-board">Loading…</div>' +
-      '<label class="lb-optout"><input type="checkbox" data-lb-show> Show me on the leaderboard <span class="field-hint">(first name and initial only)</span></label>' +
+      '<label class="lb-optout"><input type="checkbox" data-lb-show disabled> Show me on the leaderboard <span class="field-hint">(first name and initial only)</span></label>' +
       '<div class="lb-mine"></div>' +
       '<div class="lb-challenges"></div>';
     body.querySelectorAll('[data-lb-metric]').forEach(b => b.onclick = () => { lbMetric = b.dataset.lbMetric; renderLeaderboard(); });
     body.querySelectorAll('[data-lb-month]').forEach(b => b.onclick = () => { lbMonth = parseInt(b.dataset.lbMonth, 10); renderLeaderboard(); });
 
     const { data, error } = await bnbClient.rpc('leaderboard', { p_from: iso(first), p_to: iso(last), p_metric: lbMetric, p_limit: 20 });
+    if(me()?.id!==m.id)return;
     const board = body.querySelector('.lb-board');
     if (error){
       board.innerHTML = isMissing(error) ? '<div class="empty-msg">The leaderboard isn\'t set up yet — staff need to run <code>sql/84-leaderboard-challenges.sql</code>.</div>'
@@ -56,8 +57,11 @@
 
     // Opt-out preference.
     const box = body.querySelector('[data-lb-show]');
-    const { data: pref } = await bnbClient.from('member_prefs').select('hide_from_leaderboard').eq('member_id', m.id).maybeSingle();
-    box.checked = !(pref && pref.hide_from_leaderboard);
+    const { data: pref, error: prefError } = await bnbClient.from('member_prefs').select('hide_from_leaderboard').eq('member_id', m.id).maybeSingle();
+    const visible=prefError?null:await window.BNB_CIRCLE.visibility(pref,'hide_from_leaderboard');
+    if(!box.isConnected||me()?.id!==m.id)return;
+    box.disabled=visible===null;box.checked=visible===true;
+    if(visible===null)box.parentElement.append(' Visibility unavailable.');
     if (isStaff()) body.querySelector('.lb-optout').style.display = 'none';
     box.onchange = async () => {
       const { error: e } = await bnbClient.from('member_prefs').upsert([{ member_id: m.id, hide_from_leaderboard: !box.checked, updated_at: new Date().toISOString() }]);
@@ -87,20 +91,30 @@
     const t = today();
     const { data, error } = await bnbClient.from('challenges').select('*').gte('ends_on', t).order('starts_on');
     if (error){ box.innerHTML = ''; return; }
+    const choices=await bnbClient.rpc('challenge_choices');
+    const joined=new Set(choices.data||[]);
     let html = '<div class="lb-ch-head"><h3 class="lb-title">Challenges</h3>' + (isStaff() ? '<button type="button" class="btn2 small" data-ch-new>+ New challenge</button>' : '') + '</div>';
     if (!data.length) html += '<div class="field-hint">No challenges running right now' + (isStaff() ? ' — start one with + New challenge.' : '.') + '</div>';
     html += data.map(c => '<div class="lb-challenge" data-ch="' + c.id + '">' +
       '<div class="lb-ch-title">' + esc(c.title) + (c.starts_on > t ? ' <span class="status-pill pending">starts ' + fmtDate(c.starts_on) + '</span>' : '') + '</div>' +
       '<div class="field-hint">' + fmtDate(c.starts_on) + ' – ' + fmtDate(c.ends_on) + ' · ' + METRICS[c.metric].label + (c.target ? ' · goal ' + c.target : '') + '</div>' +
       (c.description ? '<p class="lb-ch-desc">' + esc(c.description) + '</p>' : '') +
+      (!choices.error&&!isStaff()?'<button class="btn2" data-join="'+c.id+'">'+(joined.has(c.id)?'Leave challenge':'Join challenge')+'</button><p class="field-hint">Counts activity across the whole challenge. Ranking requires leaderboard sharing. Personal badges are automatic.</p>':'')+
       '<div class="lb-ch-board">' + (c.starts_on > t ? '' : 'Loading…') + '</div>' +
       (isStaff() ? '<button type="button" class="btn2 small danger" data-ch-del="' + c.id + '">Delete</button>' : '') +
     '</div>').join('');
     box.innerHTML = html;
+    box.querySelectorAll('[data-join]').forEach(b=>b.onclick=async()=>{
+      b.disabled=true;
+      const target=b.dataset.join;
+      const result=await bnbClient.rpc('choose_challenge',{target,participate:!joined.has(target)});
+      if(result.error||!result.data){b.disabled=false;UI.toast('Could not update. Refresh challenges and retry.');return}
+      renderLeaderboard();
+    });
     data.filter(c => c.starts_on <= t).forEach(async c => {
-      const { data: rows, error: e } = await bnbClient.rpc('leaderboard', { p_from: c.starts_on, p_to: c.ends_on < t ? c.ends_on : t, p_metric: c.metric, p_limit: 10 });
+      const { data: rows, error: e } = await bnbClient.rpc('challenge_board',{target:c.id});
       const el = box.querySelector('[data-ch="' + c.id + '"] .lb-ch-board');
-      if (el) el.innerHTML = e ? '' : boardHtml(rows || [], c.metric, 'No one has started yet.', c.target);
+      if (el) el.innerHTML = e ? 'Challenge rankings need database update 156 or a working connection.' : boardHtml(rows || [], c.metric, 'No one has started yet.', c.target);
     });
     const nb = box.querySelector('[data-ch-new]');
     if (nb) nb.onclick = newChallenge;
@@ -166,8 +180,10 @@
   async function myChallenges(){
     const { data, error } = await bnbClient.rpc('my_challenges');
     if (error) return { error };
-    const all = data || [];
-    return { running: all.filter(c => !c.finished), badges: all.filter(c => c.earned) };
+    const choices=await bnbClient.rpc('challenge_choices');
+    const joined=new Set(choices.data||[]);
+    const all=data||[];
+    return {running:all.filter(c=>!c.finished&&joined.has(c.id)),badges:all.filter(c=>c.earned)};
   }
   // opts.compact: Today card (running ones only, no headings when empty).
   async function renderMine(el, opts){
@@ -177,11 +193,11 @@
     if (r.error){ el.innerHTML = ''; return; }
     let html = '';
     if (r.running.length) html += '<h3 class="lb-title">' + (opts.compact ? 'Your challenge' + (r.running.length > 1 ? 's' : '') : 'Your challenges') + '</h3>' + r.running.map(progressHtml).join('');
-    else if (!opts.compact) html += '<h3 class="lb-title">Your challenges</h3><div class="field-hint">No challenge running right now. When the gym starts one, you\'re in automatically.</div>';
+    else if (!opts.compact) html += '<h3 class="lb-title">Your challenges</h3><div class="field-hint">Join an available challenge under Challenges &amp; rankings.</div>';
     if (!opts.compact){
       html += '<h3 class="lb-title bdg-head">Badges <span class="field-hint">' + r.badges.length + '</span></h3>' +
         (r.badges.length ? '<div class="bdg-shelf">' + r.badges.map(c => badgeHtml(c)).join('') + '</div>'
-          : '<div class="field-hint">Hit a challenge\'s goal to earn its badge. Badges stay on your profile for good.</div>');
+          : '<div class="field-hint">Personal badges count eligible activity even when you keep your ranking private.</div>');
     }
     el.innerHTML = html;
   }

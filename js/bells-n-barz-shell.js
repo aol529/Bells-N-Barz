@@ -97,6 +97,7 @@ document.querySelectorAll('table').forEach(t => {
     pages.forEach(p => p.classList.toggle('active', p.id === 'site-' + key));
     // The backdrop's glow and plate follow the section (css: html[data-scene]).
     document.documentElement.dataset.scene = key;
+    window.BnbPages?.track();
     // Shop always opens on its category cards (no-op until its module loads,
     // and a fresh load starts on the cards anyway).
     if (key === 'shop' && typeof window.bnbShopShowCards === 'function') window.bnbShopShowCards();
@@ -459,6 +460,7 @@ function switchTab(rawTab, scrollTop){
   // into whichever section the alias happens to resolve to.
   if(rawTab==='member'||rawTab==='session') document.body.dataset.peView=rawTab;
   history.replaceState(null, '', '#' + (rawTab === 'member' || rawTab === 'admin' ? rawTab : tab));
+  window.BnbPages?.track(location.hash.slice(1));
 }
 
 const backPill = document.getElementById('back-pill');
@@ -502,6 +504,7 @@ let previousLocation = null;
       // so a refresh restores it — switchTab() only ever wrote the outer
       // 'coach' tab, leaving every reload stuck back on Dashboard.
       history.replaceState(null, '', '#coach:' + key);
+  window.BnbPages?.track(location.hash.slice(1));
       if (key === 'program' && typeof window.bnbProgramBuilderOnShown === 'function') window.bnbProgramBuilderOnShown();
       if (key === 'programs' && typeof window.bnbProgramsOnShown === 'function') window.bnbProgramsOnShown();
       if (key === 'programs' && typeof bnbLoadModule === 'function'){
@@ -511,8 +514,9 @@ let previousLocation = null;
       }
       if (key === 'workouts' && typeof window.bnbCoachWorkoutsOnShown === 'function') window.bnbCoachWorkoutsOnShown();
       if (key === 'mealplans' && typeof bnbLoadModule === 'function'){
+        const request=window.bnbDeskMealRequest;window.bnbDeskMealRequest=null;
         bnbLoadModule('mealplan').then(() => {
-          if (typeof window.bnbMealPlanCoachOnShown === 'function') window.bnbMealPlanCoachOnShown();
+          if (typeof window.bnbMealPlanCoachOnShown === 'function') window.bnbMealPlanCoachOnShown(request);
         }).catch(err => {
           console.error(err);
           const t = document.getElementById('t-toast');
@@ -610,6 +614,7 @@ let previousLocation = null;
       // Same fix as the Coach sub-switcher above (as me:<key>) — otherwise
       // a refresh on Period/Track/Nutrition silently drops back to Weight.
       history.replaceState(null, '', '#me:' + key);
+  window.BnbPages?.track(location.hash.slice(1));
     });
   });
 })();
@@ -1106,6 +1111,7 @@ async function refreshUnreadCount(){
   const me = window.BNB_USERS && window.BNB_USERS.getSelf && window.BNB_USERS.getSelf();
   if (!me || !notifBellCount) return;
   const { count, error } = await bnbClient.from('notifications').select('id', { count: 'exact', head: true }).eq('user_id', me.id).eq('read', false);
+  if(me.id!==window.BNB_USERS.getSelf()?.id)return;
   if (error) { console.warn('Supabase load notification count failed:', error); return; }
   if (count > 0){ notifBellCount.textContent = count > 99 ? '99+' : String(count); notifBellCount.style.display = ''; }
   else { notifBellCount.style.display = 'none'; }
@@ -1195,28 +1201,20 @@ if (notifBellList) window.bnbSwipeDelete(notifBellList, '.notif-bell-item', asyn
 async function loadNotificationList(){
   const me = window.BNB_USERS && window.BNB_USERS.getSelf && window.BNB_USERS.getSelf();
   if (!me || !notifBellList) return;
-  const { data, error } = await bnbClient.from('notifications').select('*').eq('user_id', me.id).order('created_at', { ascending: false }).limit(20);
-  if (error) { console.warn('Supabase load notifications failed:', error); return; }
-  const rows = data || [];
-  if (!rows.length){
-    notifBellList.innerHTML = '<div class="notif-bell-empty">No notifications yet.</div>';
-    return;
-  }
-  notifBellList.innerHTML = rows.map(n => `
-    <div class="notif-bell-item${n.read ? '' : ' unread'}" data-id="${n.id}" data-link="${escNotif(n.link_tab || '')}">
-      ${escNotif(n.message)}
-    </div>
-  `).join('');
+  return window.NotificationCentre.load(me,loadNotificationList,()=>{
   notifBellList.querySelectorAll('.notif-bell-item').forEach(el => {
     el.addEventListener('click', async () => {
       const id = el.getAttribute('data-id');
       const link = el.getAttribute('data-link');
+      if(me.id!==window.BNB_USERS.getSelf()?.id)return;
       await bnbClient.from('notifications').update({ read: true }).eq('id', id);
       // A tap counts as "opened" for Admin > Reports (sql/119); before that SQL it just fails quietly.
       bnbClient.rpc('mark_nudge_opened', { p_notification_id: id }).then(() => {}, () => {});
       notifBell.classList.remove('open');
       notifBellBtn.setAttribute('aria-expanded', 'false');
       await refreshUnreadCount();
+      if(me.id!==window.BNB_USERS.getSelf()?.id)return;
+      if(link==='profile'||link==='coach-inbox')return window.NotificationCentre.navigate(link);
       if (link && typeof window.switchSite === 'function' && typeof window.switchTab === 'function'){
         window.switchSite('gym');
         // A few links point at a sub-section inside a tab rather than a
@@ -1237,6 +1235,7 @@ async function loadNotificationList(){
         if (sub){ const b = document.querySelector(sub[1]); if (b) b.click(); }
       }
     });
+  });
   });
 }
 
@@ -1404,6 +1403,7 @@ if (memberBackBtn){
     document.getElementById('tab-member').classList.remove('member-content-mode', 'me-content-mode', 'me-section-mode');
     document.querySelectorAll('#member-section-switch .plate').forEach(b => b.classList.remove('active'));
     history.replaceState(null, '', '#member');
+  window.BnbPages?.track(location.hash.slice(1));
   });
 }
 // Me's own Back button — from a tracker back to the Me cards.
@@ -1413,6 +1413,7 @@ if (meBackBtn){
     document.getElementById('tab-member').classList.remove('me-section-mode');
     document.querySelectorAll('#me-section-switch button').forEach(b => b.classList.remove('active'));
     history.replaceState(null, '', '#me');
+  window.BnbPages?.track(location.hash.slice(1));
   });
 }
 // Coach's card screen Back button — same pattern as Member's.
@@ -1422,6 +1423,7 @@ if (coachBackBtn){
     document.getElementById('tab-coach').classList.remove('coach-content-mode');
     document.querySelectorAll('#coach-section-switch button').forEach(b => b.classList.remove('active'));
     history.replaceState(null, '', '#coach');
+  window.BnbPages?.track(location.hash.slice(1));
   });
 }
 // Admin's card screen Back button — same pattern as Member's.
@@ -1431,6 +1433,7 @@ if (adminBackBtn){
     document.getElementById('tab-admin').classList.remove('admin-content-mode');
     document.querySelectorAll('#admin-section-switch .plate').forEach(b => b.classList.remove('active'));
     history.replaceState(null, '', '#admin');
+  window.BnbPages?.track(location.hash.slice(1));
   });
 }
 // Hash is either a plain tab key ('#reports') or, for the Coach/Me
@@ -2109,6 +2112,7 @@ createIntervalTimer(
 
   // Exposed so it can be exercised without a real insert.
   window.bnbHandleNotification = function(n){
+    if(n&&notifBell?.classList.contains('open'))loadNotificationList();
     if (!n) return;
     if (typeof refreshUnreadCount === 'function') refreshUnreadCount();
     if (window.bnbInboxRefreshBadge) window.bnbInboxRefreshBadge();

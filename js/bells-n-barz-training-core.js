@@ -411,6 +411,7 @@
       list.push({
         name: start, seed: start,
         base: ex.name, baseAlts: ex.alternates || '', presc: prescString(ex),
+        ...(ex.builder ? {builder:true,rest:ex.rest,target:ex.target||''}:{}),
         group: block.name || '', label: tok ? tok + sep + (eIdx + 1) : '',
         sets: Array.from({ length: nSets }, () => ({ wt:'', reps:'', done:false }))
       });
@@ -818,6 +819,7 @@
     const { data, error } = await bnbClient.from('mls_history').select('*');
     if (error) { console.error('Supabase load mls_history failed:', error); return; }
     mlsHistoryCache = (data || []).map(rowToMlsHistory);
+    document.dispatchEvent(new Event("member-history-ready"));
     if (typeof renderMlsHistoryTable === 'function') renderMlsHistoryTable();
     if (typeof renderGuestMoveOffer === 'function') renderGuestMoveOffer();
     if (typeof renderMlsGraphOptions === 'function') renderMlsGraphOptions();
@@ -1056,7 +1058,7 @@
       if (ex.presc){
         const prescDiv = document.createElement('div');
         prescDiv.className = 'ls-ex-presc cs-freeform-presc';
-        prescDiv.textContent = (ex.from === 'workout' ? 'Plan: ' : 'Program: ') + ex.presc;
+        prescDiv.textContent = (ex.from === 'workout' ? 'Plan: ' : 'Program: ') + ex.presc + (ex.builder?' · Rest '+ex.rest+(ex.target?' · '+ex.target:''):'');
         exDiv.appendChild(prescDiv);
       }
       function fillSet(set, sg){
@@ -1103,10 +1105,15 @@
             if (MORE && MORE.isSuperset(ex.group)){
               let a = eIdx; while (a > 0 && list[a - 1].group === ex.group) a--;
               let z = eIdx; while (z < list.length - 1 && list[z + 1].group === ex.group) z++;
-              const names = list.slice(a, z + 1).map(x => x.name || 'the next exercise');
-              handled = MORE.afterTick(names, eIdx - a, sIdx, () => { const all = bDiv.querySelectorAll('.cs-freeform-exercise'); if (all[eIdx + 1]) { window.bnbViews?.reveal(all[eIdx + 1]); all[eIdx + 1].scrollIntoView({ behavior: 'smooth', block: 'center' }); } });
+              const round = list.slice(a,z+1).filter(x=>!ex.builder||x.sets.length>sIdx);
+              const names = round.map(x=>x.name||'the next exercise');
+              const pos=round.indexOf(ex),nextIndex=list.indexOf(round[pos+1]);
+              handled = MORE.afterTick(names,pos,sIdx,()=>{
+                const all=bDiv.querySelectorAll('.cs-freeform-exercise');
+                if(all[nextIndex]){window.bnbViews?.reveal(all[nextIndex]);all[nextIndex].scrollIntoView({behavior:'smooth',block:'center'})}
+              });
             }
-            if (!handled) startRest(null, ex.name);
+            if (!handled) startRest(ex.builder?ex:null, ex.name);
             if (set.type !== 'w' && checkForPr(ex.name, set.wt, set.reps)) setDiv.classList.add('pr');
           }
         };
@@ -1262,8 +1269,8 @@
         name: 'Freeform',
         exercises: list.map(ex => ({
           name: ex.name,
-          presc: '',
-          meta: '',
+          presc: ex.builder?ex.presc:'',
+          meta: ex.builder?'Rest '+ex.rest:'',
           group: ex.group || undefined,
           sets: (ex.sets||[]).map(s => withExtras({ done: !!s.done, wt: s.wt||'', reps: s.reps||'' }, s.type, s.rir))
         }))

@@ -41,6 +41,7 @@
   const observer=new MutationObserver(syncDock);
   ['site-gym','tab-member','tab-nutrition'].forEach(id=>observer.observe($(id),{attributes:true,attributeFilter:['class']}));
   function go(k){
+    if(k==='feed'&&!who())return window.bnbEnterGym('login');
     if(k==='join')return $('home-start-btn').click();
     if(k==='more'){
       window.switchTab('member');
@@ -118,7 +119,7 @@
     window.BNB_RECOVERY.open({modal,body,show,begin,today,homeTitle,esc});
   });
   $('wf-start').onclick=()=>begin(today());
-  $('wf-build').onclick=()=>begin(today(),[]);
+  $('wf-build').onclick=()=>window.BNB_WEEK.open({show,body,modal,begin,today,esc});
   $('wf-browse').onclick=()=>{
     show('Choose a workout',tc.DAY_ORDER.map(d=>'<button class="wf-option" data-pick="'+d+'"><b>'+names[d]+' · '+esc(homeTitle(d))+'</b><small>'+esc(homeDose(d))+'</small></button>').join(''));
     all('[data-pick]',body).forEach(el=>el.onclick=()=>begin(el.dataset.pick));
@@ -189,7 +190,7 @@
     const change=before?Math.round((last[1]-before[1])*100)/100:0;
     panel.innerHTML=`<div class="pe-actions"><button data-jump="mls-graph-section">Strength &amp; bests ↓</button>
       <button data-jump="mls-history-section">Workout history ↓</button><button data-jump="pr-body">Measurements ↓</button></div>
-      <div class="pe-actions"><button data-recovery>Recovery &amp; wellness</button><span>${esc(window.BNB_RECOVERY.badge())}</span></div>
+      <div class="pe-actions"><button data-pe="feed">Community</button><button data-recovery>Recovery &amp; wellness</button><span>${esc(window.BNB_RECOVERY.badge())}</span></div>
       <div class="pr-split"><article><div class="pe-kicker">Consistency · 4 weeks</div>
       <h3>${s.daily.size} active days</h3>
       <div class="pr-grid">${[...'MTWTFSS'].map(x=>'<span>'+x+'</span>').join('')}

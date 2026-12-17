@@ -533,6 +533,23 @@ what you'd expect.
   `lunar_calendar` runs to the end of 2029; `tools/export-lunar-sql.mjs` makes more rows.
 - **96-delete-messages.sql**: lets a person delete messages from their own view.
 
+## Community, marketplace, owner tools and calendar (Dec 2026, from the ChatGPT fork)
+
+Run in order, after 153–155. `bnb-sql-156-161.sql` is all six in one paste.
+
+- **156-community.sql**: training partners (private invite codes), partner and coach feedback notes,
+  opt-in challenges. **Resets everyone's feed and leaderboard visibility to private**, and new members
+  start private, so each person opts back in.
+- **157-marketplace.sql**: membership plans readable by everyone (admins still the only writers, via 148's
+  policies); `market_renewal` opens one renewal invoice at a time; `market_invoices` lists your own.
+- **158-trainer-earnings.sql**: admin-recorded trainer earnings and payouts in KES (records only, no transfers);
+  trainers see only their own statement.
+- **159-gym-owner.sql**: admin-only gym expenses (USD, like billing) and equipment register; `gym_overview` monthly figures.
+- **160-notification-centre.sql**: members' own reminder settings; `run_member_alerts` every 15 minutes (pg_cron)
+  for workout reminders, milestones and renewal alerts; admin-only `gym_announcement`.
+- **161-member-calendar.sql**: private personal calendar plans; `weekly_pt` books 2–8 matching weekly
+  trainer slots through `book_pt_slot` in one go.
+
 ## Already applied elsewhere, not part of this folder
 
 - **`promote kevin to admin and coach.sql`** — a one-off account change,

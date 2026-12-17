@@ -31,8 +31,9 @@
   const holdTimers = {};    // day -> start time while the hold is running
   const holdPaused = {};    // day -> ms held so far while paused (members' pause button)
 
-  const plan = day => D.days[day] || null;
-  const stagesOf = day => ramp.forDay(window.BNB_TC?.programData,day);
+  const built=day=>window.BNB_TC?.getMlsMode(day)==='freeform'&&window.BNB_TC.getMlsFreeformExercises(day).some(e=>e.builder);
+  const plan = day => built(day)?ramp.builderPlan(day):D.days[day] || null;
+  const stagesOf = day => built(day)?ramp.builderStages(window.BNB_TC.programData,day):ramp.forDay(window.BNB_TC?.programData,day);
   const planned = (day, k) => { const p = plan(day); return p && p[k] ? p[k].groups.flatMap(g => g.drills) : []; };
   const st = () => api.store();
   const parse = s => { try { return JSON.parse(s || 'null'); } catch(e){ return null; } };

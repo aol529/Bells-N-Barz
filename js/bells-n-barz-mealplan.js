@@ -989,13 +989,18 @@
   let coachTab = 'answers'; // 'answers' | 'ai' | 'plan' | 'checkins' ('ai' = Suggested plan)
   let pendingDraft = {};    // memberId -> { content, targets } copied from the suggested plan, not saved yet
 
-  async function renderCoach(){
+  let coachRender=0;
+  async function renderCoach(request){
+    const seq=++coachRender;
     if (!coachBody) return;
     const me = self();
     if (!me){ coachBody.innerHTML = ''; return; }
     coachBody.innerHTML = '<div class="empty-msg">Loading…</div>';
 
     await S.loadDiets();
+    if(seq!==coachRender||self()?.id!==me.id)return;
+    const wanted=request?.viewer===me.id?request.id:null;
+    if(wanted){coachSection='clients';coachSelected=wanted}
     // Coaches who've written a diet also get "My diets" (the editor).
     const ownsDiets = !!(window.MP_DIETS && window.MP_DIETS.ownedBy(me).length);
     if (!ownsDiets) coachSection = 'clients';
@@ -1014,8 +1019,14 @@
 
     // RLS already limits these to the caller's own clients (or everyone,
     // for an admin) — no client-side filtering needed.
-    if (!(await S.loadCoachList())){ coachBody.innerHTML = sectionTabs + '<div class="empty-msg">Couldn\u2019t load meal plans.</div>'; wireSections(); return; }
+    const loaded=await S.loadCoachList();
+    if(seq!==coachRender||self()?.id!==me.id)return;
+    if (!loaded){ coachBody.innerHTML = sectionTabs + '<div class="empty-msg">Couldn\u2019t load meal plans.</div>'; wireSections(); return; }
     const rows = S.visibleIntakes();
+    if(wanted&&!rows.some(r=>r.member_id===wanted)){
+      coachBody.innerHTML='<p>No questionnaire is available for this client. Ask them to complete Me → Meal Plan.</p><button>All clients</button>';
+      coachBody.querySelector('button').onclick=()=>renderCoach();return;
+    }
     const plans = { data: S.coachPlans() };
     const checkins = { data: S.coachCheckins() };
     if (!rows.length){

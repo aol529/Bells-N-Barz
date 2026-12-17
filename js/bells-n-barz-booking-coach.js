@@ -415,7 +415,7 @@
     try { return localStorage.getItem('bnb-sched-self-trainer') || (getSchedTrainers()[0]||{}).id; }
     catch(e){ return (getSchedTrainers()[0]||{}).id; }
   })();
-  let memberSubTab = 'browse';
+  let memberSubTab = window.MemberCalendar?'calendar':'browse';
   let memberTrainerId = 'any'; // Book a Trainer's selected coach, or 'any'
   let slotDayFilter = 'all';    // Book a Trainer: 'all' or ISO weekday '1'..'7'
   let slotPartFilter = 'all';   // 'all' | 'morning' | 'afternoon' | 'evening'
@@ -508,6 +508,10 @@
     if (memberBody){
       memberBody.innerHTML = memberViewHtml();
       wireBody(memberBody, 'member');
+      if(memberSubTab==='calendar'&&window.MemberCalendar)window.MemberCalendar.wire(memberBody,{
+        today:TODAY,render:renderBody,range:calRange('member'),toast,
+        show:day=>calGoTo('member','day',day)
+      });
     }
     // Admin (class/session management) now lives in its own permanently
     // rendered container under ADMIN > Sessions, rather than being toggled
@@ -659,7 +663,7 @@
   function isPast(date, time){ return date < TODAY || (date === TODAY && String(time).slice(0,5) <= nowHHMM()); }
 
   function calendarItems(from, to){
-    const items = [];
+    const items = window.MemberCalendar?.entries(from,to)||[];
     sessions.filter(s=> s.status==='scheduled' && s.date >= from && s.date <= to).forEach(s=>{
       const cls = getClass(s.classId); if (!cls) return;
       if (classFilter !== 'all' && s.classId !== classFilter) return;
@@ -680,11 +684,13 @@
   // Move, then "Move here") — switch_class_booking() / switch_pt_booking()
   // in sql/63/64 move it in one step.
   function calItemHtml(it){
+    if(it.plan)return window.MemberCalendar.card(it,TODAY);
     const past = isPast(it.date, it.time);
     let cls = 'cal-item cal-' + it.kind + (past ? ' past' : '');
     let html = '', attrs = '';
     const moving = memberMoveFrom;
     if (it.kind === 'class'){
+      if(it.cls.name.startsWith('Event · '))cls+=' pc-event';
       const cap = sessionCapacity(it.s), confirmed = sessionConfirmedCount(it.s.id), full = confirmed >= cap;
       const mine = memberBookingForSession(it.s.id, selfMemberId);
       if (mine) cls += ' mine';
@@ -843,7 +849,7 @@
     if (range.list){
       html += '<div class="cal-range">Next ' + (range.days % 7 ? range.days + ' days' : range.days / 7 + ' weeks') + '</div>';
     } else {
-    html += '<button class="btn2" data-cal="prev" data-cal-scope="' + scope + '" aria-label="Previous ' + unit + '"' + (isNow ? ' disabled' : '') + '>‹</button>';
+    html += '<button class="btn2" data-cal="prev" data-cal-scope="' + scope + '" aria-label="Previous ' + unit + '"' + (isNow && scope!=='member' ? ' disabled' : '') + '>‹</button>';
     html += '<div class="cal-range">' + label + '</div>';
     html += '<button class="btn2" data-cal="next" data-cal-scope="' + scope + '" aria-label="Next ' + unit + '">›</button>';
     if (!isNow) html += '<button class="btn2" data-cal="today" data-cal-scope="' + scope + '">' + (range.day ? 'Today' : 'This ' + unit) + '</button>';
@@ -862,7 +868,7 @@
   function calYearHtml(range, items, isMine){
     const y = Number(range.start.slice(0, 4));
     const byDay = {};
-    items.forEach(it=>{ const b = byDay[it.date] = byDay[it.date] || { classes: 0, pt: 0, mine: false }; if (it.kind === 'class') b.classes++; else b.pt++; if (isMine(it)) b.mine = true; });
+    items.forEach(it=>{ const b = byDay[it.date] = byDay[it.date] || { classes: 0, pt: 0, personal: 0, mine: false }; if(it.plan)b.personal++;else if (it.kind === 'class') b.classes++; else b.pt++; if (isMine(it)) b.mine = true; });
     const level = n => n === 0 ? 0 : n === 1 ? 1 : n === 2 ? 2 : n <= 4 ? 3 : 4;
     const initials = []; for (let i = 0; i < 7; i++) initials.push(new Date(addDays(mondayOf(TODAY), i) + 'T00:00:00').toLocaleDateString(undefined, { weekday:'narrow' }));
     let html = '<div class="cal-year">';
@@ -875,9 +881,9 @@
       html += '<div class="cal-ygrid">' + initials.map(c=> '<span class="cal-ywd">' + c + '</span>').join('');
       for (let pad = (new Date(first + 'T00:00:00').getDay() + 6) % 7; pad > 0; pad--) html += '<span></span>';
       for (let day = first; day < next; day = addDays(day, 1)){
-        const b = byDay[day] || { classes: 0, pt: 0, mine: false };
-        const n = b.classes + b.pt;
-        const tip = fmtDate(day) + (n ? ': ' + [b.classes ? b.classes + ' class' + (b.classes === 1 ? '' : 'es') : '', b.pt ? b.pt + ' 1-on-1' + (b.pt === 1 ? '' : 's') : ''].filter(Boolean).join(', ') : ': nothing on');
+        const b = byDay[day] || { classes: 0, pt: 0, personal: 0, mine: false };
+        const n = b.classes + b.pt + b.personal;
+        const tip = fmtDate(day) + (n ? ': ' + [b.personal ? b.personal+" personal" : "", b.classes ? b.classes + ' class' + (b.classes === 1 ? '' : 'es') : '', b.pt ? b.pt + ' 1-on-1' + (b.pt === 1 ? '' : 's') : ''].filter(Boolean).join(', ') : ': nothing on');
         html += '<span class="cal-yday l' + level(n) + (b.mine ? ' mine' : '') + (day === TODAY ? ' today' : '') + (day < TODAY ? ' gone' : '') + '"'
           + ' data-cal-openday="' + day + '"' + (day < TODAY ? '' : ' data-cal-day="' + day + '"') + ' role="button" tabindex="0" title="' + esc(tip) + '" aria-label="' + esc(tip) + '">' + Number(day.slice(8)) + '</span>';
       }
@@ -995,7 +1001,7 @@
     html += '</div><div class="cal-mgrid">';
     for (let day = range.from; day <= range.to; day = addDays(day, 1)){
       const out = day < first || day >= nextMonth;
-      const chips = items.filter(it=> it.date === day).map(chip).filter(Boolean);
+      const chips = items.filter(it=> it.date === day).map(it=>chip(it)).filter(Boolean);
       html += '<div class="cal-mday' + (out ? ' out' : '') + (day === TODAY ? ' today' : '') + (day < TODAY ? ' past' : '') + '" data-cal-day="' + day + '" data-cal-open="' + day + '" role="button" tabindex="0" aria-label="' + fmtDate(day) + (chips.length ? ', ' + chips.length + ' on' : '') + '">';
       html += '<div class="cal-mnum">' + Number(day.slice(8)) + (chips.length ? '<span class="cal-mcount">' + chips.length + '</span>' : '') + '</div>';
       html += chips.slice(0, 3).join('');
@@ -1028,11 +1034,11 @@
   // Switch a calendar to `view` showing the day/week/month containing
   // `date` (the current one is stored as null).
   function calGoTo(scope, view, date){
-    if (view === 'day') calDays[scope] = date <= TODAY ? null : date;
-    else if (view === 'week' || view === 'timeline'){ const w = mondayOf(date); calWeeks[scope] = w <= mondayOf(TODAY) ? null : w; }
+    if (view === 'day') calDays[scope] = scope!=='member' && date <= TODAY ? null : date;
+    else if (view === 'week' || view === 'timeline'){ const w = mondayOf(date); calWeeks[scope] = scope!=='member' && w <= mondayOf(TODAY) ? null : w; }
     else if (view === 'list'){ /* always from today */ }
-    else if (view === 'year'){ const y = date.slice(0, 4); calYears[scope] = y <= TODAY.slice(0, 4) ? null : y; }
-    else { const m = monthStartOf(date); calMonths[scope] = m <= monthStartOf(TODAY) ? null : m; }
+    else if (view === 'year'){ const y = date.slice(0, 4); calYears[scope] = scope!=='member' && y <= TODAY.slice(0, 4) ? null : y; }
+    else { const m = monthStartOf(date); calMonths[scope] = scope!=='member' && m <= monthStartOf(TODAY) ? null : m; }
     calViews[scope] = view;
     try { localStorage.setItem('bnb-cal-views', JSON.stringify(calViews)); } catch(e){}
   }
@@ -1044,21 +1050,21 @@
         if (calViews[scope] === 'year'){
           const y = Number(calYears[scope] || TODAY.slice(0, 4));
           const next = v === 'today' ? null : String(y + (v === 'next' ? 1 : -1));
-          calYears[scope] = next && next > TODAY.slice(0, 4) ? next : null;
+          calYears[scope] = next && (scope==='member'||next > TODAY.slice(0, 4)) ? next : null;
         } else if (calViews[scope] === 'day'){
           const start = calDays[scope] || TODAY;
           let next = v === 'today' ? null : addDays(start, v === 'next' ? 1 : -1);
-          if (next && next <= TODAY) next = null;
+          if (scope!=='member' && next && next <= TODAY) next = null;
           calDays[scope] = next;
         } else if (calViews[scope] === 'month'){
           const start = calMonths[scope] || monthStartOf(TODAY);
           let next = v === 'today' ? null : addMonths(start, v === 'next' ? 1 : -1);
-          if (next && next <= monthStartOf(TODAY)) next = null;
+          if (scope!=='member' && next && next <= monthStartOf(TODAY)) next = null;
           calMonths[scope] = next;
         } else {
           const start = calWeeks[scope] || mondayOf(TODAY);
           let next = v === 'today' ? null : addDays(start, v === 'next' ? 7 : -7);
-          if (next && next <= mondayOf(TODAY)) next = null;
+          if (scope!=='member' && next && next <= mondayOf(TODAY)) next = null;
           calWeeks[scope] = next;
         }
         rerender();
@@ -1074,7 +1080,7 @@
         const cur = calViews[scope];
         let anchor = cur === 'day' ? calDays[scope] : cur === 'month' ? calMonths[scope] : (cur === 'week' || cur === 'timeline') ? calWeeks[scope]
           : cur === 'year' && calYears[scope] ? calYears[scope] + '-01-01' : null;
-        if (!anchor || anchor < TODAY) anchor = TODAY;
+        if (!anchor || (scope!=='member' && anchor < TODAY)) anchor = TODAY;
         calGoTo(scope, view, anchor);
         if (scope === 'member') memberMoveFrom = null;
         rerender();
@@ -1116,7 +1122,7 @@
   function memberCalendarHtml(){
     const range = calRange('member');
     const items = calendarItems(range.from, range.to);
-    let html = calHeadHtml(range, 'member', '<span class="cal-key cal-class"></span>Class<span class="cal-key cal-slot"></span>1-on-1 open<span class="cal-key mine"></span>Yours');
+    let html = (window.MemberCalendar?.header()||'')+calHeadHtml(range, 'member', '<span class="cal-key cal-class"></span>Class<span class="cal-key cal-slot"></span>1-on-1 open<span class="cal-key mine"></span>Yours');
 
     const activeClasses = classes.filter(c=>c.status==='active');
     if (activeClasses.length > 1){
@@ -1133,7 +1139,7 @@
     }
     if (range.list) return html + calListHtml(range, items, calItemHtml, 'member');
     if (range.timeline) return html + calTimelineHtml(range, items, memberChipHtml);
-    if (range.year) return html + calYearHtml(range, items, it=> it.kind === 'mypt' || (it.kind === 'class' && !!memberBookingForSession(it.s.id, selfMemberId)));
+    if (range.year) return html + calYearHtml(range, items, it=> !!it.plan || it.kind === 'mypt' || (it.kind === 'class' && !!memberBookingForSession(it.s.id, selfMemberId)));
     html += range.month ? calMonthHtml(range, items, memberChipHtml) : range.day ? calDayHtml(range, items, calItemHtml) : calGridHtml(range.start, items, calItemHtml);
     if (!items.length) html += '<div class="empty-msg">Nothing on this ' + (range.month ? 'month' : range.day ? 'day' : 'week') + '.</div>';
     return html;
@@ -1199,6 +1205,7 @@
   // `make` builds the output — a month chip by default, or a timeline bar.
   function memberChipHtml(it, make){
     make = make || calChipHtml;
+    if(it.plan)return make(it,it.plan.title+' · '+window.MemberCalendar.status(it.plan,TODAY),'pc-'+it.kind,' data-personal="'+it.plan.id+'" draggable="'+!it.plan.done+'"');
     const past = isPast(it.date, it.time);
     if (it.kind === 'class'){
       const mine = memberBookingForSession(it.s.id, selfMemberId);
@@ -1206,7 +1213,7 @@
       let attrs = '';
       if (mine && !past && mine.status === 'confirmed') attrs = ' draggable="true" data-mdrag="class:' + mine.id + ':' + it.s.classId + '"';
       else if (!mine && !past && !full) attrs = ' data-mdrop="class:' + it.s.id + ':' + it.s.classId + '"';
-      return make(it, it.cls.name, 'cal-class' + (mine ? ' mine' + (mine.status === 'waitlisted' ? ' wait' : '') : '') + (full && !mine ? ' full' : ''), attrs);
+      return make(it, it.cls.name, 'cal-class' + (it.cls.name.startsWith('Event · ')?' pc-event':'') + (mine ? ' mine' + (mine.status === 'waitlisted' ? ' wait' : '') : '') + (full && !mine ? ' full' : ''), attrs);
     }
     if (it.kind === 'mypt') return make(it, '1-on-1 · ' + trainerName(it.p.trainerId), 'cal-slot mine', past ? '' : ' draggable="true" data-mdrag="pt:' + it.p.id + '"');
     if (past) return '';
@@ -1454,6 +1461,7 @@
     if (!slots.find(x=>x.id===slotId)) return;
     if (!(await screeningGate())) return;
     const sl = slots.find(x=>x.id===slotId); if (!sl) return;
+    document.getElementById('pc-series')?.remove();
     bookingSlotId = null; editingNoteFor = null; waitingSlotId = slotId;
     const w = ptWaitCounts[slotId] || { waiting: 0 };
     const credits = window.BNB_USERS ? window.BNB_USERS.getCredits(selfMemberId) : 0;
@@ -1489,9 +1497,21 @@
     if (!(await screeningGate())) return;
     if (sl.status !== 'open'){ toast('That slot is no longer available.'); return; }
     bookingSlotId = slotId; editingNoteFor = null; waitingSlotId = null;
+    document.getElementById('pc-series')?.remove();
+    if(window.MemberCalendar){
+      const ids=window.MemberCalendar.weekly(sl,slots,addDays).slice(0,credits);
+      const panel=document.createElement('div');panel.id='pc-series';
+      panel.innerHTML='<label>Format<select id="pc-format"><option>In person</option><option>Online requested</option></select></label>'+
+        '<label>Weekly appointments<select id="pc-repeat">'+ids.map((id,i)=>'<option value="'+(i+1)+'">'+(i+1)+' session'+(i?'s':'')+' · '+(i+1)+' credit'+(i?'s':'')+' · through '+addDays(sl.date,i*7)+'</option>').join('')+'</select></label>'+
+        '<small>Only consecutive open weeks at this time with this trainer are shown, up to your credit balance. Confirm online availability and meeting details with your trainer before booking.</small>';
+      document.getElementById('sched-ptbook-when').after(panel);
+      panel.dataset.slots=JSON.stringify(ids);
+      const update=()=>document.getElementById('sched-ptbook-save').textContent='Book · '+document.getElementById('pc-repeat').value+' credit(s)';
+      panel.onchange=update;
+    }
     document.getElementById('sched-ptbook-title').textContent = 'Book a 1-on-1';
     document.getElementById('sched-ptbook-when').textContent = trainerName(sl.trainerId) + ' · ' + fmtDate(sl.date) + ', ' + fmtTime(sl.startTime) + ' · ' + sl.duration + ' min';
-    document.getElementById('sched-ptbook-credits').textContent = 'Uses 1 of your ' + credits + ' credit' + (credits === 1 ? '' : 's') + '. Cancel more than 24 hours before and you get it back.';
+    document.getElementById('sched-ptbook-credits').textContent = 'One credit per appointment. You have ' + credits + ' credit' + (credits === 1 ? '' : 's') + '. Cancel more than 24 hours before and you get it back.';
     document.getElementById('sched-ptbook-notes').value = '';
     document.getElementById('sched-ptbook-save').textContent = 'Book';
     document.getElementById('sched-ptbook-panel-backdrop').classList.add('show');
@@ -1500,6 +1520,7 @@
   function openNoteEditor(ptId){
     const p = ptBookings.find(x=>x.id===ptId); if (!p) return;
     const sl = slots.find(x=>x.id===p.slotId);
+    document.getElementById('pc-series')?.remove();
     bookingSlotId = null; editingNoteFor = ptId; waitingSlotId = null;
     document.getElementById('sched-ptbook-title').textContent = 'What do you want to work on?';
     document.getElementById('sched-ptbook-when').textContent = trainerName(p.trainerId) + (sl ? ' · ' + fmtDate(sl.date) + ', ' + fmtTime(sl.startTime) : '');
@@ -1509,7 +1530,7 @@
     document.getElementById('sched-ptbook-panel-backdrop').classList.add('show');
     document.getElementById('sched-ptbook-notes').focus();
   }
-  function closeBookPanel(){ document.getElementById('sched-ptbook-panel-backdrop').classList.remove('show'); bookingSlotId = null; editingNoteFor = null; waitingSlotId = null; }
+  function closeBookPanel(){ document.getElementById("pc-series")?.remove(); document.getElementById('sched-ptbook-panel-backdrop').classList.remove('show'); bookingSlotId = null; editingNoteFor = null; waitingSlotId = null; }
   async function confirmBookPanel(){
     const notes = document.getElementById('sched-ptbook-notes').value.trim();
     const btn = document.getElementById('sched-ptbook-save');
@@ -1540,12 +1561,19 @@
       if (!confirm('Your account has an outstanding balance of ' + BNB_CURRENCY.format(me.balance) + '. Book this session anyway?')) return;
     }
     btn.disabled = true;
-    const { data: left, error } = await bnbClient.rpc('book_pt_slot', { p_slot_id: slotId, p_member_id: selfMemberId, p_notes: notes || null });
+    const series=document.getElementById('pc-series');
+    const ids=series?JSON.parse(series.dataset.slots).slice(0,Number(document.getElementById('pc-repeat').value)):[slotId];
+    const details=series?('['+document.getElementById('pc-format').value+'] '+notes).trim():notes;
+    if(details.length>500){btn.disabled=false;toast('Shorten your notes to leave room for the format.');return}
+    if(ids.length>1&&!confirm('Book '+ids.length+' weekly appointments for '+ids.length+' credits? Each appointment has its own cancellation deadline.')){btn.disabled=false;return}
+    const { data: left, error } = ids.length>1?
+      await bnbClient.rpc('weekly_pt',{slot_ids:ids,details}):
+      await bnbClient.rpc('book_pt_slot', { p_slot_id: slotId, p_member_id: selfMemberId, p_notes: details || null });
     btn.disabled = false;
     if (error){ toast(error.message || 'Could not book that slot.'); closeBookPanel(); refreshSlotsFromSupabase(); return; }
     closeBookPanel();
     if (window.BNB_USERS) window.BNB_USERS.setCreditsFromServer(selfMemberId, left);
-    toast('1-on-1 session booked! ' + left + ' credit' + (left===1?'':'s') + ' remaining.');
+    toast(ids.length+' appointment(s) booked. ' + left + ' credit' + (left===1?'':'s') + ' remaining.');
     await Promise.all([refreshSlotsFromSupabase(), refreshPtBookingsFromSupabase()]);
     renderIdentityRow();
     renderBody();
@@ -2000,15 +2028,15 @@
       .forEach(u => seen[u.id] = true);
     return Object.keys(seen);
   }
-  function todaysAgendaForTrainer(trainerId){
-    const classRows = sessions.filter(s=>s.instructorId===trainerId && s.status==='scheduled' && s.date===TODAY)
+  function todaysAgendaForTrainer(trainerId,date=TODAY){
+    const classRows = sessions.filter(s=>s.instructorId===trainerId && s.status==='scheduled' && s.date===date)
       .map(s=>{
         const cls = getClass(s.classId);
         return { type:'class', time:s.startTime, sessionId:s.id,
           label: cls ? cls.name : 'Class',
           meta: sessionConfirmedCount(s.id) + '/' + sessionCapacity(s) + ' booked' };
       });
-    const ptRows = ptSessionsForTrainer(trainerId).filter(x=> x.sl.date===TODAY)
+    const ptRows = ptSessionsForTrainer(trainerId).filter(x=> x.sl.date===date)
       .map(x=> ({ type:'pt', time:x.sl.startTime, userId:x.p.userId, label: memberName(x.p.userId), meta: x.sl.duration + ' min · 1-on-1' }));
     return classRows.concat(ptRows).sort((a,b)=> a.time < b.time ? -1 : (a.time > b.time ? 1 : 0));
   }
@@ -2112,7 +2140,7 @@
     if (list.length > 25) html += '<div class="field-hint">…and ' + (list.length - 25) + ' more.</div>';
     return html;
   }
-  function openQuietMessage(userId){
+  function openQuietMessage(userId,custom=false){
     const U = window.BNB_USERS, u = U && U.getById(userId), me = U && U.getSelf();
     if (!u || !window.BNB_UI) return;
     const first = (u.fullName || '').split(' ')[0];
@@ -2123,7 +2151,7 @@
       '<div class="t-field"><label>Message (goes to their Messages, like any coach reply)</label><textarea class="ls-notes" rows="6" data-q-body></textarea></div>' +
       '<button type="button" class="btn2 primary" data-q-send>Send</button> <span class="field-hint" data-q-msg></span>');
     const ta = m.body.querySelector('[data-q-body]');
-    ta.value = body;
+    ta.value = custom?'':body;
     m.body.querySelector('[data-q-send]').onclick = async () => {
       const text = ta.value.trim();
       if (!text) return;
@@ -2670,6 +2698,27 @@
       chartW = Math.max(300, Math.round((w - 16 * (cols - 1)) / cols - 42));
     }
     body.innerHTML = coachDashboardHtml();
+    if(window.BNB_DESK && document.getElementById('trainer-desk')){
+      const trainer=selfTrainerId;
+      const agenda=Array.from({length:7},(_,i)=>addDays(TODAY,i)).flatMap(date=>
+        todaysAgendaForTrainer(trainer,date).map(x=>({...x,date})));
+      window.BNB_DESK.mount({trainer,name:trainerName(trainer),today:TODAY,until:addDays(TODAY,14),
+        since:addDays(TODAY,-27),ids:activeClientIdsForTrainer(trainer),agenda,action(kind,id){
+          if(kind==='charts'){progressClientId=id;progressExercise=null;renderCoachDashboard();body.scrollIntoView();return}
+          if(kind==='message')return openQuietMessage(id,true);
+          if(kind==='assess')return window.BNB_USERS.openAssessments(id);
+          if(kind==='feedback'){
+            const panel=document.getElementById('circle-staff')?.parentElement;
+            if(panel){panel.open=true;panel.scrollIntoView()}return;
+          }
+          if(kind==='mealplans')window.bnbDeskMealRequest={id,viewer:realSelf().id};
+          document.querySelector('#coach-section-switch [data-coach-section="'+kind+'"]')?.click();
+          if(kind==='program'){
+            const picker=document.getElementById('admin-client-picker');
+            if(picker){picker.value=id;if(picker.value===id)picker.dispatchEvent(new Event('change'))}
+          }
+        }});
+    }
     // Screenings load once; the bnb-screening-change listener redraws.
     if (!screeningsRequested && window.BNB_SCREENING && window.BNB_SCREENING.on()){
       screeningsRequested = true;
@@ -2755,7 +2804,7 @@
   }
 
   function adminClassesHtml(){
-    let html = '<div class="crud-actions" style="padding:0 0 16px;"><button class="btn2 primary" id="sched-add-class-btn">+ Add Class</button></div>';
+    let html = '<div class="crud-actions" style="padding:0 0 16px;"><button class="btn2 primary" id="sched-add-class-btn">+ Add class or event</button></div>';
     if (!classes.length){ html += '<div class="empty-msg">No classes yet.</div>'; return html; }
     html += '<table class="admin-table"><tr><th>Name</th><th>Instructor</th><th>Capacity</th><th>Duration</th><th>Recurring</th><th>Status</th><th></th></tr>';
     classes.forEach(c=>{
@@ -2945,7 +2994,7 @@
     const name = bnbEl('sched-class-name').value.trim();
     if (!name){ toast('Give the class a name.'); return; }
     const data = {
-      name,
+      name:document.getElementById('pc-kind')?.value==='event'?'Event · '+name:name,
       instructorId: bnbEl('sched-class-instructor').value,
       status: bnbEl('sched-class-status').value,
       capacity: Math.max(1, Number(bnbEl('sched-class-capacity').value) || 1),
@@ -2967,11 +3016,13 @@
   function openClassPanel(id){
     editingClassId = id || null;
     const c = id ? getClass(id) : null;
-    bnbEl('sched-class-panel-title').textContent = c ? 'Edit Class' : 'Add Class';
+    bnbEl('sched-class-panel-title').textContent = c ? 'Edit class or event' : 'Add class or event';
     const instrSel = bnbEl('sched-class-instructor');
     instrSel.innerHTML = '';
     getSchedTrainers().forEach(t=>{ const o = document.createElement('option'); o.value=t.id; o.textContent=t.name; instrSel.appendChild(o); });
-    bnbEl('sched-class-name').value = c ? c.name : '';
+    const kind=document.getElementById('pc-kind');
+    if(kind)kind.value=c?.name.startsWith('Event · ')?'event':'class';
+    bnbEl('sched-class-name').value = c ? (kind?c.name.replace(/^Event · /,''):c.name) : '';
     instrSel.value = c ? c.instructorId : (getSchedTrainers()[0]||{}).id;
     bnbEl('sched-class-status').value = c ? c.status : 'active';
     bnbEl('sched-class-capacity').value = c ? c.capacity : 10;
@@ -3216,7 +3267,7 @@
 
   // Ratings are refetched on every tab open (not just page load) since
   // the module loads before sign-in, when there's no one to fetch for.
-  window.schedOnTabShown = function(){ renderIdentityRow(); renderCoachIdentityRow(); renderBody(); refreshCoachRatings(); ensureRecurringSessions(); refreshSessionCounts(); refreshCoachProfiles(); refreshPtWaitlist(); };
+  window.schedOnTabShown = function(){ if(window.MemberCalendar)window.MemberCalendar.load(renderBody); renderIdentityRow(); renderCoachIdentityRow(); renderBody(); refreshCoachRatings(); ensureRecurringSessions(); refreshSessionCounts(); refreshCoachProfiles(); refreshPtWaitlist(); };
   // A booking notification arrived (shell.js) — pull the latest.
   window.schedRefreshBookings = function(){ refreshSlotsFromSupabase(); refreshPtBookingsFromSupabase(); afterBookingChange(); };
   // Booking/Roster data refreshes on its own whenever a schedule action fires,

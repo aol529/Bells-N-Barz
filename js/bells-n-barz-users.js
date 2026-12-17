@@ -536,6 +536,7 @@
 
   /* ---------------- VIEW SWITCH ---------------- */
   function switchView(view){
+    window.BnbPages?.track();
     document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
     document.getElementById('usr-view-' + view).classList.add('active');
     document.querySelectorAll('#usr-mode-switch button').forEach(b=>{
@@ -1395,6 +1396,7 @@
       <div class="pf-stats" id="usr-profile-stats"></div>
       <div class="checkin-btn-row pf-actions"><button class="btn2 primary small" id="usr-self-checkin-btn">Check In Today</button></div>
 
+      ${window.MemberProfile?'<section class="pf-card" id="mp-snapshot"><div class="pf-card-head"><h3>My training</h3></div><p>'+esc(u.goals||'Choose a fitness goal to get started.')+'</p><div class="pf-row-btns"><button class="btn2 small" data-pf-go="personal">Personal details</button><button class="btn2 small" data-pf-go="training">Edit goals</button></div><div id="mp-body"></div></section>':''}
       ${pct < 100 ? `<section class="pf-card pf-finish">
         <div class="pf-card-head"><h3>Finish your profile</h3><span class="pf-pct">${pct}%</span></div>
         <div class="pf-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></div>
@@ -1413,8 +1415,10 @@
         </div>
         <div class="pf-row-btns">
           ${Number(u.balance) > 0 ? '<button type="button" class="btn2 primary small" id="pf-pay">Pay now</button>' : ''}
+          ${window.MemberProfile?'<button class="btn2 small" id="mp-renew">Join or renew</button>':''}
           <button type="button" class="btn2 small" id="pf-billing">Invoices &amp; payments</button>
         </div>
+        ${window.MemberProfile?'<p class="pf-note">Auto-renew · '+(u.autoRenew?'On':'Off')+'</p><div id="mp-statement" hidden></div>':''}
         <p class="pf-note">Your plan and dates are set by the front desk. Going away or injured? Use <b>Freeze membership</b> in your quick actions above instead of cancelling.</p>
       </section>
 
@@ -1574,6 +1578,7 @@
     const payBtn = document.getElementById('pf-pay');
     if (payBtn) payBtn.onclick = function(){ go('billing'); };
 
+    window.MemberProfile?.mount(u);
     // ---- Coach ----
     renderCoachCard(u);
 
@@ -1852,7 +1857,9 @@
       bnbClient.rpc('my_prefs')
     ]);
     if (!lb || !lb.isConnected) return;
-    lb.checked = !(mp.data && mp.data.hide_from_leaderboard);
+    const visible=mp.error?null:await window.BNB_CIRCLE.visibility(mp.data,'hide_from_leaderboard');
+    if(!lb.isConnected)return;
+    lb.disabled=visible===null;lb.checked=visible===true;
     const row = (prefs.data || [])[0] || {};
     recap.checked = row.weekly_recap !== false;
     share.checked = !!row.share_absence;
@@ -2413,6 +2420,7 @@
     saveUsers();
     backdrop.classList.remove('show');
     showToast('Member saved');
+    document.dispatchEvent(new Event('bnb-owner-refresh'));
     renderAdmin();
   });
 
@@ -2594,6 +2602,17 @@
     // Read-only — used by the Coach Dashboard's Client Progress panel to
     // chart a member's logged weight/body-fat over their Assessment history.
     // Newest-first, same order the Assessment tab itself already uses.
+    ownerEdit: function(id,membership){
+      if(!window.BNB_USERS.getSelf()?.roles?.includes('admin') || (id&&!users.some(u=>u.id===id)))return;
+      openEditor(id);
+      if(membership)document.querySelector('#usr-tab-bar [data-tab="membership"]').click();
+    },
+    openAssessments: function(id){
+      const me=window.BNB_USERS.getSelf();
+      if(!me?.roles?.some(r=>['admin','staff','trainer'].includes(r))||!window.BNB_USERS.getMembers().some(u=>u.id===id))return;
+      openEditor(id);
+      document.querySelector('#usr-tab-bar [data-tab="assessment"]')?.click();
+    },
     getAssessments: function(userId){ return userAssessments(userId); },
     // Read-only check-in figures, as on My Profile (QR check-in, the Coach
     // Dashboard's going-quiet list, the member Today card).

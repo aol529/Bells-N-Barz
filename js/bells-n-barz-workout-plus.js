@@ -434,5 +434,5 @@
     UI.toast('Picture saved. Share it from your downloads.');
   }
 
-  window.BNB_PLUS = { suggest, onBar, extras, guideKey, loadGuides, howToButton, markStart, startedAt, restDone, summarize, finish, stats, share, shareMonth };
+  window.BNB_PLUS = { suggest, onBar, extras, guideKey, liveGuide:name=>guides?.get(guideKey(name)), loadGuides, howToButton, markStart, startedAt, restDone, summarize, finish, stats, share, shareMonth };
 })();

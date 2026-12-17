@@ -110,7 +110,7 @@
   <h1 id="wf-title">Train today</h1>
   <p id="wf-dose"></p>
   <div class="pe-actions"><button class="pe-primary" id="wf-start">▶ Start workout</button><button id="wf-browse">Browse workouts</button></div>
-  <div class="pe-actions wf-links"><button id="wf-personal">Personalise</button><button id="wf-build">Build my own</button><button id="pe-login">Member sign in ↗</button></div>
+  <div class="pe-actions wf-links"><button data-open-exercises>Exercise library</button><button id="wf-personal">Personalise</button><button id="wf-build">Programme builder</button><button data-site-jump="shop">Shop</button><button data-pe="feed">Community</button><button id="pe-login">Member sign in ↗</button></div>
   <small id="wf-note">No account needed. Guest workouts stay in this browser.</small>
  </div>
 </div>
@@ -306,7 +306,7 @@
   <div class="header-inner">
     <div class="brand-block">
       <div class="eyebrow">Belle's n' Barz</div>
-      <h1>Shop</h1>
+      <h1>Marketplace</h1>
     </div>
     <div class="header-tools">
       <div class="cur-switch" data-feature="currency-switch" role="group" aria-label="Show prices in"><button type="button" data-cur="USD">USD</button><button type="button" data-cur="KES">KES</button></div>
@@ -323,6 +323,8 @@
          (js/bells-n-barz-shop.js), which swaps the cards for that category's
          products plus this Back button. -->
     <!-- Search and sort (js/bells-n-barz-shop.js): name, brand, category, description, seller. -->
+    <div class="market-tools pe-actions"><button id="market-orders">Track orders</button><button data-how-ordering>How to pay</button><label><input id="market-stock" type="checkbox"> Available now</label></div>
+    <details id="market-membership" class="market-box"><summary>Gym memberships · Join or renew</summary><button class="btn2" id="market-refresh">Refresh plans &amp; payments</button><div id="market-plans"></div></details>
     <div class="shop-search">
       <input type="search" id="shop-search" placeholder="Search the shop: protein, tee, a seller…" aria-label="Search the shop" autocomplete="off">
       <select id="shop-sort" aria-label="Sort">
@@ -413,38 +415,8 @@
   </div>
 </div>
 
-<!-- ================= PACKAGE CHECKOUT PANEL (session credits) ================= -->
-<div class="panel-backdrop" id="shop-pkg-panel-backdrop">
-  <div class="panel">
-    <h2>Buy Session Package</h2>
-    <div class="field" style="margin-bottom:18px;">
-      <label>Package</label>
-      <div id="shop-pkg-summary" style="font-size:14px; color:var(--text); font-weight:600;"></div>
-    </div>
-    <div class="field">
-      <label>Full Name</label>
-      <input type="text" id="shop-pkg-name" placeholder="Full name">
-    </div>
-    <div class="field">
-      <label>Email</label>
-      <input type="email" id="shop-pkg-email" placeholder="you@example.com">
-      <div class="field-hint">Already a member here? Use the same email — we'll find your account instead of making a new one.</div>
-    </div>
-    <div class="field">
-      <label>Phone <span style="text-transform:none; font-weight:400;">(optional)</span></label>
-      <input type="tel" id="shop-pkg-phone" placeholder="+254…">
-    </div>
-    <div class="field-hint" style="margin-bottom:10px;">This creates an unpaid invoice — your credits post to your account once payment is confirmed, not before.</div>
-    <div class="panel-actions">
-      <button class="btn2" id="shop-pkg-cancel">Cancel</button>
-      <button class="btn2 primary" id="shop-pkg-submit">Create Invoice</button>
-    </div>
-  </div>
-</div>
-
 </div>
 </section>
-
 <section class="site-page" id="site-users">
 <div class="users-scope">
 <header class="site">
@@ -1217,10 +1189,10 @@
   <div class="member-lock-bar" id="member-lock-bar" hidden>&#128274; <b>Members only.</b> Booking, messages, teams, the Feed and the Wall need an active membership. Ask at the front desk to join or renew. Your free <a href="#session" data-lock-workout>Workout</a> log works as normal.</div>
   <div id="member-first-week"></div>
   <div class="sched-sub" id="member-section-switch">
-    <button class="plate" data-tab="schedule"><span class="plate-title">Booking</span><span class="plate-desc">Book classes and 1-on-1 sessions</span></button>
+    <button class="plate" data-tab="schedule"><span class="plate-title">Calendar &amp; booking</span><span class="plate-desc">Plan workouts, recovery, classes and trainer sessions</span></button>
     <button class="plate" data-tab="me"><span class="plate-title">Me</span><span class="plate-desc">Weight, BP, steps, food, fasting &amp; recipes</span></button>
     <button class="plate" data-tab="leaderboard"><span class="plate-title">Leaderboard</span><span class="plate-desc">This month's top members and challenges</span></button>
-    <button class="plate" data-tab="feed"><span class="plate-title">Feed</span><span class="plate-desc">Everyone's finished workouts, and kudos 👏</span></button>
+    <button class="plate" data-tab="feed"><span class="plate-title">Community</span><span class="plate-desc">Partners, feedback and shared workouts</span></button>
     <button class="plate" data-tab="wall" data-feature="photo-wall"><span class="plate-title">Wall</span><span class="plate-desc">Gym photos, thumbs up, and the Photo of the Week</span></button>
     <button class="plate" data-tab="accountability"><span class="plate-title">My Teams</span><span class="plate-desc">Your accountability groups and streaks</span></button>
     <button class="plate" data-tab="messages"><span class="plate-title">Messages</span><span class="plate-desc">Chat with your coach</span></button>
@@ -2459,7 +2431,10 @@
 
 <!-- ================= WALL (js/bells-n-barz-wall.js, sql/114) ================= -->
 <section class="member-section" id="tab-feed">
-<div class="day-head"><h2>Feed</h2></div>
+<div class="day-head"><h2>Community</h2></div>
+<div class="circle-nav pe-actions"><button data-pe="accountability">Accountability teams</button><button data-pe="leaderboard">Challenges &amp; rankings</button><button data-pe="wall">Photo wall</button><button data-pe="messages">Messages</button></div>
+<section class="circle-panel"><div class="pe-kicker">My circle</div><div id="circle-body"></div></section>
+<h3>Workout feed</h3>
 <div id="feed-body"></div>
 </section>
 
@@ -2521,8 +2496,8 @@
 
 <!-- ================= BOOKING (moved under Member) ================= -->
 <section class="member-section" id="tab-schedule">
-  <div class="day-head"><h2>Booking — Classes &amp; 1-on-1 Sessions</h2><span class="day-sub">Book classes and trainer slots</span></div>
-  <div class="admin-notice">Your bookings save to your account, so coaches and the front desk see them straight away.</div>
+  <div class="day-head"><h2>Training calendar</h2><span class="day-sub">Plan your week, book classes and meet a trainer</span></div>
+  <div class="admin-notice">Personal plans are private. Coaches and reception can see gym bookings. Mark personal plans complete after training.</div>
   <div class="sched-scope">
     <div class="identity-row" id="sched-identity-row"></div>
     <div id="sched-view-body"></div>
@@ -2566,7 +2541,7 @@
   </div>
   <div id="mls-prep"></div>
   <div class="cs-mode-row" id="mls-mode-row">
-    <span class="cs-mode-label">Log:</span>
+    <button type="button" class="btn2 small" data-open-exercises>Exercise library</button><span class="cs-mode-label">Log:</span>
     <button class="cs-mode-btn active" id="mls-mode-program" type="button">Day's Program</button>
     <button class="cs-mode-btn" id="mls-mode-freeform" type="button">Freeform</button>
   </div>
@@ -3095,8 +3070,8 @@
 <script src="js/bells-n-barz-features.js?v=__BUILD__"></script>
 <script src="js/bells-n-barz-backdrops.js?v=__BUILD__"></script>
 <script src="js/bells-n-barz-currency.js?v=__BUILD__"></script>
-<script src="js/bells-n-barz-users.js?v=__BUILD__"></script>
-<script src="js/bells-n-barz-shell.js?v=__BUILD__"></script>
+<script src="js/member-profile.js?v=__BUILD__"></script><script src="js/bells-n-barz-users.js?v=__BUILD__"></script>
+<script src="js/member-calendar.js?v=__BUILD__"></script><script src="js/page-navigation.js?v=__BUILD__"></script><script src="js/notification-centre.js?v=__BUILD__"></script><script src="js/bells-n-barz-shell.js?v=__BUILD__"></script>
 <script>
 <!-- LAZY-LOADED MODULE: bells-n-barz-bmi.js (loaded on demand — see bnbLoadModule) -->
 </script>
@@ -3202,6 +3177,7 @@
 <script src="js/bells-n-barz-checkin.js?v=__BUILD__"></script>
 <script src="js/bells-n-barz-parking.js?v=__BUILD__"></script>
 <script src="js/bells-n-barz-training-core.js?v=__BUILD__"></script>
+<script src="js/exercise-browser.js?v=__BUILD__"></script>
 <script src="js/bells-n-barz-today.js?v=__BUILD__"></script>
 <script src="js/bells-n-barz-push.js?v=__BUILD__"></script>
 
@@ -3259,6 +3235,6 @@
 <!-- LAZY-LOADED MODULE: bells-n-barz-migrate.js (loaded on demand — see bnbLoadModule) -->
 </script>
 
-<script src="js/performance-stats.js?v=__BUILD__"></script><script src="js/provider-directory.js?v=__BUILD__"></script><script src="js/recovery.js?v=__BUILD__"></script><script src="js/performance.js?v=__BUILD__"></script><script src="js/workout-views.js?v=__BUILD__"></script>
+<script src="js/performance-stats.js?v=__BUILD__"></script><script src="js/provider-directory.js?v=__BUILD__"></script><script src="js/week-builder.js?v=__BUILD__"></script><script src="js/recovery.js?v=__BUILD__"></script><script src="js/community.js?v=__BUILD__"></script><script src="js/performance.js?v=__BUILD__"></script><script src="js/workout-views.js?v=__BUILD__"></script>
 </body>
 </html>

@@ -62,6 +62,7 @@
 
   // Nothing shows until the real products arrive (refreshProductsFromSupabase).
   function loadProducts(){ return []; }
+  let catalogReady=false;
   async function refreshProductsFromSupabase(){
     const { data, error } = await bnbClient.from('products').select('*');
     if (error) { console.error('Supabase load products failed:', error); return; }
@@ -69,6 +70,8 @@
       products = (data || []).map(rowToProduct);
       productsSync.reset(gymRows());
       await Promise.all([loadProductFiles(), loadOptionsAndSellers()]);
+      catalogReady=true;
+      if(HAS_READER&&document.getElementById('shop-basket-backdrop').classList.contains('show'))openBasket();
       if (window.bnbShopAdmin) window.bnbShopAdmin.render();
       renderCatalog();
     }
@@ -171,9 +174,9 @@
 
   /* ---------------- PUBLIC CATALOG ---------------- */
   let activeFilter = 'all';
-  const FILTERS = [ ['all','All'], ['package','Session Packages'], ['merch','Merch'], ['supplement','Supplements'], ['gear','Gear'], ['food','Food & Drink'], ['digital','Digital / Ebooks'], ['other','Other'] ];
+  const FILTERS = [ ['all','All'], ['package','Coaching packages'], ['merch','Clothing & accessories'], ['supplement','Supplements'], ['gear','Equipment'], ['food','Food & Drink'], ['digital','Training programmes & ebooks'], ['other','Other'] ];
   // Kinds only retailers use; their cards appear once something's on sale.
-  const OPTIONAL_FILTERS = ['gear', 'food', 'other'];
+  const OPTIONAL_FILTERS = ['food', 'other'];
 
   // Scroll so el sits just below the sticky site nav and this page's own
   // sticky header (both vary in height, so measure them at click time).
@@ -217,7 +220,7 @@
   function renderTypeTabs(){
     if (!HAS_READER) return;
     const bar = document.getElementById('shop-type-tabs');
-    const live = products.filter(isLive);
+    const live = products.filter(p=>isLive(p)&&(!document.getElementById('market-stock').checked||!isPhysical(p)||availOf(p)>0));
     bar.innerHTML = FILTERS.map(function(f){
       const n = f[0] === 'all' ? live.length : live.filter(function(p){ return p.type === f[0]; }).length;
       if (!n && OPTIONAL_FILTERS.indexOf(f[0]) !== -1) return '';
@@ -242,7 +245,7 @@
         '</div>' +
         '<div class="shop-pkg-right">' +
           '<div class="shop-pkg-price">' + money(p.price) + '</div>' +
-          '<button class="shop-buy-btn invoice" style="margin-top:8px;" data-buy="' + p.id + '">Buy → Creates Invoice</button>' +
+          '<button class="shop-buy-btn invoice" style="margin-top:8px;" data-buy="' + p.id + '">View package</button>' +
         '</div>' +
       '</div>';
     }
@@ -285,7 +288,7 @@
   // Every word must appear in the name, brand, category, description, details or seller.
   function matches(p, q){
     if (!q) return true;
-    const hay = [p.name, p.brand, p.category, p.desc, p.details, sellerName(p), TYPE_LABELS[p.type] || p.type,
+    const hay = [p.name, p.brand, p.category, p.desc, p.details, sellerName(p), TYPE_LABELS[p.type] || p.type,({gear:'equipment',merch:'clothing accessories',digital:'training programmes programs ebooks',package:'coaching sessions'})[p.type],
       (p.options || []).map(function(o){ return o.label; }).join(' ')].join(' ').toLowerCase();
     return q.toLowerCase().split(/\s+/).every(function(w){ return hay.indexOf(w) !== -1; });
   }
@@ -322,7 +325,7 @@
     if (!HAS_READER) return;
     renderTypeTabs(); // keeps the category card counts in step with the products
     const q = searchQuery();
-    const visible = sortProducts(products.filter(function(p){ return isLive(p) && (activeFilter==='all' || p.type===activeFilter) && matches(p, q); }));
+    const visible = sortProducts(products.filter(function(p){ return isLive(p) && (!document.getElementById('market-stock').checked||!isPhysical(p)||availOf(p)>0) && (activeFilter==='all' || p.type===activeFilter) && matches(p, q); }));
     const body = document.getElementById('shop-catalog-body');
     document.getElementById('shop-empty-msg').style.display = visible.length ? 'none' : 'block';
     const note = document.getElementById('shop-search-note');
@@ -349,9 +352,7 @@
       }
     });
     body.innerHTML = html;
-    // Digital cards use a real <a href> Download link — no toast needed, it
-    // just works. Merch/supplement now open a real order form (Stage 2).
-    // Package still shows the "not wired up yet" toast — that's Stage 3.
+    // All catalogue products share the order panel and basket.
     body.querySelectorAll('[data-view]').forEach(function(btn){
       btn.addEventListener('click', function(){
         const p = products.find(function(x){ return x.id===btn.dataset.view; });
@@ -362,11 +363,7 @@
       btn.addEventListener('click', function(){
         const p = products.find(function(x){ return x.id===btn.dataset.buy; });
         if (!p) return;
-        if (p.type === 'package'){
-          openPackagePanel(p);
-        } else {
-          openOrderPanel(p);
-        }
+        openOrderPanel(p);
       });
     });
   }
@@ -390,12 +387,97 @@
       collectCode: r.collect_code || '', collectedAt: r.collected_at || ''
     };
   }
+  function marketState(items,claims){
+    if(!items.some(o=>o.status==='pending'))return 'closed';
+    if(!claims)return 'unknown';
+    const list=claims.filter(c=>items.some(o=>o.id===c.order_id||(o.checkoutId&&o.checkoutId===c.checkout_id)));
+    if(list.some(c=>c.status==='pending'))return 'review';
+    if(list.some(c=>c.status==='confirmed'))return 'check';
+    return list.some(c=>c.status==='rejected')?'rejected':'due';
+  }
+  function invoiceState(i){
+    return i.activated?'Applied':i.review?'Under review':!Number.isFinite(Number(i.balance))||i.balance==null?'Check with reception':Number(i.balance)<=0.005?'Paid':'Payment due';
+  }
+  const buyer=()=>window.BNB_USERS?.getSelf()?.id;
+  let claims=null,orderVersion=0,planVersion=0;
+  async function marketPlans(){
+    const box=document.getElementById('market-plans');
+    if(!box)return;
+    const version=++planVersion,id=buyer();
+    box.textContent='Loading plans…';
+    const [plans,bills]=await Promise.all([
+      bnbClient.from('membership_plans').select('id,name,days,description,price').eq('active',true).order('sort'),
+      id?bnbClient.rpc('market_invoices'):Promise.resolve({data:[]})
+    ]);
+    if(version!==planVersion||id!==buyer())return;
+    const invoices=bills.data||[],outstanding=invoices.some(i=>Number(i.balance)>0.005&&!i.activated);
+    box.innerHTML='<p>Memberships use a separate invoice. Your plan starts or extends after the gym confirms full payment.</p>'+
+     (bills.error?'<p>Could not load invoices. Check the connection and database update 157.</p>':'')+
+     invoices.map(i=>'<article><small>'+esc(i.day)+' · '+invoiceState(i)+'</small><h3>'+esc(i.title)+'</h3>'+money(i.amount)+
+       (invoiceState(i)==='Payment due'?'<button data-bill="'+esc(i.id)+'">Pay balance · '+esc(moneyText(i.balance))+'</button>':'')+'</article>').join('')+
+     (plans.error?'<p>Plans unavailable. Contact reception.</p>':(plans.data||[]).map(p=>'<article><small>'+Number(p.days)+' days</small><h3>'+esc(p.name)+'</h3><p>'+esc(p.description)+'</p><b>'+money(p.price)+'</b>'+
+       (Number(p.price)<=0?'<p>Ask at reception to activate.</p>':!outstanding&&!bills.error?'<button data-plan="'+esc(p.id)+'">'+(id?'Choose plan':'Sign in to join')+'</button>':'')+'</article>').join('')||'<p>No plans published yet. Contact reception.</p>')+
+     '<p role="status"></p>';
+    box.onclick=async e=>{
+      const b=e.target.closest('button');
+      if(!b||id!==buyer()||version!==planVersion)return;
+      if(!id)return window.bnbEnterGym('login');
+      const msg=box.querySelector('[role=status]');
+      if(b.dataset.bill){
+        b.disabled=true;
+        const latest=await bnbClient.rpc('market_invoices');
+        if(id!==buyer()||version!==planVersion)return;
+        b.disabled=false;
+        const inv=latest.data?.find(i=>i.id===b.dataset.bill);
+        if(!inv||invoiceState(inv)!=='Payment due'){msg.textContent='Payment status changed or unavailable. Refresh before paying.';return}
+        window.BNB_BILLING.payMembership(inv.id,inv.balance);return;
+      }
+      const p=plans.data.find(x=>x.id===b.dataset.plan);
+      if(!p||!confirm('Create a membership invoice for '+p.name+' · '+p.days+' days · '+moneyText(p.price)+'?'))return;
+      box.querySelectorAll('button').forEach(x=>x.disabled=true);
+      const res=await bnbClient.rpc('market_renewal',{plan:p.id,expected:p.price,duration:p.days});
+      if(id!==buyer()||version!==planVersion)return;
+      if(res.error){msg.textContent=res.error.message;box.querySelectorAll('button').forEach(x=>x.disabled=false);return}
+      await marketPlans();
+    };
+  }
+  function marketInit(){
+    const $=id=>document.getElementById(id),panel=$('market-membership');
+    if(!panel)return;
+    panel.ontoggle=()=>{if(panel.open)marketPlans()};
+    $('market-refresh').onclick=()=>marketPlans();
+    $('market-orders').onclick=async()=>{
+      if(!buyer())return window.bnbEnterGym('login');
+      $('market-orders').disabled=true;
+      try{await refreshOrdersFromSupabase();scrollBelowHeaders($('shop-my-orders'))}finally{$('market-orders').disabled=false}
+    };
+    $('market-stock').onchange=()=>openShopCategory($('shop-view-shop').classList.contains('shop-browse')?activeFilter:'all');
+    document.addEventListener('bnb-payment-submitted',()=>{
+      if(panel.open)marketPlans();refreshOrdersFromSupabase();refreshProductsFromSupabase();
+    });
+    document.addEventListener('bnb-auth-changed',()=>{
+      ++orderVersion;++planVersion;claims=null;orders=[];renderMyOrders();
+      changeBasket();basketAddr.address='';basketAddr.phone='';closeBasket();closeOrderPanel();
+      $('shop-basket-body').replaceChildren();$('shop-order-address').value='';$('shop-order-phone').value='';
+      $('market-plans').replaceChildren();if(panel.open)marketPlans();
+      refreshOrdersFromSupabase();refreshProductsFromSupabase();
+    });
+  }
+
   async function refreshOrdersFromSupabase(){
-    const { data, error } = await bnbClient.from('orders').select('*, products(name,type), users(full_name,email)').order('created_at', {ascending:false});
-    if (error) { console.error('Supabase load orders failed:', error); return; }
+    const viewer=buyer(),revision=++orderVersion;
+    if(HAS_READER&&!viewer){orders=[];renderMyOrders();return}
+    const codes=HAS_READER?await bnbClient.from('mpesa_claims').select('order_id,checkout_id,status').eq('user_id',viewer):null;
+    if(revision!==orderVersion||buyer()!==viewer)return;
+    claims=codes?.data||null;
+    const query=bnbClient.from('orders').select('*, products(name,type), users(full_name,email)');
+    const {data,error}=await (HAS_READER?query.eq('user_id',viewer):query).order('created_at',{ascending:false});
+    if(revision!==orderVersion||buyer()!==viewer)return;
+    if(error){orders=[];if(HAS_READER)document.getElementById('shop-my-orders').textContent='Orders unavailable. Refresh before making a payment.';return}
     orders = (data || []).map(rowToOrder);
     if (typeof renderAdmin === 'function') renderAdmin();
     renderMyOrders();
+    return true;
   }
   async function setOrderStatus(o, status){
     const { error } = await bnbClient.from('orders').update({ status: status }).eq('id', o.id);
@@ -556,7 +638,7 @@
   // USD/KES switch flipped while a checkout panel is open.
   document.addEventListener('bnb-currency-change', ()=>{
     if (orderPanelProduct){ renderOrderSummary(); updateOrderTotal(); }
-    if (pkgPanelProduct) renderPackageSummary();
+    if (HAS_READER && document.getElementById('market-membership').open) marketPlans();
   });
   if (HAS_READER) document.getElementById('shop-order-cancel').addEventListener('click', closeOrderPanel);
   if (HAS_READER) document.getElementById('shop-order-panel-backdrop').addEventListener('click', function(e){ if (e.target.id==='shop-order-panel-backdrop') closeOrderPanel(); });
@@ -564,7 +646,8 @@
   if (HAS_READER) document.getElementById('shop-order-submit').addEventListener('click', async function(){
     const p = orderPanelProduct;
     if (!p) return;
-    if (!(window.BNB_USERS && window.BNB_USERS.getSelf && window.BNB_USERS.getSelf())){ alert('Please log in to order.'); return; }
+    const purchaser=buyer();
+    if(!purchaser){closeOrderPanel();window.bnbEnterGym('login');return}
     const physical = isPhysical(p), z = physical ? selectedZone() : null;
     const delivery = document.getElementById('shop-fulfil-delivery').checked;
     const seller = physical && sellerDelivers();
@@ -573,6 +656,7 @@
     const qty = physical ? Math.max(1, Number(document.getElementById('shop-order-qty').value) || 1) : 1;
     const opt = selectedOption();
     if (p.options.length && !opt){ alert('Choose an option first.'); return; }
+    if(!Number.isInteger(qty)){alert('Use a whole quantity.');return}
     if (physical && qty > stockLeft()){ alert('Only ' + stockLeft() + ' left in stock.'); return; }
     if (physical && delivery && !z){ alert('Choose a delivery area.'); return; }
     if ((z || seller) && !address){ alert('Enter your delivery address.'); return; }
@@ -585,13 +669,16 @@
     // Only sent when used, so the call still matches before sql/128.
     if (opt) args.p_option = opt.id;
     if (seller) args.p_retailer_delivery = true;
+    if(purchaser!==buyer()){this.disabled=false;return}
     const { data: id, error } = await bnbClient.rpc('place_shop_order', args);
+    if(buyer()!==purchaser){this.disabled=false;return}
     this.disabled = false;
     if (error){ alert(error.message || 'Could not place that order.'); return; }
     closeOrderPanel();
     await refreshOrdersFromSupabase();
+    if(purchaser!==buyer())return;
     const o = orders.find(function(x){ return x.id === id; });
-    if (p.checkoutUrl && p.checkoutUrl.trim()){
+    if (p.type!=='package' && p.checkoutUrl && /^https:\/\//i.test(p.checkoutUrl.trim())){
       window.open(p.checkoutUrl.trim(), '_blank', 'noopener');
       shopToast('Order placed. We\'ll mark it paid once payment lands.');
     } else if (window.BNB_BILLING && window.BNB_BILLING.payOrder && o){
@@ -645,14 +732,17 @@
     const box = document.getElementById('shop-my-orders');
     if (!box) return;
     const me = window.BNB_USERS && window.BNB_USERS.getSelf && window.BNB_USERS.getSelf();
-    const mine = me ? orders.filter(function(o){ return o.userId === me.id && o.status !== 'cancelled'; }) : [];
+    const mine = me ? orders.filter(function(o){ return o.userId === me.id; }) : [];
     const groups = [], byKey = {};
     mine.forEach(function(o){
       const k = o.checkoutId || o.id;
       if (!byKey[k]){ byKey[k] = { key: k, checkout: o.checkoutId, items: [] }; groups.push(byKey[k]); }
       byKey[k].items.push(o);
     });
-    box.innerHTML = !groups.length ? '' : '<div class="shop-section-label">Your orders</div>' + groups.map(function(g){
+    box.innerHTML = !groups.length ? (me?'<p>No orders yet.</p>':'') : '<div class="shop-section-label">Your orders</div>' + groups.map(function(g){
+      const stage=marketState(g.items,claims);
+      const payable=['due','rejected'].includes(stage);
+      const status={review:'M-Pesa code under review. Do not pay again.',unknown:'Payment status unavailable. Refresh before paying.',check:'Payment recorded. Check with reception before paying again.',rejected:'Code unmatched. Check the SMS or contact reception before retrying.',due:'Awaiting payment'}[stage]||'';
       const due = g.items.filter(function(o){ return o.status === 'pending'; });
       const dueTotal = due.reduce(function(n, o){ return n + Number(o.total || 0); }, 0);
       const paidSome = g.items.some(function(o){ return o.status === 'paid' || o.status === 'fulfilled' || o.status === 'refunded'; });
@@ -662,31 +752,31 @@
       const collectHtml = !toCollect.length ? '' : '<div class="collect-box"><div>Collect at the gym with code</div><div class="collect-code">' + esc(toCollect[0].collectCode) + '</div>' +
         '<button type="button" class="ct-link" data-my-qr="' + esc(toCollect[0].collectCode) + '">Show QR code</button>' +
         (notReady.length ? '<div class="field-hint">' + esc(notReady.map(function(o){ return o.productName; }).join(', ')) + (notReady.length === 1 ? ' isn\'t' : ' aren\'t') + ' at the gym yet: you\'ll be told when ' + (notReady.length === 1 ? 'it\'s' : 'they\'re') + ' ready.</div>' : '') + '</div>';
-      return '<div class="shop-pkg-card my-order"><div class="shop-pkg-left"><div>' + g.items.map(function(o){
+      return '<div class="shop-pkg-card my-order"><div class="shop-pkg-left"><div><div class="pe-kicker">Order '+esc(g.key.slice(0,8))+' · '+esc(new Date(g.items[0].createdAt).toLocaleDateString())+'</div><p role="status">'+status+'</p>' + g.items.map(function(o){
         const paid = o.status === 'paid' || o.status === 'fulfilled';
         const state = o.status === 'refunded' ? 'Refunded' + (o.refundRef ? ' (M-Pesa ' + esc(o.refundRef) + ')' : '')
           : PROGRESS_LABELS[o.progress] && paid ? PROGRESS_LABELS[o.progress] : (ORDER_STATUS_LABELS[o.status] || esc(o.status));
         return '<div class="my-order-line"><div class="shop-pkg-name">' + esc(o.productName) + (o.optionLabel ? ' (' + esc(o.optionLabel) + ')' : '') + ' × ' + o.qty + '</div>' +
           '<div class="shop-pkg-desc">' + esc(fulfilmentText(o)) + ' · ' + state + ' · ' + moneyText(o.total) + '</div>' +
-          (o.status === 'pending' ? '<button type="button" class="ct-link" data-my-cancel="' + o.id + '">Cancel</button>' : '') +
+          (o.status === 'pending' && payable ? '<button type="button" class="ct-link" data-my-cancel="' + o.id + '">Cancel</button>' : '') +
           (paid && o.productType === 'digital' ? '<button class="shop-buy-btn invoice" style="margin-top:6px;" data-my-file="' + o.id + '">Download</button>' : '') +
           '</div>';
       }).join('') + collectHtml + '</div></div>' +
-        '<div class="shop-pkg-right">' + (due.length
+        '<div class="shop-pkg-right">' + (due.length && payable
           ? '<div class="shop-pkg-price">' + money(dueTotal) + '</div><button class="shop-buy-btn invoice" style="margin-top:8px;" data-my-pay="' + esc(g.key) + '" data-co="' + (g.checkout ? '1' : '') + '">Pay by M-Pesa</button>'
           : '') +
         (paidSome ? '<button class="shop-buy-btn invoice" style="margin-top:8px;" data-my-receipt="' + esc(g.key) + '">Receipt</button>' : '') + '</div></div>';
     }).join('');
-    box.querySelectorAll('[data-my-pay]').forEach(function(b){ b.addEventListener('click', function(){
-      if (!window.BNB_BILLING) return;
-      if (b.dataset.co){
-        const due = orders.filter(function(o){ return o.checkoutId === b.dataset.myPay && o.status === 'pending'; });
-        if (window.BNB_BILLING.payCheckout) window.BNB_BILLING.payCheckout(b.dataset.myPay, due.reduce(function(n, o){ return n + Number(o.total || 0); }, 0));
-        return;
-      }
-      const o = orders.find(function(x){ return x.id === b.dataset.myPay; });
-      if (o && window.BNB_BILLING.payOrder) window.BNB_BILLING.payOrder(o.id, o.total, o.productName);
-    }); });
+    box.querySelectorAll('[data-my-pay]').forEach(b=>b.onclick=async()=>{
+      const key=b.dataset.myPay,checkout=b.dataset.co==='1',viewer=buyer();
+      b.disabled=true;
+      if(!viewer||!await refreshOrdersFromSupabase()||viewer!==buyer())return;
+      const group=orders.filter(o=>o.userId===viewer&&(checkout?o.checkoutId===key:o.id===key));
+      if(!['due','rejected'].includes(marketState(group,claims)))return;
+      const amount=group.filter(o=>o.status==='pending').reduce((n,o)=>n+Number(o.total),0);
+      if(checkout)window.BNB_BILLING.payCheckout(key,amount);
+      else window.BNB_BILLING.payOrder(key,amount,group[0].productName);
+    });
     box.querySelectorAll('[data-my-qr]').forEach(function(b){ b.addEventListener('click', function(){ showCollectQr(b.dataset.myQr); }); });
     box.querySelectorAll('[data-my-receipt]').forEach(function(b){ b.addEventListener('click', function(){ showReceipt(b.dataset.myReceipt); }); });
     box.querySelectorAll('[data-my-cancel]').forEach(function(b){ b.addEventListener('click', async function(){
@@ -795,8 +885,20 @@
   // Several items, from the gym and from sellers, ordered and paid together.
   // Kept on this device until ordered; each seller's items (and the gym's)
   // are collected or delivered together, with one delivery fee each.
-  const BASKET_KEY = 'bnb-basket-v1';
-  let basket = (function(){ try { const b = JSON.parse(localStorage.getItem(BASKET_KEY)); return Array.isArray(b) ? b : []; } catch(e){ return []; } })();
+  const basketKey=()=>buyer()?'bnb-basket-v2.'+buyer():'bnb-basket-v1';
+  let BASKET_KEY=basketKey();
+  function readBasket(k){try{const b=JSON.parse(localStorage.getItem(k));return Array.isArray(b)?b.filter(x=>x&&typeof x.product==='string'&&Number.isInteger(x.qty)&&x.qty>0):[]}catch{return []}}
+  let basket=readBasket(BASKET_KEY);
+  function changeBasket(){
+    const next=basketKey();if(next===BASKET_KEY)return;
+    const guest=BASKET_KEY==='bnb-basket-v1'?basket:[];
+    BASKET_KEY=next;basket=readBasket(next);
+    if(guest.length&&confirm('Move the guest basket on this device into your signed-in basket?')){
+      for(const line of guest)if(!basket.some(l=>l.product===line.product&&l.option===line.option))basket.push(line);
+      try{localStorage.setItem(next,JSON.stringify(basket));localStorage.removeItem('bnb-basket-v1')}catch{shopToast('Could not save the basket on this device.')}
+    }
+    Object.keys(basketChoices).forEach(k=>delete basketChoices[k]);renderBasketCount();
+  }
   const basketChoices = {}, basketAddr = { address: '', phone: '' };
   let basketState = { total: 0, problem: '', delivering: false };
   function saveBasket(){ try { localStorage.setItem(BASKET_KEY, JSON.stringify(basket)); } catch(e){} renderBasketCount(); }
@@ -813,7 +915,7 @@
   function basketLines(){
     return basket.map(function(l){
       const p = products.find(function(x){ return x.id === l.product; });
-      if (!p || !isLive(p) || p.type === 'package') return null;
+      if (!p || !isLive(p)) return null;
       const o = l.option ? p.options.find(function(x){ return x.id === l.option; }) : null;
       if (l.option && !o) return null;
       return { l: l, p: p, o: o, unit: o && o.price != null ? o.price : Number(p.price), left: o ? optAvail(o) : (p.options.length ? 0 : availOf(p)) };
@@ -835,8 +937,13 @@
   }
   function renderBasket(){
     const box = document.getElementById('shop-basket-body');
+    if(!catalogReady){box.textContent='Waiting for current stock. Reopen the basket after the catalogue loads.';document.getElementById('shop-basket-checkout').disabled=true;return}
     const lines = basketLines();
-    if (lines.length !== basket.length){ basket = lines.map(function(x){ return x.l; }); saveBasket(); }
+    if(lines.length!==basket.length){
+      box.innerHTML='<p>Some products are unavailable or their options changed.</p><button class="btn2">Remove unavailable items</button>';
+      document.getElementById('shop-basket-checkout').disabled=true;
+      box.querySelector('button').onclick=()=>{basket=lines.map(x=>x.l);saveBasket();openBasket()};return;
+    }
     const go = document.getElementById('shop-basket-checkout');
     if (!lines.length){ box.innerHTML = '<div class="shop-empty" style="display:block;">Your basket is empty.</div>'; go.disabled = true; return; }
     go.disabled = false;
@@ -853,7 +960,7 @@
           '<div class="basket-name">' + esc(x.p.name) + (x.o ? ' <span class="field-hint">(' + esc(x.o.label) + ')</span>' : '') +
             '<div class="field-hint">' + esc(moneyText(x.unit)) + ' each</div></div>' +
           '<div class="basket-qty"><button type="button" data-bq="' + i + '" data-d="-1" aria-label="One fewer">−</button><span>' + x.l.qty + '</span>' +
-            '<button type="button" data-bq="' + i + '" data-d="1" aria-label="One more"' + (isPhysical(x.p) && x.l.qty >= x.left ? ' disabled' : '') + '>+</button></div>' +
+            '<button type="button" data-bq="' + i + '" data-d="1" aria-label="One more"' + (!isPhysical(x.p) || x.l.qty >= x.left ? ' disabled' : '') + '>+</button></div>' +
           '<div class="basket-amt">' + money(x.unit * x.l.qty) + '</div>' +
           '<button type="button" class="ct-link basket-del" data-bdel="' + i + '" aria-label="Remove ' + esc(x.p.name) + '">×</button></div>';
         if (isPhysical(x.p) && x.l.qty > x.left) problem = x.left > 0 ? 'Only ' + x.left + ' of ' + x.p.name + ' left: lower the quantity.' : x.p.name + ' has sold out: remove it.';
@@ -904,7 +1011,7 @@
   }
   function openBasket(){
     renderBasket();
-    if (basket.length) checkShopTerms('basket-terms-row', 'basket-terms');
+    if (document.getElementById('basket-terms')) checkShopTerms('basket-terms-row', 'basket-terms');
     document.getElementById('shop-basket-backdrop').classList.add('show');
   }
   function closeBasket(){ document.getElementById('shop-basket-backdrop').classList.remove('show'); }
@@ -913,9 +1020,10 @@
     document.getElementById('shop-basket-close').addEventListener('click', closeBasket);
     document.getElementById('shop-basket-backdrop').addEventListener('click', function(e){ if (e.target.id === 'shop-basket-backdrop') closeBasket(); });
     document.getElementById('shop-basket-checkout').addEventListener('click', async function(){
-      if (!(window.BNB_USERS && window.BNB_USERS.getSelf && window.BNB_USERS.getSelf())){ alert('Please log in to order.'); return; }
+      const purchaser=buyer();
+      if(!purchaser){closeBasket();window.bnbEnterGym('login');return}
       const lines = basketLines();
-      if (!lines.length) return;
+      if (!lines.length||lines.length!==basket.length)return;
       if (basketState.problem){ alert(basketState.problem); return; }
       const address = (document.getElementById('basket-address') || {}).value || '', phone = (document.getElementById('basket-phone') || {}).value || '';
       if (basketState.delivering && (!address.trim() || !phone.trim())){ alert('Enter your delivery address and phone number.'); return; }
@@ -923,16 +1031,19 @@
       if (!(await acceptShopTerms('basket-terms-row', 'basket-terms'))){ this.disabled = false; return; }
       const choices = {};
       lines.forEach(function(x){ const k = x.p.retailerId || 'gym'; if (basketChoices[k]) choices[k] = basketChoices[k]; });
+      if(purchaser!==buyer()){this.disabled=false;return}
       const { data: checkout, error } = await bnbClient.rpc('place_shop_basket', {
         p_items: lines.map(function(x){ return { product: x.p.id, option: x.l.option || '', qty: x.l.qty }; }),
         p_choices: choices, p_address: basketState.delivering ? address.trim() : null, p_phone: basketState.delivering ? phone.trim() : null
       });
       this.disabled = false;
       if (error){ alert(error.message || 'Could not place that order.'); return; }
+      if(buyer()!==purchaser)return;
       basket = []; saveBasket(); closeBasket();
       await refreshOrdersFromSupabase();
+      if(purchaser!==buyer())return;
       const due = orders.filter(function(o){ return o.checkoutId === checkout && o.status === 'pending'; }).reduce(function(n, o){ return n + Number(o.total || 0); }, 0);
-      if (window.BNB_BILLING && window.BNB_BILLING.payCheckout) window.BNB_BILLING.payCheckout(checkout, due);
+      if (due>0 && window.BNB_BILLING && window.BNB_BILLING.payCheckout) window.BNB_BILLING.payCheckout(checkout, due);
       else shopToast('Order placed. Pay at the front desk.');
     });
     // "Add to basket" in a product's panel.
@@ -943,6 +1054,7 @@
       const qty = physical ? Math.max(1, Number(document.getElementById('shop-order-qty').value) || 1) : 1;
       if (p.options.length && !opt){ alert('Choose an option first.'); return; }
       const inBasket = (basket.find(function(l){ return l.product === p.id && (l.option || '') === (opt ? opt.id : ''); }) || { qty: 0 }).qty;
+      if(!Number.isInteger(qty)){alert('Use a whole quantity.');return}
       if (physical && qty + inBasket > stockLeft()){ alert('Only ' + stockLeft() + ' left' + (inBasket ? ', and ' + inBasket + ' already in your basket.' : '.')); return; }
       if (!physical && inBasket){ shopToast('Already in your basket.'); return; }
       addToBasket(p, opt, qty);
@@ -959,70 +1071,19 @@
     return 'Pick up at the gym';
   }
 
-  /* ---------------- PACKAGE CHECKOUT (session credits) ---------------- */
-  let pkgPanelProduct = null;
-
-  function renderPackageSummary(){
-    const p = pkgPanelProduct;
-    document.getElementById('shop-pkg-summary').textContent = p.name + ' — ' + moneyText(p.price) + ' (' + p.credits + ' credits)';
-  }
-  function openPackagePanel(p){
-    pkgPanelProduct = p;
-    renderPackageSummary();
-    document.getElementById('shop-pkg-name').value = '';
-    document.getElementById('shop-pkg-email').value = '';
-    document.getElementById('shop-pkg-phone').value = '';
-    document.getElementById('shop-pkg-panel-backdrop').classList.add('show');
-  }
-  function closePackagePanel(){ document.getElementById('shop-pkg-panel-backdrop').classList.remove('show'); pkgPanelProduct = null; }
-  if (HAS_READER) document.getElementById('shop-pkg-cancel').addEventListener('click', closePackagePanel);
-  if (HAS_READER) document.getElementById('shop-pkg-panel-backdrop').addEventListener('click', function(e){ if (e.target.id==='shop-pkg-panel-backdrop') closePackagePanel(); });
-
-  if (HAS_READER) document.getElementById('shop-pkg-submit').addEventListener('click', function(){
-    const p = pkgPanelProduct;
-    if (!p) return;
-    const name = document.getElementById('shop-pkg-name').value.trim();
-    const email = document.getElementById('shop-pkg-email').value.trim();
-    const phone = document.getElementById('shop-pkg-phone').value.trim();
-
-    if (!name){ alert('Enter your name.'); return; }
-    if (!email){ alert('Enter your email.'); return; }
-    if (!window.BNB_USERS || !window.BNB_BILLING){ alert('Checkout is unavailable right now — try again shortly.'); return; }
-
-    // Returning buyer: use their existing account so the invoice lands where
-    // they'll actually see it. New buyer: create a lightweight lead account.
-    let member = window.BNB_USERS.getByEmail(email);
-    let isNew = false;
-    if (!member){
-      member = window.BNB_USERS.createLead({ fullName: name, email: email, phone: phone });
-      isNew = true;
-    }
-
-    window.BNB_BILLING.createInvoice({
-      userId: member.id,
-      amount: p.price,
-      type: 'package',
-      credits: p.credits,
-      productId: p.id,
-      notes: 'Shop purchase: ' + p.name
-    });
-
-    closePackagePanel();
-    shopToast('Invoice created for ' + member.fullName + (isNew ? ' (new account)' : '') + ' — credits post once it\'s marked paid in Billing.');
-  });
-
   /* ---------------- ADMIN: ORDERS ---------------- */
   const ORDER_STATUS_LABELS = { pending:'Pending Payment', paid:'Paid', fulfilled:'Fulfilled', cancelled:'Cancelled', refunded:'Refunded' };
 
   // Shared with js/bells-n-barz-shop-admin.js (the editor, staff portal).
   window.BNB_SHOP_INT = {
-    productToRow, gymRows, isLive, stockOf, sellerName, loadOptionsAndSellers, refreshProductsFromSupabase, refreshOrdersFromSupabase, saveProductFile, productsSync, saveProducts, TYPE_LABELS, money, moneyText, esc, shopToast, scrollBelowHeaders, renderCatalog, setOrderStatus, refreshZones, renderMyOrders, fulfilmentText, ORDER_STATUS_LABELS,
+    productToRow, gymRows, isLive, stockOf, availOf, sellerName, loadOptionsAndSellers, refreshProductsFromSupabase, refreshOrdersFromSupabase, saveProductFile, productsSync, saveProducts, TYPE_LABELS, money, moneyText, esc, shopToast, scrollBelowHeaders, renderCatalog, setOrderStatus, refreshZones, renderMyOrders, fulfilmentText, ORDER_STATUS_LABELS,
     get products(){ return products; }, set products(v){ products = v; },
     get orders(){ return orders; }, set orders(v){ orders = v; },
     get zones(){ return zones; }, set zones(v){ zones = v; },
   };
 
   /* ---------------- INIT ---------------- */
+  if(HAS_READER)marketInit();
   refreshOrdersFromSupabase();
   refreshZones();
   renderBasketCount();

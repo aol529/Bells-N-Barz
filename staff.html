@@ -360,7 +360,7 @@
   <div class="day-head"><h2>Admin</h2><span class="day-sub">Pick a section to manage</span></div>
   <div class="sched-scope">
   <button class="admin-back-btn" id="admin-back-btn" type="button">&larr; Back</button>
-  <div id="pe-admin"></div><div class="sched-sub" id="admin-section-switch">
+  <details id="gym-owner" hidden><summary>Gym Owner Dashboard</summary><div id="go-body"></div></details><div id="pe-admin"></div><div class="sched-sub" id="admin-section-switch">
     <button class="plate active" data-tab="billing"><span class="plate-title">Billing</span><span class="plate-desc">Invoices, payments and balances</span></button>
     <button class="plate" data-tab="users"><span class="plate-title">Users</span><span class="plate-desc">Member and staff accounts, roles and notes</span></button>
     <button class="plate" data-tab="sessions"><span class="plate-title">Sessions</span><span class="plate-desc">Classes, trainer availability and rosters</span></button>
@@ -677,6 +677,8 @@
     </div>
 
     <div id="shop-admin-products-panel">
+      <section id="market-supply" class="market-box"></section>
+      <details id="market-admin" class="market-box" hidden><summary>Membership plans</summary><div id="market-editor"></div></details>
       <div class="admin-notice" id="shop-admin-only-note" style="display:none;">Only admins can add or change products, prices and stock. You can see them here and handle orders.</div>
       <div class="admin-toolbar">
         <button class="btn2 primary" id="shop-new-product-btn">+ Add Product</button>
@@ -1040,7 +1042,7 @@
 
 </div>
 </section>
-<section class="tab-panel" id="tab-coach"><div id="pe-coach"></div>
+<section class="tab-panel" id="tab-coach"><div id="pe-coach"></div><details class="circle-panel"><summary>Private workout feedback</summary><div id="circle-staff"></div></details>
   <div class="day-head"><h2>Coach — Program &amp; Roster</h2><span class="day-sub">Perform block builder, class roster, and 1-on-1 availability</span></div>
   <div class="sched-scope">
   <button class="coach-back-btn" id="coach-back-btn" type="button">&larr; Back</button>
@@ -1059,7 +1061,7 @@
 
   <div class="coach-section active" id="coach-section-dashboard">
     <div class="admin-notice">A quick look at today, this week, and who might need a follow-up — everything here reads from your Roster, Classes, and Billing data, nothing new to maintain.</div>
-    <div id="coach-dashboard-body"></div>
+    <div id="trainer-desk"></div><div id="coach-dashboard-body"></div>
   </div>
 
   <div class="coach-section" id="coach-section-program">
@@ -1451,7 +1453,7 @@
   <div class="panel-backdrop" id="sched-class-panel-backdrop">
     <div class="panel">
       <h2 id="sched-class-panel-title">Add Class</h2>
-      <div class="field"><label>Class name</label><input type="text" id="sched-class-name" placeholder="e.g. Sunrise HIIT"></div>
+      <div class="field"><label for="pc-kind">Booking type</label><select id="pc-kind"><option value="class">Group class</option><option value="event">Gym event</option></select><small>For a one-off event, leave repeats blank and schedule a single session after saving.</small></div><div class="field"><label>Class or event name</label><input type="text" id="sched-class-name" placeholder="e.g. Sunrise HIIT"></div>
       <div class="field-row2">
         <div class="field"><label>Instructor</label><select id="sched-class-instructor"></select></div>
         <div class="field"><label>Status</label><select id="sched-class-status"><option value="active">Active</option><option value="archived">Archived</option></select></div>
@@ -1778,7 +1780,7 @@
 <script src="js/bells-n-barz-backdrops.js?v=__BUILD__"></script>
 <script src="js/bells-n-barz-currency.js?v=__BUILD__"></script>
 <script src="js/bells-n-barz-users.js?v=__BUILD__"></script>
-<script src="js/bells-n-barz-shell.js?v=__BUILD__"></script>
+<script src="js/page-navigation.js?v=__BUILD__"></script><script src="js/notification-centre.js?v=__BUILD__"></script><script src="js/bells-n-barz-shell.js?v=__BUILD__"></script>
 <script>
 <!-- LAZY-LOADED MODULE: bells-n-barz-bmi.js (loaded on demand — see bnbLoadModule) -->
 </script>
@@ -1870,6 +1872,6 @@
 </script>
 
 <script src="js/bells-n-barz-staff.js?v=__BUILD__"></script>
-<script src="js/performance-stats.js?v=__BUILD__"></script><script src="js/provider-directory.js?v=__BUILD__"></script><script src="js/performance.js?v=__BUILD__"></script>
+<script src="js/performance-stats.js?v=__BUILD__"></script><script src="js/provider-directory.js?v=__BUILD__"></script><script src="js/community.js?v=__BUILD__"></script><script src="js/gym-owner.js?v=__BUILD__"></script><script src="js/trainer-desk.js?v=__BUILD__"></script><script src="js/performance.js?v=__BUILD__"></script>
 </body>
 </html>

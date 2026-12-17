@@ -268,6 +268,7 @@
   // An invoice, a shop order, or a basket checkout (sql/135): the claim points at one of them.
   function mpesaModal(usd, invoiceId, orderId, checkoutId){
     const kes = kesFor(usd);
+    if(!Number.isSafeInteger(kes)||kes<=0){showToast('Check the amount with reception before paying.');return}
     const m = window.BNB_UI.modal('Pay by M-Pesa',
       '<p>Amount: <b>KSh ' + kes.toLocaleString('en-US') + '</b></p>' +
       '<p>Lipa na M-PESA, Pay Bill<br>Business number: <b>' + MPESA_PAYBILL + '</b><br>Account number: <b>' + MPESA_ACCOUNT + '</b></p>' +
@@ -285,6 +286,7 @@
       if (error) { m.body.querySelector('#bill-mpesa-msg').textContent = error.message; return; }
       m.close();
       showToast('Code sent. We will confirm it once it matches the statement.');
+      document.dispatchEvent(new Event('bnb-payment-submitted'));
       refreshMpesaClaims();
     });
   }
@@ -595,6 +597,7 @@
   // unpaid invoice through the same engine Billing itself uses, rather
   // than poking the invoices store directly from another module.
   window.BNB_BILLING = {
+    payMembership: function(id,amount){if(Number(amount)>0)mpesaModal(Number(amount),id,null);},
     payOrder: function(orderId, usd){ mpesaModal(Number(usd) || 0, null, orderId); },
     payCheckout: function(checkoutId, usd){ mpesaModal(Number(usd) || 0, null, null, checkoutId); },
     createInvoice: function(data){

@@ -20,6 +20,55 @@
     return !!(me && me.roles && me.roles.includes('admin'));
   }
 
+  function stockReport(items){
+    const rows=[];
+    for(const p of items.filter(p=>PHYSICAL(p.type)&&p.active)){
+      for(const o of p.options?.length?p.options:[p]){
+        const stock=Number(o.stock)||0,held=Number(o.held)||0;
+        rows.push({id:p.id,title:p.name+(o===p?'':' · '+o.label),stock,held,left:Math.max(0,stock-held)});
+      }
+    }
+    return rows.sort((a,b)=>a.left-b.left);
+  }
+  function supply(items,admin){
+    const box=document.getElementById('market-supply'),panel=document.getElementById('market-admin');
+    if(!box||!panel)return;
+    const rows=stockReport(items),low=rows.filter(x=>x.left<=3);
+    box.innerHTML='<div class="pe-kicker">Gym inventory · active products and options</div><h3>'+rows.filter(x=>!x.left).length+' unavailable · '+low.filter(x=>x.left).length+' low · '+rows.reduce((n,x)=>n+x.held,0)+' units held</h3>'+
+      '<button class="btn2">Refresh stock</button><details><summary>Stock by item</summary>'+rows.map(x=>'<p><b>'+esc(x.title)+'</b> · '+x.left+' available · '+x.held+' held · '+x.stock+' on hand</p>').join('')+'</details>';
+    box.querySelector('button').onclick=()=>refreshProductsFromSupabase();
+    panel.hidden=!admin;
+    if(!admin){panel.open=false;document.getElementById('market-editor').replaceChildren();return}
+    panel.ontoggle=()=>{if(panel.open)planEditor()};
+  }
+  async function planEditor(){
+    const box=document.getElementById('market-editor');
+    if(!isAdmin())return;
+    box.textContent='Loading plans…';
+    const res=await bnbClient.from('membership_plans').select('*').order('sort');
+    if(!isAdmin())return;
+    if(res.error){box.textContent='Plans unavailable. Check database permissions.';return}
+    const base=window.BNB_CURRENCY.base();
+    box.innerHTML='<p>Publish a new plan for a price or duration change. Hiding an older plan preserves its invoice history.</p>'+
+     res.data.map(p=>'<article><b>'+esc(p.name)+'</b> · '+p.days+' days · '+money(p.price)+'<button class="btn2" data-plan="'+esc(p.id)+'">'+(p.active?'Hide':'Publish')+'</button></article>').join('')+
+     '<form><label>Plan name<input required name="title" maxlength="70"></label><label>Days<input type="number" name="days" min="1" max="1100" required></label>'+
+     '<label>Price in '+esc(base)+'<input name="price" type="number" min="1" step="'+(base==='KES'?'1':'0.01')+'" required></label>'+
+     '<label>Description<textarea name="description" maxlength="400"></textarea></label><button class="btn2">Publish plan</button></form><p role="status"></p>';
+    const finish=res=>{if(res.error||!res.data?.length){box.querySelector('[role=status]').textContent='Unable to save. Refresh and check your permissions.';box.querySelectorAll('button').forEach(b=>b.disabled=false)}else planEditor()};
+    box.querySelectorAll('[data-plan]').forEach(b=>b.onclick=async()=>{
+      const p=res.data.find(x=>x.id===b.dataset.plan);
+      if(!confirm(b.textContent+' '+p.name+'?'))return;
+      b.disabled=true;finish(await bnbClient.from('membership_plans').update({active:!p.active}).eq('id',p.id).eq('active',p.active).select('id'));
+    });
+    box.querySelector('form').onsubmit=async e=>{
+      e.preventDefault();const f=e.currentTarget,v=Object.fromEntries(new FormData(f));
+      if(base!==window.BNB_CURRENCY.base()){planEditor();return}
+      if(!v.title.trim()||!confirm('Publish '+v.title+' for '+base+' '+v.price+' · '+v.days+' days?'))return;
+      f.querySelector('button').disabled=true;
+      finish(await bnbClient.from('membership_plans').insert({name:v.title.trim(),price:Number(v.price),days:Number(v.days),description:v.description.trim(),active:true}).select('id'));
+    };
+  }
+
   function renderAdminTable(){
     updateAdminCounts();
     const admin = isAdmin();
@@ -31,6 +80,7 @@
     const tbody = document.getElementById('shop-admin-tbody');
     // The gym's own products. Retailers' products are in Approvals.
     const mine = gymProducts();
+    supply(mine,admin);
     if (!mine.length){
       tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:30px 0; color:var(--muted);">No products yet — add your first one above.</td></tr>';
       return;
