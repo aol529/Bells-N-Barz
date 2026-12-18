@@ -292,7 +292,8 @@
     if (error) { console.error('Supabase load available_coaches failed:', error); return; }
     if (data) coachesDirectory = data.map(r => ({ id: r.id, fullName: r.full_name, avatar: r.avatar, status: r.status, roles: ['trainer'] }));
   }
-  refreshCoachesDirectory();
+  // Signed-in only (sql/39 grants it to authenticated): onAuthStateChanged
+  // loads it once the restored session is known, so guests never call it.
 
   // Only rows this session changed are sent (bnbTableSync, main HTML), so
   // a stale tab can't overwrite other people's edits. Records without a
