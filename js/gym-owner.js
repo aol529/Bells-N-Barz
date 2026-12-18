@@ -20,7 +20,7 @@
  window.GymOwner={summary,directory};
  const $=id=>document.getElementById(id),root=$('gym-owner'),body=$('go-body');
  if(!root)return;
- const admin=()=>{const u=window.BNB_USERS?.getSelf();return u?.roles?.includes('admin')&&u.status!=='suspended'?u.id:null};
+ const admin=()=>{const u=window.BNB_USERS?.getSelf();return u?.roles?.includes('admin')&&u.status!=='suspended'&&!u.archivedAt?u.id:null};
  const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Africa/Nairobi'}).format(new Date());
  const cards=rows=>'<div class="go-grid">'+rows.map(([k,v])=>'<div><small>'+esc(k)+'</small><strong>'+esc(v)+'</strong></div>').join('')+'</div>';
  const options=xs=>xs.map(x=>'<option>'+esc(x)+'</option>').join('');
@@ -29,6 +29,7 @@
    const id=admin();
    if(id!==viewer||!id){generation++;root.open=false;body.replaceChildren();viewer=id}
    root.hidden=!id;
+   if(id && window.location?.hash==='#admin')root.open=true;
  }
  document.addEventListener('bnb-auth-changed',sync);
  document.addEventListener('bnb-owner-refresh',()=>{sync();if(root.open)people()});
@@ -86,6 +87,15 @@
        <label>Status<select name="state">${options(['Available','Service','Out of order','Retired'])}</select></label><label>Next service<input type="date" name="due"></label>
        <label>Maintenance notes<input name="notes" maxlength="300"></label><button id="go-save">Add equipment</button><button type="reset">Clear</button></form><p role="status"></p>
        ${data.assets.map(a=>'<div class="go-row">'+(n.attention.includes(a)?'<b>Needs attention · </b>':'')+esc([a.tag,a.label,a.state,a.due?'Service '+a.due:'',a.notes].filter(Boolean).join(' · '))+' <button data-edit="'+esc(a.id)+'">Edit</button></div>').join('')||'No equipment recorded.'}</details>`;
+     const download=document.createElement('button');
+     download.textContent='Download monthly summary';
+     download.onclick=()=>{
+       if(!valid())return;
+       window.bnbReportFile('gym-'+month,{month,currency:'USD',received:n.received/100,
+         expenses:n.spent/100,difference:n.net/100,checkIns:data.visits,uniqueVisitors:data.visitors,
+         costs:data.costs.map(({spent,category,reference,usd,voided})=>({spent,category,reference,usd,voided}))});
+     };
+     box.prepend(download);
      if(typeof section==='string'&&$(section))$(section).open=true;
      let busy=false,editing=null;
      async function write(area,request,date){

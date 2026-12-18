@@ -925,6 +925,7 @@ function canOpenTab(tab){
   };
   const me = window.BNB_USERS && window.BNB_USERS.getSelf && window.BNB_USERS.getSelf();
   const roles = (me && me.roles) || [];
+  if (!me || me.status==='suspended' || me.archivedAt) return false;
   if (roles.includes('admin')) return true;
   return roles.some(r => (ROLE_TABS[r] || []).includes(tab));
 }
@@ -942,7 +943,7 @@ function isSignedIn(){
 }
 function isStaff(){
   const me = window.BNB_USERS && window.BNB_USERS.getSelf && window.BNB_USERS.getSelf();
-  return !!(me && me.roles && me.roles.some(r => STAFF_ROLES.includes(r)));
+  return !!(me && me.status!=='suspended' && !me.archivedAt && me.roles && me.roles.some(r => STAFF_ROLES.includes(r)));
 }
 function goToLoginPrompt(){
   const gate = document.getElementById('gate-backdrop');
@@ -2792,7 +2793,7 @@ refreshHomeStart();
 var MEMBER_LOCK_TABS = ['schedule', 'messages', 'accountability', 'feed', 'wall', 'inbox'];
 function bnbHasMembership(){
   const me = window.BNB_USERS && window.BNB_USERS.getSelf && window.BNB_USERS.getSelf();
-  if (!me) return false;
+  if (!me || me.status==='suspended' || me.archivedAt) return false;
   if ((me.roles || []).some(r => ['admin', 'trainer', 'staff'].includes(r))) return true;
   return ['active', 'overdue'].includes(me.mstatus);
 }

@@ -83,46 +83,58 @@
   window.BNB_MIGRATE.invoices = migrateSeedInvoices;
   window.BNB_MIGRATE.payments = migrateSeedPayments;
 
-  function loadInvoices(){
-    // Instant first paint using seed data; real rows replace it once
-    // Supabase responds (see refreshInvoicesFromSupabase below).
-    return SEED_INVOICES.slice();
-  }
-  function loadPayments(){
-    return SEED_PAYMENTS.slice();
-  }
-
-  async function refreshInvoicesFromSupabase(){
-    const { data, error } = await bnbClient.from('invoices').select('*');
-    if (error) { console.error('Supabase load invoices failed:', error); return; }
-    if (data && data.length) {
-      invoices = data.map(rowToInvoice);
+  const isReal=x=>x.id && x.id.length===36;
+  const viewer=()=>window.BNB_USERS?.getSelf?.();
+  const operator=()=>!!window.bnbCanOpenTab?.('billing');
+  let invoices=[],payments=[],invoicesSync, paymentsSync,epoch=0,ready=false,writing=false;
+  function saveInvoices(){return invoicesSync.save(invoices.filter(isReal).map(invoiceToRow))}
+  function savePayments(){return paymentsSync.save(payments.filter(isReal).map(paymentToRow))}
+  async function reloadBilling(){
+    const token=++epoch, me=viewer();
+    invoices=[];payments=[];mpesaClaims=[];ready=false;writing=false;
+    document.getElementById('bill-view-switch')?.toggleAttribute('hidden',!operator());
+    invoicesSync=bnbTableSync('invoices');paymentsSync=bnbTableSync('payments');
+    selfMemberId=me?.id||null;
+    memberFilter=statusFilter='all';
+    editingInvoiceId=payingInvoiceId=statementUserId=null;
+    for(const name of ['invoice','payment','statement'])document.getElementById('bill-'+name+'-panel-backdrop')?.classList.remove('show');
+    document.getElementById('bill-statement-body')?.replaceChildren();
+    const body=document.getElementById('bill-view-body');
+    document.getElementById('bill-identity-row')?.replaceChildren();
+    if(body)body.textContent=me?'Loading billing records…':'Sign in to view billing.';
+    if(!me)return;
+    const valid=()=>token===epoch && viewer()?.id===me.id;
+    try{
+      const [a,b]=await Promise.all(['invoices','payments'].map(t=>bnbClient.from(t).select('*')));
+      if(!valid())return;
+      if(a.error||b.error||!Array.isArray(a.data)||!Array.isArray(b.data))throw Error();
+      invoices=a.data.map(rowToInvoice);payments=b.data.map(rowToPayment);
       invoicesSync.reset(invoices.filter(isReal).map(invoiceToRow));
-      if (typeof renderAdmin === 'function') renderAdmin();
-    }
-  }
-  async function refreshPaymentsFromSupabase(){
-    const { data, error } = await bnbClient.from('payments').select('*');
-    if (error) { console.error('Supabase load payments failed:', error); return; }
-    if (data && data.length) {
-      payments = data.map(rowToPayment);
       paymentsSync.reset(payments.filter(isReal).map(paymentToRow));
-      if (typeof renderAdmin === 'function') renderAdmin();
+      ready=true;
+      setView(operator()?'admin':'member');
+      await refreshMpesaClaims();
+    }catch{
+      if(!valid())return;
+      ready=false;
+      if(body){
+        body.textContent='Could not load billing records. ';
+        const retry=document.createElement('button');retry.textContent='Retry';
+        retry.onclick=reloadBilling;body.append(retry);
+      }
     }
   }
-
-  // Only changed rows are sent and removed ones really deleted
-  // (bnbTableSync, main HTML).
-  const isReal = x => x.id && x.id.length === 36;
-  const invoicesSync = bnbTableSync('invoices');
-  const paymentsSync = bnbTableSync('payments');
-  function saveInvoices(){ return invoicesSync.save(invoices.filter(isReal).map(invoiceToRow)); }
-  function savePayments(){ return paymentsSync.save(payments.filter(isReal).map(paymentToRow)); }
-
-  let invoices = loadInvoices();
-  refreshInvoicesFromSupabase(); // async — replaces seed data once Supabase responds
-  let payments = loadPayments();
-  refreshPaymentsFromSupabase(); // async — replaces seed data once Supabase responds
+  async function persist(write){
+    const token=epoch;
+    writing=true;
+    try{
+      if(!await write())throw Error();
+      return token===epoch;
+    }catch{
+      if(token===epoch){showToast('Save unconfirmed. Check the refreshed records before retrying.');await reloadBilling()}
+      return false;
+    }finally{if(token===epoch)writing=false}
+  }
 
   const TYPE_LABELS = { membership:'Membership', 'pt-session':'1-on-1 Session', comp:'Comp / Adjustment (credit)', adjustment:'Adjustment / Fee', package:'Session Package', registration:'Registration' };
   const METHOD_LABELS = { cash:'Cash', card:'Card', transfer:'Bank Transfer', comp:'Comp / Waived' };
@@ -194,16 +206,7 @@
   /* ---------------- STATE ---------------- */
   // Shares the same "who am I" identity as the Schedule module's member view, so
   // switching identity there also carries over here.
-  let currentView = (function(){ try { return localStorage.getItem('bnb-billing-view') || 'member'; } catch(e){ return 'member'; } })();
-  let selfMemberId = (function(){
-    // Prefer the real logged-in identity (Supabase Auth) if they're a
-    // member; falls back to the old manual "Viewing as" selection for
-    // staff previewing a member, or guests before anyone logs in.
-    var real = window.BNB_USERS && window.BNB_USERS.getSelf && window.BNB_USERS.getSelf();
-    if (real && real.roles && real.roles.indexOf('member') !== -1) return real.id;
-    try { return localStorage.getItem('bnb-sched-self-member') || (getBillMembers()[0]||{}).id; }
-    catch(e){ return (getBillMembers()[0]||{}).id; }
-  })();
+  let currentView='member',selfMemberId=null;
   let memberFilter = 'all';
   let statusFilter = 'all';
   let editingInvoiceId = null;
@@ -211,7 +214,9 @@
   let statementUserId = null;
 
   function setView(v){
-    currentView = v;
+    if(!ready)return;
+    currentView = operator()?v:'member';
+    if(!operator())selfMemberId=viewer()?.id;
     try { localStorage.setItem('bnb-billing-view', v); } catch(e){}
     document.querySelectorAll('#bill-view-switch button').forEach(b=> b.classList.toggle('active', b.getAttribute('data-view')===v));
     renderIdentityRow();
@@ -221,6 +226,7 @@
   function renderIdentityRow(){
     const row = document.getElementById('bill-identity-row');
     if (!row) return;
+    if(!operator()){row.replaceChildren();return;}
     if (currentView === 'member'){
       row.innerHTML = '<label>Viewing as</label><select id="bill-self-member"></select>';
       const sel = document.getElementById('bill-self-member');
@@ -234,7 +240,8 @@
 
   function renderBody(){
     const body = document.getElementById('bill-view-body');
-    if (!body) return;
+    if (!body || !ready || !viewer()) return;
+    if(!operator()){currentView='member';selfMemberId=viewer().id}
     body.innerHTML = currentView === 'member' ? memberViewHtml() : adminViewHtml();
     wireBody();
   }
@@ -247,8 +254,10 @@
   const MPESA_PAYBILL = '880100', MPESA_ACCOUNT = '800742';
   let mpesaClaims = [];
   async function refreshMpesaClaims(){
+    const token=epoch;
     const { data, error } = await bnbClient.from('mpesa_claims').select('*, users!mpesa_claims_user_id_fkey(full_name)').order('created_at', { ascending:false }).limit(200);
-    if (error) { console.warn('Supabase load mpesa_claims failed:', error); return; } // before sql/94
+    if(token!==epoch)return;
+    if(error){showToast('Payment status unavailable. Check with reception before paying.');return} // before sql/94
     mpesaClaims = data || [];
     renderBody();
   }
@@ -267,6 +276,8 @@
   }
   // An invoice, a shop order, or a basket checkout (sql/135): the claim points at one of them.
   function mpesaModal(usd, invoiceId, orderId, checkoutId){
+    const token=epoch;
+    if(!viewer()||[invoiceId,orderId,checkoutId].filter(Boolean).length!==1)return showToast('Open a current invoice or order before paying.');
     const kes = kesFor(usd);
     if(!Number.isSafeInteger(kes)||kes<=0){showToast('Check the amount with reception before paying.');return}
     const m = window.BNB_UI.modal('Pay by M-Pesa',
@@ -277,17 +288,24 @@
       '<button type="button" class="btn2 primary" id="bill-mpesa-send">Send code</button> ' +
       '<a href="pay.html" target="_blank" rel="noopener">Payment page and QR code</a>');
     m.body.querySelector('#bill-mpesa-send').addEventListener('click', async function(){
-      const code = m.body.querySelector('#bill-mpesa-code').value;
+      const note=m.body.querySelector('#bill-mpesa-msg');
+      if(token!==epoch){m.close();return}
+      const code=m.body.querySelector('#bill-mpesa-code').value.replace(/\s/g,'').toUpperCase();
+      if(!/^[A-Z0-9]{10}$/.test(code)){note.textContent='Enter the 10 letters and numbers from your M-Pesa SMS.';return}
+      if(this.disabled)return;
+      try{
       this.disabled = true;
       const { error } = checkoutId
         ? await bnbClient.rpc('submit_checkout_claim', { p_checkout: checkoutId, p_kes: kes, p_code: code })
         : await bnbClient.rpc('submit_mpesa_claim', { p_invoice: invoiceId, p_order: orderId, p_kes: kes, p_code: code });
-      this.disabled = false;
+      if(token!==epoch)return;
       if (error) { m.body.querySelector('#bill-mpesa-msg').textContent = error.message; return; }
       m.close();
       showToast('Code sent. We will confirm it once it matches the statement.');
       document.dispatchEvent(new Event('bnb-payment-submitted'));
-      refreshMpesaClaims();
+      refreshMpesaClaims().catch(()=>showToast('Refresh to check the status.'));
+      }catch{note.textContent='Submission unconfirmed. Check payment history with reception before retrying.'}
+      finally{this.disabled=false}
     });
   }
   function mpesaQueueHtml(){
@@ -306,12 +324,19 @@
     return html + '</tbody></table></div>';
   }
   async function reviewMpesa(id, approve){
-    const c = mpesaClaims.find(x => x.id === id); if (!c) return;
-    const { error } = await bnbClient.rpc('review_mpesa_claim', { p_id: id, p_approve: approve, p_note: null });
-    if (error) { showToast(error.message); return; }
-    showToast(approve ? 'Payment confirmed.' : 'Payment rejected. The member has been told.');
-    await Promise.all([refreshInvoicesFromSupabase(), refreshPaymentsFromSupabase()]);
-    refreshMpesaClaims();
+    const c=mpesaClaims.find(x=>x.id===id&&x.status==='pending');
+    if(!c||!operator()||!ready||writing)return;
+    if(!confirm((approve?'Confirm statement match for ':'Reject claim for ')+c.code+' · KSh '+Number(c.amount_kes).toLocaleString()+'?'))return;
+    const token=epoch;
+    writing=true;
+    try{
+      const {error}=await bnbClient.rpc('review_mpesa_claim',{p_id:id,p_approve:approve,p_note:null});
+      if(token!==epoch)return;
+      if(error){showToast(error.message);return}
+      showToast(approve?'Payment confirmed.':'Claim rejected.');
+      await reloadBilling();
+    }catch{if(token===epoch){showToast('Decision unconfirmed. Check the refreshed queue.');await reloadBilling()}}
+    finally{if(token===epoch)writing=false}
   }
 
   /* ============================================================
@@ -441,10 +466,11 @@
     document.getElementById('bill-invoice-panel-backdrop').classList.add('show');
   }
   function closeInvoicePanel(){ document.getElementById('bill-invoice-panel-backdrop').classList.remove('show'); editingInvoiceId = null; }
-  function saveInvoice(){
+  async function saveInvoice(){
+    if(!operator()||!ready||writing)return;
     const userId = document.getElementById('bill-inv-member').value;
     const amount = Number(document.getElementById('bill-inv-amount').value);
-    if (!userId || !amount || amount <= 0){ alert('Pick a member and enter an amount greater than 0.'); return; }
+    if (!userId || !Number.isFinite(amount) || amount < 0.01){ alert('Pick a member and enter an amount greater than 0.'); return; }
     const data = {
       userId: userId,
       type: document.getElementById('bill-inv-type').value,
@@ -461,27 +487,29 @@
       data.id = window.BNB_UUID();
       invoices.push(data);
     }
-    saveInvoices();
+    if(!await persist(saveInvoices))return;
     syncAllBalances();
     closeInvoicePanel();
     showToast('Invoice saved');
     renderBody();
   }
-  function voidInvoice(id){
+  async function voidInvoice(id){
+    if(!operator()||!ready||writing)return;
     if (!confirm('Void this invoice? It will no longer count toward the member\'s balance.')) return;
     const idx = invoices.findIndex(i=> i.id===id);
     if (idx === -1) return;
     invoices[idx].voided = true;
-    saveInvoices();
+    if(!await persist(saveInvoices))return;
     syncAllBalances();
     showToast('Invoice voided');
     renderBody();
   }
-  function deleteInvoice(id){
+  async function deleteInvoice(id){
+    if(!operator()||!ready||writing)return;
     if (!confirm('Delete this invoice and any payments logged against it? This cannot be undone.')) return;
     invoices = invoices.filter(i=> i.id !== id);
     payments = payments.filter(p=> p.invoiceId !== id);
-    savePayments().then(saveInvoices);
+    if(!await persist(async()=>{const owner=epoch;return await savePayments() && owner===epoch && saveInvoices()}))return;
     syncAllBalances();
     showToast('Invoice deleted');
     renderBody();
@@ -502,11 +530,12 @@
     document.getElementById('bill-payment-panel-backdrop').classList.add('show');
   }
   function closePaymentPanel(){ document.getElementById('bill-payment-panel-backdrop').classList.remove('show'); payingInvoiceId = null; }
-  function savePayment(){
+  async function savePayment(){
+    if(!operator()||!ready||writing)return;
     const inv = invoices.find(i=> i.id===payingInvoiceId);
     if (!inv) return;
     const amount = Number(document.getElementById('bill-pay-amount').value);
-    if (!amount || amount <= 0){ alert('Enter a payment amount greater than 0.'); return; }
+    if (!Number.isFinite(amount) || amount < 0.01 || amount>owedOn(inv) + 0.00001 || inv.voided){ alert('Enter a positive payment within the outstanding balance.'); return; }
     payments.push({
       id: window.BNB_UUID(),
       invoiceId: inv.id,
@@ -516,7 +545,7 @@
       method: document.getElementById('bill-pay-method').value,
       notes: document.getElementById('bill-pay-notes').value.trim()
     });
-    savePayments();
+    if(!await persist(savePayments))return;
     syncAllBalances();
 
     // Session Package invoices carry a credits count. The moment one crosses
@@ -639,10 +668,6 @@
     }
   };
 
-  /* ---------------- INIT ---------------- */
-  syncAllBalances();
-  renderIdentityRow();
-  renderBody();
-  refreshMpesaClaims();
-
+  document.addEventListener('bnb-auth-changed',reloadBilling);
+  reloadBilling();
 })();

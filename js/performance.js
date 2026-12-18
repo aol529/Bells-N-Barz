@@ -22,6 +22,11 @@
     document.addEventListener('bnb-auth-changed',()=>{input.value='';filter()});
   }
   if(staff){
+    window.bnbReportFile=(name,report)=>{
+      const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));
+      const link=document.createElement('a');link.download=name+'.json';link.href=url;
+      document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+    };
     searchTools('pe-admin','admin-section-switch','Gym operations');
     searchTools('pe-coach','coach-section-switch','Coaching desk');
     return;

@@ -2508,7 +2508,8 @@
 <div class="day-focus">Follow today's program or log freeform, set by set, while you train. Your history, records and progress build up below.</div>
 <div class="sk-wrap" id="mls-streak-strip" style="display:none;"></div>
 
-<div class="admin-notice" id="mls-guest-notice" style="display:none;">Free for everyone, no account needed. Your workouts, history, records and progress are kept in <strong>this browser</strong> on this device. <a href="#" id="mls-guest-join">Join the gym</a> to keep them in your account, book classes and a coach, and have your coach see your log.</div>
+<div class="admin-notice" id="mls-guest-notice" style="display:none;">Free for everyone, no account needed. Your workouts, history, records and progress are kept in <strong>this browser</strong> on this device. <a href="#" id="mls-guest-join">Join the gym</a> to keep them in your account, book classes and a coach, and have your coach see your log.<span class="mls-chuma-nudge" hidden><br><b>On Android?</b> <a href="chuma.html">Get Cham-Chuma</a>: it works with no internet and keeps your log safe on your phone.</span></div>
+<script>if(/Android/i.test(navigator.userAgent))document.querySelectorAll('.mls-chuma-nudge').forEach(function(e){e.hidden=false});</script>
 <!-- Guests only: their program and a backup file (js/bells-n-barz-training-core.js, GUEST PROGRAM & BACKUP) -->
 <div class="mls-guest-tools" id="mls-guest-tools" style="display:none;">
   <div class="mls-gt-row"><span>Your program: <b id="mls-guest-program-name">The Belle's n' Barz week</b></span>

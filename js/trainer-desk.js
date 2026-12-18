@@ -28,7 +28,7 @@
  function mount(ctx){
    const root=$('trainer-desk'),me=self();
    if(!root)return;
-   if(!me||!ctx.trainer||!(me.roles||[]).some(x=>['admin','trainer','staff'].includes(x))){reset();return}
+   if(!me||me.status==='suspended'||me.archivedAt||!ctx.trainer||!(me.roles||[]).some(x=>['admin','trainer'].includes(x))){reset();return}
    const trainer=ctx.trainer,admin=me.roles.includes('admin');
    if(me.roles.includes('trainer')&&!admin&&trainer!==me.id){reset();return}
    const identity=me.id+'/'+trainer;
@@ -86,7 +86,10 @@
  async function ledger(person,admin,today){
    const box=$('td-ledger'),month=$('td-month').value,token=++generation;
    box.textContent='Loading statement…';
-   const res=await bnbClient.rpc('trainer_statement',{person});
+   if(!/^\d{4}-\d{2}$/.test(month)){box.textContent='Choose a month.';return}
+   let res;
+   try{res=await bnbClient.rpc('trainer_statement',{person})}
+   catch{if(token===generation)box.textContent='Could not load the statement. Reconnect and refresh.';return}
    if(token!==generation||!box.isConnected)return;
    if(res.error){box.textContent='Statement unavailable. Check access, connection and migration 158.';return}
    const rows=res.data||[],n=totals(rows,month);
@@ -97,10 +100,21 @@
       <label>KES<input name="kes" type="number" min="0.01" step="0.01" max="9999999999.99" required></label>
       <label>Unique reference<input name="ref" minlength="2" maxlength="90" required></label><button>Record entry</button></form>`:'')+
      '<p role="status"></p>'+rows.filter(x=>x.day.startsWith(month+'-')).map(x=>'<div class="td-line">'+esc(x.day)+' · '+esc(x.reference)+' · '+esc(x.kind)+' · '+money(Math.round(x.amount*100))+(x.voided?' · Voided':admin?'<button data-void="'+esc(x.id)+'">Void</button>':'')+'</div>').join('');
+   const download=document.createElement('button');
+   download.textContent='Download monthly statement';
+   download.onclick=()=>{
+     if(token!==generation || !self() || self().status==='suspended' || !(self().id===person || self().roles.includes('admin')))return;
+     window.bnbReportFile('trainer-'+month,{month,currency:'KES',earned:n.earned/100,paid:n.paid/100,
+       outstandingAllTime:n.balance/100,entries:rows.filter(x=>x.day.startsWith(month+'-')).map(({day,kind,reference,amount,voided})=>({day,kind,reference,amount,voided}))});
+   };
+   box.prepend(download);
    async function save(fn,args,b){
-     if(token!==generation||!admin)return;
+     if(token!==generation||!admin||b.disabled||!self()?.roles?.includes('admin')||self().status==='suspended')return;
      b.disabled=true;
-     const r=await bnbClient.rpc(fn,args);if(token!==generation)return;
+     let r;
+     try{r=await bnbClient.rpc(fn,args)}
+     catch{if(token===generation)box.querySelector('[role=status]').textContent='Save unconfirmed. Refresh and check the reference before retrying.';return}
+     if(token!==generation)return;
      if(r.error||!r.data){b.disabled=false;box.querySelector('[role=status]').textContent='Entry not saved. Check reference, date and permissions.';return}
      if(args.work_day)$('td-month').value=args.work_day.slice(0,7);
      ledger(person,admin,today);

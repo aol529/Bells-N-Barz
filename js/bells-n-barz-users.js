@@ -87,6 +87,8 @@
     selfId = null;
     saveSelfId('');
     if (wasSignedIn){
+      onAuthStateChanged();
+      window.switchSite?.('users');
       showToast('You were logged out after 30 minutes of inactivity — please log in again.');
       const loginBtn = document.querySelector('#usr-mode-switch button[data-mode="login"]');
       if (loginBtn) loginBtn.click();
@@ -235,18 +237,24 @@
     };
   }
 
+  let accountEpoch=0;
   function loadUsers(){
     // Instant first paint using seed data; real data replaces it moments
     // later once Supabase responds (see refreshUsersFromSupabase below).
     // Mirrors the hybrid auto-load + freeform pattern used in Live Session.
-    return SEED_USERS.slice();
+    return [];
   }
 
   async function refreshUsersFromSupabase(){
+    const token=accountEpoch;
     const { data, error } = await bnbClient.from('users').select('*');
+    if(token!==accountEpoch)return;
     if (error) { console.error('Supabase load users failed:', error); return; }
-    if (data && data.length) {
+    if (Array.isArray(data)) {
       users = data.map(rowToUser);
+      if(selfId && !users.some(u=>u.id===selfId && !u.archivedAt)){
+        clearLocalSignIn();window.switchSite?.('users');return;
+      }
       usersSync.reset(users.filter(isReal).map(userToRow));
       if (typeof renderAdmin === 'function') renderAdmin();
     }
@@ -310,12 +318,14 @@
   function loadCheckins(){
     // Instant first paint using seed data; real rows replace it once
     // Supabase responds (see refreshCheckinsFromSupabase below).
-    return SEED_CHECKINS.slice();
+    return [];
   }
   async function refreshCheckinsFromSupabase(){
+    const token=accountEpoch;
     const { data, error } = await bnbClient.from('checkins').select('*');
+    if(token!==accountEpoch)return;
     if (error) { console.error('Supabase load checkins failed:', error); return; }
-    if (data && data.length) {
+    if (Array.isArray(data)) {
       checkins = data.map(rowToCheckin);
       checkinsSync.reset(checkins.filter(isReal).map(checkinToRow));
       if (typeof renderAdmin === 'function') renderAdmin();
@@ -348,12 +358,14 @@
   function loadAssessments(){
     // Instant first paint using seed data; real rows replace it once
     // Supabase responds (see refreshAssessmentsFromSupabase below).
-    return SEED_ASSESSMENTS.slice();
+    return [];
   }
   async function refreshAssessmentsFromSupabase(){
+    const token=accountEpoch;
     const { data, error } = await bnbClient.from('assessments').select('*');
+    if(token!==accountEpoch)return;
     if (error) { console.error('Supabase load assessments failed:', error); return; }
-    if (data && data.length) {
+    if (Array.isArray(data)) {
       assessments = data.map(rowToAssessment);
       assessmentsSync.reset(assessments.filter(isReal).map(assessmentToRow));
       if (typeof renderAdmin === 'function') renderAdmin();
@@ -365,11 +377,8 @@
   }
 
   let users = loadUsers();
-  refreshUsersFromSupabase(); // async — replaces seed data with real rows once Supabase responds
   let checkins = loadCheckins();
-  refreshCheckinsFromSupabase(); // async — replaces seed data once Supabase responds
   let assessments = loadAssessments();
-  refreshAssessmentsFromSupabase(); // async — replaces seed data once Supabase responds
   let editingId = null;
   let activeRole = 'all';
   let searchTerm = '';
@@ -383,7 +392,7 @@
   function saveSelfId(id){
     try { localStorage.setItem(SELF_KEY, id); } catch(e){}
   }
-  let selfId = loadSelfId();
+  let selfId = null; // Wait for the restored session and second factor.
 
   function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
   function escAttr(s){ return String(s||'').replace(/"/g,'&quot;'); }
@@ -567,6 +576,12 @@
     if (switchEl) switchEl.style.display = signedIn ? 'none' : '';
   }
   function onAuthStateChanged(){
+    accountEpoch++;
+    if(!selfId){
+      users=[];checkins=[];assessments=[];
+      usersSync.reset([]);checkinsSync.reset([]);assessmentsSync.reset([]);
+      editingId=null;
+    }
     refreshModeSwitchVisibility();
     if (window.bnbRefreshNavAuthGate) window.bnbRefreshNavAuthGate();
     // The very first refreshUsersFromSupabase()/etc. calls (fired at script
@@ -609,7 +624,10 @@
       flag:'green', leadSource: f.leadSource || 'Sign-up form', internalNotes:''
     };
     users.push(newUser);
-    await saveUsers();
+    if(!await saveUsers()){
+      users=users.filter(u=>u.id!==id);
+      return null;
+    }
     return newUser;
   }
 
@@ -666,6 +684,11 @@
     }
 
     const newUser = await createMemberProfile(authData.user, { fullName, email, phone, leadSource: 'Sign-up form' });
+    if(!newUser){
+      await bnbClient.auth.signOut();
+      showSignupError('Profile save unconfirmed. Sign in to check before registering again.');
+      return;
+    }
     selfId = newUser.id;
     saveSelfId(newUser.id);
     startSessionClock();
@@ -703,11 +726,13 @@
   let lastSignInNeedsCode = false;
   async function passSecondStep(){
     let aal = null;
-    try { aal = (await bnbClient.auth.mfa.getAuthenticatorAssuranceLevel()).data; } catch(e){ return true; }
-    if (!aal || aal.nextLevel !== 'aal2' || aal.currentLevel === 'aal2') return true;
-    const { data: lf } = await bnbClient.auth.mfa.listFactors();
+    try { aal = (await bnbClient.auth.mfa.getAuthenticatorAssuranceLevel()).data; } catch(e){ return false; }
+    if(!['aal1','aal2'].includes(aal?.currentLevel) || !['aal1','aal2'].includes(aal?.nextLevel))return false;
+    if (aal.nextLevel !== 'aal2' || aal.currentLevel === 'aal2') return true;
+    let lf;
+    try{lf=(await bnbClient.auth.mfa.listFactors()).data}catch{return false}
     const factor = ((lf && lf.totp) || []).find(f => f.status === 'verified');
-    if (!factor || !window.BNB_UI) return !factor;
+    if (!factor || !window.BNB_UI) return false;
     return new Promise(resolve => {
       let done = false;
       const m = window.BNB_UI.modal('Two-step sign-in',
@@ -884,12 +909,11 @@
       created = true;
       const m = authUser.user_metadata || {};
       const email = authUser.email || m.email || '';
-      const created = await createMemberProfile(authUser, {
+      const newProfile = await createMemberProfile(authUser, {
         fullName: (m.full_name || m.name || email.split('@')[0] || 'New member').trim(),
         email, avatar: m.avatar_url || m.picture || '', leadSource: 'Google sign-in'
       });
-      matched = await signInLocallyAs(authUser) || created;
-      selfId = matched.id; saveSelfId(matched.id);
+      if(newProfile) matched=await signInLocallyAs(authUser);
     }
     if (!matched){
       if (!lastSignInArchived){ try { await bnbClient.auth.signOut(); } catch(e){} }
@@ -1823,7 +1847,8 @@
   }
   async function startTwoStep(){
     // Clear any half-finished set-up first.
-    const { data: lf } = await bnbClient.auth.mfa.listFactors();
+    let lf;
+    try{lf=(await bnbClient.auth.mfa.listFactors()).data}catch{return false}
     for (const f of ((lf && lf.all) || []).filter(f => f.status !== 'verified')) await bnbClient.auth.mfa.unenroll({ factorId: f.id }).catch(()=>{});
     const { data, error } = await bnbClient.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Belle\'s n\' Barz ' + new Date().toISOString().slice(0, 10) });
     if (error){ showToast(error.message || 'Two-step sign-in isn\'t available right now.'); return; }
@@ -2603,7 +2628,7 @@
     // chart a member's logged weight/body-fat over their Assessment history.
     // Newest-first, same order the Assessment tab itself already uses.
     ownerEdit: function(id,membership){
-      if(!window.BNB_USERS.getSelf()?.roles?.includes('admin') || (id&&!users.some(u=>u.id===id)))return;
+      if(!window.bnbCanOpenTab?.('users') || (id&&!users.some(u=>u.id===id)))return;
       openEditor(id);
       if(membership)document.querySelector('#usr-tab-bar [data-tab="membership"]').click();
     },
