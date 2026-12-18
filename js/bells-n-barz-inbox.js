@@ -297,7 +297,7 @@
       const unread = isUnread(row, me.id) ? '<span class="msg-needs-reply">New</span>' : '';
       if (row.kind === 'dm') return `
         <div class="msg-thread-row ${row.key === activeKey ? 'active' : ''}" data-key="${escAttr(row.key)}">
-          <span class="msg-thread-name">${esc(row.t.other_user_name)}</span>${unread}
+          <span class="club-initial" aria-hidden="true">${esc((row.t.other_user_name||'?').trim().slice(0,1).toUpperCase())}</span><span class="msg-thread-name">${esc(row.t.other_user_name)}</span>${unread}
         </div>`;
       return `
         <div class="msg-thread-row group ${row.key === activeKey ? 'active' : ''}" data-key="${escAttr(row.key)}">

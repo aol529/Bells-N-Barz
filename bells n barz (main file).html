@@ -67,9 +67,6 @@
   })();
   if (location.hash) document.documentElement.classList.add('bnb-restoring');
 </script>
-<link href="https://fonts.googleapis.com" rel="preconnect"/>
-<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
-<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&amp;family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
 <link href="css/bells-n-barz.css?v=__BUILD__" rel="stylesheet"/>
 <!-- Pinned (was @2, which picks up every new release untested). Bump
      deliberately after checking the Supabase changelog. -->
@@ -78,6 +75,7 @@
 <script src="js/bells-n-barz-boot.js?v=__BUILD__"></script>
 <script src="js/bells-n-barz-offline.js?v=__BUILD__"></script>
 <link rel="stylesheet" href="css/performance.css?v=__BUILD__">
+<link rel="stylesheet" href="css/member.css?v=__BUILD__">
 </head>
 <body>
 <div aria-hidden="true" class="site-backdrop-photo"></div>
@@ -145,6 +143,7 @@
 </header>
 
 <section class="site-page active" id="site-home">
+<div class="pe-wrap club-bar"><span id="club-access">Free workout log</span><button id="pe-login">Member sign in ↗</button><button id="release-profile" hidden>My profile →</button></div>
 <div class="pe-hero">
  <div class="pe-wrap">
   <div class="pe-kicker" id="wf-date">Today’s workout</div>
@@ -155,14 +154,14 @@
  </div>
 </div>
 <nav class="pe-wrap wf-shortcuts" aria-label="Training shortcuts">
- <button data-pe="review"><span>My progress</span><small id="wf-week">History &amp; records</small></button>
+ <button data-pe="review"><i class="club-ring" id="club-ring" aria-hidden="true"></i><span>My progress</span><small id="wf-week">History &amp; records</small></button>
  <button id="wf-trainer"><span>Find a trainer</span><small>Coaching &amp; bookings</small></button>
  <button id="wf-gym"><span>Find a gym</span><small>Hours, location &amp; membership</small></button>
  <button data-recovery><span>Recovery</span><small>Check-in &amp; routines</small></button>
 </nav>
 <nav class="pe-wrap wf-links" aria-label="Workout tools and account">
  <button data-training-tools>Training tools</button><button data-open-exercises>Exercise library</button><button id="wf-personal">Personalise today</button><button id="wf-build">Programme builder</button>
- <button data-site-jump="shop">Shop</button><button data-pe="feed">Community</button><button data-settings>Settings</button><button id="pe-login">Member sign in ↗</button><button id="release-profile" hidden>My profile →</button>
+ <button data-site-jump="shop">Shop</button><button data-pe="feed">Community</button><button data-settings>Settings</button>
 </nav>
 <dialog id="wf-modal" aria-labelledby="wf-heading">
  <form method="dialog"><button aria-label="Close" class="wf-close">×</button></form>
@@ -486,9 +485,8 @@
 <!-- ================= MEMBER: LOG IN ================= -->
 <section class="view active" id="usr-view-login">
   <div class="wrap">
-    <div class="admin-notice">Real login via Supabase Auth — this checks your actual email and password against your account.</div>
     <div class="profile-card" id="usr-login-card">
-      <div class="fieldset-label" style="margin-top:0;padding-top:0;border-top:none;">Log In</div>
+      <div class="club-cover"><img src="img/logo-header.png" width="52" height="52" alt=""><span>Member access</span><strong>Belle's n' Barz</strong></div><h2>Member log in</h2><p style="text-align:center;margin:0 0 16px;color:var(--muted)">Training without an account? The <a href="#" onclick="switchSite('home');return false" style="color:var(--accent)">free workout log</a> needs none.</p>
       <div class="auth-google-wrap" data-feature="google-sign-in" hidden>
         <button type="button" class="btn2 auth-google" id="usr-li-google"><svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg><span>Continue with Google</span></button>
         <div class="auth-or"><span>or with email</span></div>

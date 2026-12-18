@@ -98,6 +98,7 @@
     const d=today();
     $('release-profile').hidden=!who();
     $('pe-login').hidden=!!who();
+    $('club-access').textContent=who()?'Welcome, '+(who().fullName||'Member').split(' ')[0]:'Free workout log';
     $('wf-date').textContent=names[d]+' / Today’s workout';
     $('wf-title').textContent=homeTitle(d);$('wf-dose').textContent=homeDose(d);
     $('wf-start').textContent=lifts(d).length?'▶ Start workout':'▶ Start recovery';
@@ -231,6 +232,10 @@
     const t=window.BNB_TRAINING, box=$('pe-review'), week=$('pe-week');
     if(!t||!window.BNB_PERFORMANCE)return;
     const me=who(),s=window.BNB_PERFORMANCE.analyse(t.history()||[],t.plannedDays(),n=>window.BNB_MORE?.musclesOf(n)||['Other']);
+    const ring=$('club-ring');
+    ring.style.setProperty('--done',Math.min(100,s.matched/Math.max(1,s.planned)*100)+'%');
+    ring.textContent=s.matched;
+    ring.parentElement.setAttribute('aria-label','My progress. '+s.matched+' of '+s.planned+' planned days completed. '+s.days+' days logged, '+s.sets[3]+' sets this week');
     $('wf-week').textContent=s.days+' days · '+s.sets[3]+' sets this week';
     const metrics='<div class="pe-metrics">'+[[s.days,'Days logged'],[s.matched+' / '+s.planned,'Planned days hit'],[s.sets[3],'Working sets'],[Math.round(s.volume[3]).toLocaleString(),'Volume · kg']].map(([n,l])=>'<div><strong>'+n+'</strong>'+l+'</div>').join('')+'</div>';
     week.innerHTML=me?'<div class="pe-kicker">This week · '+esc(me.mstatus||'Account')+'</div>'+metrics+'<div class="pe-actions"><button data-pe="session">Train</button><button data-pe="review">Progress</button><button data-pe="nutrition">Nutrition</button><button data-pe="schedule">Bookings</button></div>':'';

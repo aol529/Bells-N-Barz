@@ -178,7 +178,7 @@
       const done = new Set((hist.data || []).map(r => r.date_iso)).size;
       const left = planned.filter(n => n >= new Date().getDay()).length;
       const ww = weekWords(done, planned.length, left);
-      wk.innerHTML = '<div class="today-lbl">This week</div><div class="today-val"><b>' + esc(ww.headline) + '</b></div>' +
+      wk.innerHTML = '<i aria-hidden="true" class="club-ring" style="--done:'+ww.pct+'%">'+done+'</i><div class="today-lbl">This week</div><div class="today-val"><b>' + esc(ww.headline) + '</b></div>' +
         (planned.length ? '<div class="today-wbar"><i style="width:' + ww.pct + '%"></i></div>' : '') +
         '<div class="field-hint">' + esc(ww.line) + '</div>';
     } else if (wk) wk.remove();

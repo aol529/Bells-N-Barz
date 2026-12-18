@@ -1,0 +1,61 @@
+@font-face{font-family:'Oswald';src:url(fonts/oswald_500.ttf);font-weight:500;font-display:swap}
+@font-face{font-family:'Oswald';src:url(fonts/oswald_600.ttf);font-weight:600;font-display:swap}
+@font-face{font-family:'Oswald';src:url(fonts/oswald_700.ttf);font-weight:700;font-display:swap}
+@font-face{font-family:'IBM Plex Mono';src:url(fonts/plex_mono_400.ttf);font-weight:400;font-display:swap}
+@font-face{font-family:'IBM Plex Mono';src:url(fonts/plex_mono_500.ttf);font-weight:500;font-display:swap}
+@font-face{font-family:'IBM Plex Mono';src:url(fonts/plex_mono_600.ttf);font-weight:600;font-display:swap}
+@font-face{font-family:'IBM Plex Sans';src:url(fonts/plex_sans_400.ttf);font-weight:400;font-display:swap}
+@font-face{font-family:'IBM Plex Sans';src:url(fonts/plex_sans_500.ttf);font-weight:500;font-display:swap}
+@font-face{font-family:'IBM Plex Sans';src:url(fonts/plex_sans_600.ttf);font-weight:600;font-display:swap}
+@font-face{font-family:'IBM Plex Sans';src:url(fonts/plex_sans_700.ttf);font-weight:700;font-display:swap}
+html:not([data-theme]),html[data-theme=dark]{
+ --bg:#0c0d10;--surface:#191b20;--surface-2:#25282e;--line:#40434a;
+ --text:#fff9eb;--accent:#f2ca78;--accent-rgb:242,202,120;--muted:#bfc0c5;--muted-2:#a8aab2
+}
+#site-home{background:var(--bg)}
+#site-home .club-bar{display:flex;align-items:center;justify-content:space-between;padding:14px 0;gap:8px}
+#club-access,.club-cover span{font:500 12px var(--pe-mono);text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
+#site-home .club-bar button{border:0;background:transparent;color:var(--accent);font:600 15px var(--pe-body);padding:10px 0;cursor:pointer}
+#site-home .club-bar [hidden]{display:none}
+#site-home .pe-hero{width:min(90%,1180px);margin:auto;border:0;border-radius:24px;overflow:hidden;background-position:center 22%;min-height:clamp(370px,34vw,495px)}
+#site-home .pe-hero .pe-wrap{width:90%}
+#site-home #wf-title{color:#fff9eb;font-size:clamp(46px,5.4vw,80px);line-height:1.1;max-width:62%;letter-spacing:-.02em}
+#site-home #wf-date,.club-cover span,.today-workout .today-lbl{color:#f2ca78}
+#site-home .pe-hero button,.btn2,.gate-btn{border-radius:32px;min-height:44px}
+#site-home .pe-hero #wf-start{background:#f2ca78;color:#17130b;border-color:#f2ca78}
+#site-home .wf-shortcuts{grid-template-columns:repeat(4,minmax(0,1fr))}
+#site-home .wf-shortcuts button,.pe-grid article,.pe-metrics>div,.pr-split article,.today-card,.today-cell,.profile-card,.sess-card,.stat-card,.coach-pick-card,.gate-panel,.msg-thread-row,#wf-modal,#pe-review{border-radius:19px;border-color:var(--line);background-color:var(--surface)}
+#site-home .wf-shortcuts button{min-height:100px;position:relative;border:1px solid var(--line);padding:16px}
+#site-home .wf-shortcuts button:hover,.msg-thread-row.active{background:var(--surface-2);border-color:var(--accent)}
+#site-home .wf-shortcuts span{color:var(--text);font-size:21px}
+#site-home .wf-shortcuts button:first-child{padding-left:76px}
+.club-ring,.club-initial{display:grid;place-items:center;height:46px;width:46px;border-radius:50%;font:600 18px var(--pe-display);color:var(--text);background:radial-gradient(closest-side,var(--surface) 80%,transparent 83%),conic-gradient(var(--accent) var(--done,0%),var(--line) 0)}
+#wf-week{line-height:1.35}
+#club-ring{position:absolute;left:15px;top:calc(50% - 23px)}
+.today-week .club-ring{float:right;margin:4px}
+.club-initial{background:var(--surface-2);color:var(--accent);flex-shrink:0;width:38px;height:38px}
+.msg-bubble{border-radius:18px}
+#usr-login-card{max-width:510px;margin:14px auto;padding:20px}
+#usr-login-card h2{font:600 27px var(--pe-display);margin:18px 0;text-align:center;color:var(--text)}
+#usr-login-btn{width:100%;min-height:48px}
+.club-cover,.today-grid .today-workout,#tab-session>.day-head{color:#fff9eb;background:linear-gradient(90deg,#080808f5,#080808bc 55%,transparent),url(../img/performance.jpg) right 22%/cover;border-radius:18px;padding:22px}
+.club-cover{display:grid;gap:6px}
+.club-cover strong,.today-card .today-hi,#tab-session>.day-head h2{font:600 29px/1.2 var(--pe-display);letter-spacing:0}
+.today-grid .today-workout .today-val{color:#fff9eb;max-width:75%}
+#tab-session>.day-head{min-height:132px;display:flex;align-items:center}
+#tab-session>.day-head h2{color:#fff9eb;margin:0}
+@media(max-width:960px){
+ #site-home .wf-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:740px){
+ #site-home .pe-hero{padding:clamp(126px,36vw,230px) 0 23px;min-height:auto;background:linear-gradient(0deg,#080808 40%,#080808d9 56%,transparent 90%),url(../img/performance.jpg) right top/100% auto no-repeat #080808}
+ #site-home #wf-title{max-width:none;font-size:clamp(34px,9vw,54px)}
+ #site-home .wf-shortcuts button,#site-home .wf-shortcuts button:first-child{padding:12px;min-height:84px}
+ #site-home .wf-shortcuts span{font-size:18px}
+ #site-home .wf-shortcuts small{display:block;font-size:12px}
+ #club-ring{display:none}
+ #club-access{font-size:10px}
+ #site-home .club-bar button{font-size:14px}
+ #usr-login-card{padding:12px}
+ .club-cover strong{font-size:23px}
+}
