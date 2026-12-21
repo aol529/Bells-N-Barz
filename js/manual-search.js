@@ -1,7 +1,11 @@
 (()=>{
-  const aliases={db:'dumbbell',bb:'barbell',kb:'kettlebell',bw:'bodyweight',hams:'hamstring',delts:'shoulder',calves:'calf'};
+  const aliases={db:'dumbbell',bb:'barbell',kb:'kettlebell',bw:'bodyweight',hams:'hamstring',delts:'shoulder',calves:'calf',
+    flyes:'fly',flies:'fly',flye:'fly',crunches:'crunch',pushup:'push',pullup:'pull',chinup:'chin',ez:'ez'};
   const normalize=value=>value.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()
-    .split(/\s+/).map(word=>aliases[word]||word.replace(/(bell|row|curl|raise|press|squat|deadlift|band|extension|hamstring)s$/,'$1')).join(' ');
+    .split(/\s+/).map(word=>aliases[word]||word.replace(/(bell|row|curl|raise|press|squat|deadlift|band|extension|hamstring)s$/,'$1')
+      .replace(/^(\w{4,}[^s])s$/,'$1')).join(' ');
+  const GENERIC=new Set(['standing','seated','lying','laying','single','arm','leg','cable','dumbbell','barbell','machine','weighted',
+    'incline','decline','flat','bench','wide','close','grip','static','hold','bar','ez','e','z','landmine','deep','side','reverse','press','band','box']);
   function matches(item,terms,muscle,gear){
     return (!muscle||item.muscles.includes(muscle))&&(!gear||item.gear.includes(gear))&&
       terms.every(term=>item.text.includes(term));
@@ -66,13 +70,25 @@
     saved.setAttribute('aria-pressed',String(only));
     saved.textContent='★ Saved ('+items.filter(i=>stars.has(i.id)).length+')';
     const terms=normalize(search.value).split(' ').filter(Boolean);
+    /* Forgiving search: when no entry has every word (a programme name like "Lying Leg Curls"),
+       score entries on whole words, generic words (standing, cable, incline…) counting less,
+       and show the best-scoring ones. */
+    const strict=item=>matches(item,terms,muscle.value,gear.value);
+    let loose=null;
+    if(terms.length>1&&!items.some(strict)){
+      const weight=t=>GENERIC.has(t)?0.3:1;
+      const score=item=>{const words=new Set(item.text.split(' '));return terms.reduce((n,t)=>n+(words.has(t)?weight(t):0),0)};
+      const pool=items.filter(i=>(!muscle.value||i.muscles.includes(muscle.value))&&(!gear.value||i.gear.includes(gear.value)));
+      const best=Math.max(0,...pool.map(score));
+      if(best>0.5)loose=new Set(pool.filter(i=>score(i)===best));
+    }
     let count=0;
     for(const item of items){
       const {chip,name,category}=item;
       const marked=stars.has(item.id);
       item.star.textContent=marked?'★':'☆';
       item.star.setAttribute('aria-pressed',String(marked));
-      item.wrap.hidden=chip.hidden=(only&&!marked)||!matches(item,terms,muscle.value,gear.value);
+      item.wrap.hidden=chip.hidden=(only&&!marked)||!(loose?loose.has(item):strict(item));
       if(chip.hidden)continue;
       count++;
       const variant=gear.value&&!normalize(name).includes(normalize(gear.value))?label(gear.value)+' ':'';
@@ -86,7 +102,7 @@
       }
       section.hidden=!section.querySelector('a.chip:not([hidden])');
     }
-    field('exercise-count').textContent=count+' of '+items.length+' results';
+    field('exercise-count').textContent=count+' of '+items.length+' results'+(loose&&count?' · closest matches':'');
     field('glance-empty').hidden=count>0;
     field('glance-empty').textContent=only&&!stars.size?'Tap Saved to see all exercises, then use ☆ to bookmark one.':'No matches. Try another term or reset the filters.';
   }

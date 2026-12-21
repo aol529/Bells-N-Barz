@@ -47,7 +47,28 @@
   const names=new Map([['overview','Training sequence'],['week','Weekly schedule'],['terms','Glossary'],
     ['rest','Rest periods'],['standards','Performance standards'],['horse','Horse stance'],['prep','Movement prep drills']]);
   sections.forEach((el,i)=>el.dataset.manualTopic=[...names.keys()][i]);
-  const refs=new Map([['appendix','Core training system'],...Array.from(names).slice(2),['log','Revision history'],['credits','Sources and credits']]);
+  /* Reference: the long Core training system page shows one part at a time, each with its own
+     entry in the topic picker. The two audits (normally opened from the footer) share one entry. */
+  const coreParts=[...(panel('appendix')?.querySelectorAll?.(':scope > .section-block')||[])];
+  const coreNames=[];
+  coreParts.forEach((el,i)=>{
+    const audit=/^appendix-audit/.test(el.id);
+    const key=audit?'appendix-audit':i?'appendix-'+i:'appendix';
+    el.dataset.corePart=key;
+    if(!coreNames.some(([k])=>k===key))coreNames.push([key,'Core · '+(audit?'Programme audits':
+      (el.querySelector('h2')?.firstChild?.textContent||'Part '+(i+1)).trim().replace(/\s*—\s*Quick Reference$/,''))]);
+  });
+  const refs=new Map([...coreNames,...Array.from(names).slice(2),['log','Revision history'],['credits','Sources and credits']]);
+  const corePart=key=>coreNames.some(([k])=>k===key);
+  // "Next part" at the end of each part, so reading straight through still works.
+  coreNames.forEach(([key],i)=>{
+    const next=coreNames[i+1]; if(!next)return;
+    const last=coreParts.filter(el=>el.dataset.corePart===key).at(-1);
+    const b=document.createElement('button');
+    b.type='button'; b.className='manual-next'; b.textContent='Next: '+next[1].replace(/^Core · /,'')+' →';
+    b.onclick=()=>{sync('appendix',next[0]);panel('appendix').scrollIntoView({block:'start'})};
+    last?.append?.(b);
+  });
   const overview=new Map([...names].slice(0,2));
   const plans=new Map();
   for(const id of days){
@@ -91,6 +112,7 @@
     topic=key;
     const daily=days.includes(tab);
     if(daily){day=tab;plans.get(day)?.refresh()}
+    if(tab==='appendix'&&!corePart(key))key='appendix';
     const ref=refs.has(key);
     mark(primary,daily?'daily':ref?'appendix':tab);
     week.hidden=!daily;
@@ -101,13 +123,41 @@
       topics.value=key;
     }
     sections.forEach(el=>el.classList.toggle('manual-away',el.dataset.manualTopic!==key));
+    coreParts.forEach(el=>el.classList.toggle('manual-away',el.dataset.corePart!==key));
+    if(key==='appendix-audit')coreParts.forEach(el=>{if(el.dataset.corePart===key)el.style.display=''});
   }
   topics.onchange=()=>{
     const key=topics.value;
-    const tab=names.has(key)?'overview':key;
+    const tab=names.has(key)?'overview':corePart(key)?'appendix':key;
     go(tab);
     if(getCurrentTab()===tab)sync(tab,key);
   };
+  /* Long reference tables (revision log, credits) show a few rows with "Show all". The revision log
+     is oldest first, so it keeps its newest rows. Search still finds hidden rows: reveal() opens them. */
+  function clip(table,keep,newest){
+    const rows=[...table.rows].slice(1);
+    if(rows.length<=keep+2)return;
+    const hide=newest?rows.slice(0,rows.length-keep):rows.slice(keep);
+    hide.forEach(r=>r.classList.add('manual-clipped'));
+    const b=document.createElement('button');
+    b.type='button';b.className='manual-next manual-more';
+    b.textContent='Show all '+rows.length+(newest?' versions':' sources');
+    b.onclick=()=>{hide.forEach(r=>r.classList.remove('manual-clipped'));b.remove()};
+    table.after(b);
+  }
+  panel('log')?.querySelectorAll?.('table').forEach(t=>clip(t,3,/version/i.test(t.rows[0]?.textContent||'')));
+  panel('credits')?.querySelectorAll?.('table').forEach(t=>clip(t,6,false));
+  // Revision notes: each version's write-up folds under its heading (closed until tapped).
+  panel('log')?.querySelectorAll?.('.section-block').forEach(block=>{
+    for(const h of [...block.querySelectorAll(':scope > h3')]){
+      const box=document.createElement('details'),sum=document.createElement('summary');
+      box.className='manual-fold';sum.textContent=h.textContent.trim();
+      box.append(sum);
+      let n=h.nextElementSibling;
+      while(n&&!n.matches('h2,h3')){const next=n.nextElementSibling;box.append(n);n=next}
+      h.replaceWith(box);
+    }
+  });
   window.bnbManual={
     refreshWorkouts:()=>plans.forEach(plan=>plan.refresh()),
     sync,
@@ -122,9 +172,12 @@
       window.bnbBlocks?.reveal(el);
       const item=el.closest('[data-manual-topic]');
       if(item)sync('overview',item.dataset.manualTopic);
+      const core=el.closest('[data-core-part]');
+      if(core)sync('appendix',core.dataset.corePart);
       const part=el.closest('[data-plan-part]');
       if(part)plans.get(getCurrentTab())?.select(part.dataset.planPart);
       for(let p=el;p;p=p.parentElement)if(p.matches('details'))p.open=true;
+      el.closest('table')?.querySelectorAll('.manual-clipped').forEach(r=>r.classList.remove('manual-clipped'));
     }
   };
   prefs.subscribe(()=>{

@@ -208,6 +208,7 @@ if (auditFooterLink){
     const design = document.getElementById('appendix-audit-design');
     if (coverage) coverage.style.display = '';
     if (design) design.style.display = '';
+    window.bnbManual?.sync?.('appendix', 'appendix-audit');
     if (coverage) { try { coverage.scrollIntoView({ behavior:window.BnbFeedback.motion()?'smooth':'instant', block: 'start' }); } catch(e){} }
   });
 }
