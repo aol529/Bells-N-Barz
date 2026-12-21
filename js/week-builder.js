@@ -64,18 +64,22 @@
     <details><summary>Progressive overload</summary><p>For numeric rep ranges, the last logged session for each exercise sets the next optional rep target. All planned working sets must reach the lower bound. At the upper bound, review your load. Timed exercises and warm-ups are excluded. No load is changed automatically.</p></details>
    </div>`);
    const $=id=>body.querySelector('#wb-'+id),stage=$('stage'),form=$('gen').querySelector('form');
+   const feedback=window.BnbFeedback.builder(form,modal,form.querySelector('p'));
    window.BnbSettings?.fill(form);
    const history=window.BNB_TRAINING.history()||[];
    const fresh=()=>({name:'',sets:3,reps:'8–10',rest:'60 sec'});
-   const note=t=>$('note').textContent=t;
+   const note=(t,kind='info')=>{
+     $('note').dataset.feedback=kind;
+     $('note').textContent=t;
+   };
    function tabs(){
      $('days').innerHTML=days.map(d=>'<button data-weekday="'+d+'" aria-pressed="'+(day===d)+'">'+d.toUpperCase()+'<small>'+(size(week[d])||'–')+'</small></button>').join('');
      $('start').textContent='Start '+day.toUpperCase();$('start').disabled=!size(week[day]);
    }
-   function mark(){dirty=true;note('Draft · save to keep changes');tabs()}
+   function mark(){feedback.invalidate();dirty=true;note('Draft · save to keep changes');tabs()}
    function valid(){
      const bad=[...stage.querySelectorAll('input')].find(x=>!x.checkValidity()||!x.value.trim());
-     if(bad){bad.focus();bad.reportValidity();note('Complete the exercise fields or remove the row.');return false}
+     if(bad){bad.focus();bad.reportValidity();note('Complete the exercise fields or remove the row.','error');return false}
      return true;
    }
    function draw(){
@@ -124,8 +128,8 @@
    $('add').onclick=()=>{if(!valid())return;week[day].push({exercises:[fresh()]});mark();draw();stage.lastElementChild.querySelector('[list]').focus()};
    function persist(){
      if(!valid()||owner!==key())return false;
-     try{localStorage.setItem(owner,JSON.stringify(week));dirty=false;note('Week saved on this device.');return true}
-     catch{note('Could not save. Check browser storage.');return false}
+     try{localStorage.setItem(owner,JSON.stringify(week));dirty=false;note('Week saved on this device.','success');return true}
+     catch{note('Could not save. Check browser storage.','error');return false}
    }
    $('save').onclick=persist;
    const leave=()=>!dirty||confirm('Leave without saving this draft?');
@@ -138,16 +142,20 @@
      }
      begin(day,blocks);
    }};
-   form.onsubmit=async e=>{
-     e.preventDefault();const data=new FormData(form),btn=form.querySelector('button'),msg=form.querySelector('p');
+   form.onsubmit=e=>{
+     e.preventDefault();
+     const data=new FormData(form),chosen=data.getAll('days');
+     if(chosen.length<2||chosen.length>5){
+       const msg=form.querySelector('p');
+       msg.dataset.feedback='error';msg.textContent='Choose 2 to 5 training days.';
+       return;
+     }
      if(!replace())return;
-     btn.disabled=true;msg.textContent='Preparing week…';
-     try{
-       await bnbLoadModule('programGenerator');
-       if(!modal.open||!body.contains(form)||owner!==key())return;
-       use(generate({goal:data.get('goal'),level:data.get('level'),minutes:+data.get('minutes'),equipment:data.getAll('gear')},data.getAll('days')));
-       msg.textContent='';
-     }catch(err){msg.textContent=err.message||'Could not generate a week.'}finally{btn.disabled=false}
+     feedback.run('Preparing your week…',()=>{
+       if(owner!==key())return;
+       use(generate({goal:data.get('goal'),level:data.get('level'),minutes:+data.get('minutes'),equipment:data.getAll('gear')},chosen));
+       note('Draft ready. Review each day, then save your week.','success');
+     });
    };
    const close=modal.querySelector('.wf-close'),guard=e=>{if(!leave())e.preventDefault()};
    close.addEventListener('click',guard);modal.addEventListener('cancel',guard);

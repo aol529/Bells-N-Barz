@@ -25,7 +25,35 @@
    const id=user(),display=read(displayKey),training=read(key(id)),favourites=read(window.ExerciseBrowser.storage(id));
    return {theme:window.BnbThemes.current(),display:{still:display?.still===true,large:display?.large===true,contrast:display?.contrast===true},training:training?clean(training):null,units:window.BNB_MORE.unit(),favourites:Array.isArray(favourites)?favourites.filter(Number.isInteger):[]};
  }
- window.BnbSettings={clean,key,fill,localExport};
+ const skipKey=()=> 'bnb-setup-skipped-v1:'+user();
+ const memorySkip=new Set();
+ function skip(){
+   const k=skipKey();
+   memorySkip.add(k);
+   try{localStorage.setItem(k,'true')}catch{}
+ }
+ function current(){
+   const p=read(key(user()));
+   return p&&typeof p==='object'&&!Array.isArray(p)?clean(p):null;
+ }
+ function describe(p){
+   const goal={fitness:'General fitness',strength:'Strength',muscle:'Build muscle'}[p.goal];
+   const level={new:'Beginner',regular:'Intermediate',advanced:'Advanced'}[p.level];
+   return [goal,level,p.minutes+' min',p.days.map(d=>d.toUpperCase()).join(' / '),p.gear.map(g=>equipment[g]).join(', ')||'Bodyweight'].join(' · ');
+ }
+ function latest(history,today){
+   let result=null;
+   for(const h of history){
+     const date=h.dateIso;
+     if(!/^\d{4}-\d\d-\d\d$/.test(date)||date>today||date<result?.date)continue;
+     const n=(h.exercises||[]).reduce((count,ex)=>count+(ex.sets||[]).filter(s=>s.done&&s.type!=='w').length,0);
+     if(n)result={date,sets:n+(result?.date===date?result.sets:0)};
+   }
+   return result;
+ }
+ window.BnbSettings={clean,key,fill,localExport,current,describe,latest,skip,
+   skipped:()=>memorySkip.has(skipKey())||read(skipKey())===true,setup:()=>open(true)};
+
  if(typeof document==='undefined')return;
  const html=document.documentElement;
  function appearance(p){
@@ -37,7 +65,7 @@
  document.body.append(dialog);
  const $=id=>dialog.querySelector('#ps-'+id);
  const check=(k,label)=>'<label><input type="checkbox" id="ps-'+k+'"> '+label+'</label>';
- function open(){
+ function open(setup=false){
    const id=user(),guest=id==='guest';
    document.getElementById('account-menu')?.classList.remove('open');
    document.getElementById('account-menu-btn')?.setAttribute('aria-expanded','false');
@@ -70,7 +98,18 @@
      for(const b of pages){$(b.dataset.page).hidden=b!==btn;b.setAttribute('aria-pressed',String(b===btn))}
      state('');dialog.scrollTop=0;
    };
-   pages[0].click();
+   pages[setup?1:0].click();
+   if(setup){
+     $('title').textContent='Set up training';
+     $('close').setAttribute('aria-label','Close without saving');
+     dialog.querySelector('nav').hidden=true;
+     for(const node of $('training').children)node.hidden=node!==$('form');
+     $('form').querySelector('h3').hidden=true;
+     $('form').querySelector('p').textContent='These choices prefill new workouts on this browser. Your current programme stays in place.';
+     const cancel=document.createElement('button');
+     cancel.type='button';cancel.textContent='Cancel';cancel.onclick=()=>dialog.close();
+     $('form').append(cancel);
+   }
    $('close').onclick=()=>dialog.close();
    const themes=window.BnbThemes;
    const paint=()=>{for(const b of $('themes').children)b.setAttribute('aria-pressed',String(b.dataset.name===themes.current()))};
@@ -99,7 +138,9 @@
      const prefs=clean({...Object.fromEntries(f),days:d,gear:f.getAll('gear')});
      try{localStorage.setItem(key(id),JSON.stringify(prefs))}catch{return state('Storage unavailable. Defaults were not saved.')}
      if(f.get('units')!==window.BNB_MORE.unit())window.BNB_MORE.setUnit(f.get('units'));
-     state('Training defaults saved for this browser.');
+     if(setup)dialog.close();
+     else state('Training defaults saved for this browser.');
+     document.dispatchEvent(new Event('bnb-training-saved'));
    };
    $('rest').innerHTML=window.BNB_REST.settingsHtml();window.BNB_REST.wireSettings($('rest'));
    if(guest){
@@ -121,6 +162,6 @@
    };
    dialog.showModal();dialog.scrollTop=0;
  }
- document.querySelectorAll('[data-settings]').forEach(b=>b.onclick=open);
+ document.querySelectorAll('[data-settings]').forEach(b=>b.onclick=()=>open());
  document.addEventListener('bnb-auth-changed',()=>{if(dialog.open)dialog.close()});
 })();

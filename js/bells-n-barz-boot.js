@@ -187,3 +187,50 @@ window.BNB_UUID = function(){
 // screens are on staff.html, not the main page): listeners on the stand-in
 // simply never fire, instead of an error stopping the rest of the script.
 function bnbEl(id){ return document.getElementById(id) || document.createElement('div'); }
+// Shared feedback for the two workout builders. Each form owns one request.
+window.BnbFeedback=(()=>{
+  const motion=()=>!document.documentElement.classList.contains('ps-still')&&
+    !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  function busy(button,on){
+    button.disabled=on;
+    button.setAttribute('aria-busy',String(on));
+  }
+  function builder(form,modal,message){
+    const button=form.querySelector('button');
+    let revision=0,waiting=false;
+    function status(text,kind){
+      message.dataset.feedback=kind;
+      message.textContent=text;
+    }
+    function invalidate(){
+      revision++;
+      if(waiting){
+        waiting=false;busy(button,false);
+        status('Choices changed. Generate again to use the new settings.','info');
+      }else status('','');
+    }
+    form.addEventListener('input',invalidate);
+    return {invalidate,async run(label,apply){
+      if(waiting)return;
+      const version=++revision;
+      const current=()=>version===revision&&modal.open&&modal.contains(form);
+      waiting=true;busy(button,true);status(label,'busy');
+      let timer,ready=false;
+      try{
+        await Promise.race([window.bnbLoadModule('programGenerator'),new Promise((_,reject)=>{
+          timer=setTimeout(()=>reject(Error('Timeout')),20000);
+        })]);
+        if(!current())return;
+        ready=true;waiting=false;busy(button,false);status('','');apply();
+      }catch(err){
+        if(current())status(ready&&err.message?err.message:
+          navigator.onLine?'The builder did not load. Try again or choose a scheduled workout.':
+          'The builder is unavailable offline. Reconnect and try again, or use your saved programme.','error');
+      }finally{
+        clearTimeout(timer);
+        if(version===revision){waiting=false;busy(button,false)}
+      }
+    }};
+  }
+  return {motion,busy,builder};
+})();

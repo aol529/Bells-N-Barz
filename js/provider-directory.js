@@ -231,10 +231,21 @@
      msg.textContent={request:'Request sent. Wait for the gym to confirm.',confirm:'Booking confirmed.',decline:'Request declined.',attend:'Attendance recorded.',offer:'Slot published.',cancel:'Booking cancelled.',remove:'Slot removed.',book:'Booking confirmed. See My consultations for contact details.',rate:'Rating submitted.'}[notice];
      feature.before(msg);
    }
-   const fallback=()=>{result.textContent='Independent listings are unavailable right now.';search.hidden=true};
+   result.dataset.feedback='busy';
+   const fallback=()=>{
+     if(!modal.open||!body.contains(result))return;
+     result.dataset.feedback='error';
+     result.textContent=navigator.onLine?'Independent listings could not be loaded. ':'Reconnect to load independent listings. ';
+     const retry=document.createElement('button');
+     retry.type='button';retry.textContent='Try again';
+     retry.onclick=()=>open(kind,{show,modal,body,who});
+     result.append(retry);search.hidden=true;
+   };
    try{
      const {data,error}=await db().select(fields).eq('kind',kind).eq('status','approved').order('title');
+     if(!modal.open||!body.contains(result))return;
      if(error)return fallback();
+     delete result.dataset.feedback;
      rows=data.filter(r=>r.kind===kind&&r.status==='approved');
      search.hidden=!rows.length;
      search.oninput=()=>{result.innerHTML=rows.filter(r=>match(r,search.value)).map(card).join('')||(rows.length?'No matches. Try another area or service.':'No independent '+kind+'s listed yet.')};

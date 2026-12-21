@@ -32,20 +32,45 @@
     return;
   }
   const tc=window.BNB_TC;
-  const routes=['member','session','review','nutrition','more'];
-  const dock=document.createElement('nav');dock.id='pe-dock';dock.setAttribute('aria-label','Member shortcuts');dock.hidden=true;
-  dock.innerHTML=['Today','Train','Progress','Nutrition','More'].map((v,i)=>'<button data-pe="'+routes[i]+'">'+icon(glyphs[i])+v+'</button>').join('');
+  const routes=['home','session','review','tools','quick'];
+  const dock=document.createElement('nav');
+  dock.id='pe-dock';
+  dock.setAttribute('aria-label','Training navigation');
+  glyphs[3]='M12 7a8 8 0 1 0 .01 0M9 3h6M12 3v4M12 15l3-4';
+  dock.innerHTML=['Today','Train','Progress','Tools','More'].map((v,i)=>'<button data-pe="'+routes[i]+'">'+icon(glyphs[i])+v+'</button>').join('');
   document.body.append(dock);
+  const menu=$('quick-menu');
+  function openMenu(){
+    $('quick-account').textContent=who()?'Member dashboard':'Member sign in';
+    document.body.append(menu);
+    menu.showModal();
+    menu.scrollTop=0;
+  }
+  $('open-more').onclick=openMenu;
+  $('quick-account').onclick=()=>who()?go('member'):window.bnbEnterGym('login');
+  menu.addEventListener('click',e=>{
+    const button=e.target.closest('.quick-grid button');
+    if(!button)return;
+    menu.close();
+    if(button.id.startsWith('wf-'))window.switchSite('home');
+  },true);
   function syncDock(){
+    const home=$('site-home').classList.contains('active');
+    const gym=$('site-gym').classList.contains('active');
     const panel=$('tab-member');
-    dock.hidden=!(who()&&$('site-gym').classList.contains('active')&&panel.classList.contains('active'));
+    dock.hidden=!(home||gym);
     document.body.classList.toggle('pe-docked',!dock.hidden);
-    const key=panel.classList.contains('workout-mode')?(location.hash==='#session'&&document.body.dataset.peView==='review'?'review':'session'):!panel.classList.contains('member-content-mode')?(document.body.dataset.peView==='more'?'more':'member'):panel.classList.contains('me-section-mode')&&$('tab-nutrition').classList.contains('active')?'nutrition':'more';
+    const workout=panel.classList.contains('active')&&panel.classList.contains('workout-mode');
+    const key=home?'home':$('tab-tools').classList.contains('active')?'tools':
+      workout?(document.body.dataset.peView==='review'?'review':'session'):'quick';
     all('button',dock).forEach(b=>b.setAttribute('aria-current',b.dataset.pe===key?'page':'false'));
   }
   const observer=new MutationObserver(syncDock);
-  ['site-gym','tab-member','tab-nutrition'].forEach(id=>observer.observe($(id),{attributes:true,attributeFilter:['class']}));
+  ['site-home','site-gym','tab-member','tab-session','tab-tools','tab-nutrition'].forEach(id=>observer.observe($(id),{attributes:true,attributeFilter:['class']}));
   function go(k){
+    if(k==='home')return window.switchSite('home');
+    if(k==='tools')return $('quick-tools').click();
+    if(k==='quick')return openMenu();
     if(k==='feed'&&!who())return window.bnbEnterGym('login');
     if(k==='join')return $('home-start-btn').click();
     if(k==='more'){
@@ -74,11 +99,17 @@
   $('pe-login').onclick=()=>window.bnbEnterGym('login');
   function preview(day){
     if(!tc)return;
-    const blocks=tc.programData[day]||[];
 
     all('.pe-days button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.day===day)));
-    $('pe-plan').innerHTML='<h3>'+names[day]+' · '+esc(homeTitle(day))+'</h3><span>'+esc(homeDose(day))+'</span><div class="pe-grid">'+blocks.map(b=>'<article><b>'+esc(b.name)+'</b>'+b.exercises.map(x=>'<p>'+esc(x.name)+'<small>'+esc([x.sets,x.reps].filter(Boolean).join(' × '))+'</small></p>').join('')+'</article>').join('')+'</div><button class="pe-link">Open session →</button>';
-    $('pe-plan').querySelector('button').onclick=()=>begin(day);
+    $('pe-plan').innerHTML='<div><b>'+names[day]+' · '+esc(homeTitle(day))+'</b><small>'+esc(homeDose(day))+'</small></div><button>Preview</button>';
+    $('pe-plan').querySelector('button').onclick=()=>showPlan(day);
+  }
+  function showPlan(day){
+    const plan=tc.programData[day]||[];
+    const content=lifts(day).length?plan.map(b=>'<article><b>'+esc(b.name)+'</b>'+b.exercises.map(x=>'<p>'+esc(x.name)+'<small>'+esc([x.sets,x.reps].filter(Boolean).join(' × '))+'</small></p>').join('')+'</article>').join(''):'<article>Easy walk · 5 min<br>Gentle mobility · 3 min</article>';
+    show(names[day]+' · '+homeTitle(day),'<div class="pe-grid">'+content+'</div><div class="pe-actions"><button class="pe-primary" id="start-plan">'+(lifts(day).length?'Start workout':'Start recovery')+'</button><button id="pick-plan">Other days</button></div>');
+    $('start-plan').onclick=()=>begin(day);
+    $('pick-plan').onclick=chooseDay;
   }
   const modal=$('wf-modal'),body=$('wf-content'), today=()=>tc.DAY_ORDER[(new Date().getDay()+6)%7];
   const names={mon:'Monday',tue:'Tuesday',wed:'Wednesday',thu:'Thursday',fri:'Friday',sat:'Saturday',sun:'Sunday'};
@@ -93,6 +124,50 @@
     const st=tc.workoutStats({exercises:lifts(d)});
     return lifts(d).length+' exercises · '+tc.programData[d].length+' blocks'+(st.minutes?' · ≈ '+st.minutes+' min':'');
   }
+  // Account-specific actions are painted from the current local session only.
+  function paintDashboard(history){
+    const settings=window.BnbSettings;
+    if(!settings)return;
+    const me=who(),prefs=settings.current(),skipped=settings.skipped();
+    const last=settings.latest(history,tc.localIsoDate());
+    const panel=$('home-personal');
+    panel.hidden=false;
+    $('hp-label').textContent=me?'Member dashboard':last?'Guest training log':'Free guest access';
+    $('hp-title').textContent=me?(me.plan||'Your gym account'):last?'Welcome back':'Train at your own pace';
+    const status=me?.mstatus?String(me.mstatus).replace(/_/g,' '):'';
+    const info=me?[status&&'Membership · '+status,me.trainer&&'Coach · '+me.trainer].filter(Boolean):[];
+    if(last){
+      const date=new Date(last.date+'T12:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
+      info.push('Last log · '+date+' · '+last.sets+(last.sets===1?' working set':' working sets'));
+    }else if(!me)info.push('Start immediately or tailor new workouts to your routine.');
+    $('hp-info').textContent=info.join('  /  ');
+    $('hp-info').hidden=!info.length;
+    $('hp-guest').hidden=!!me;
+    $('hp-member').hidden=!me;
+    $('hp-backup').hidden=!last;
+    $('hp-summary').textContent=prefs?settings.describe(prefs):skipped?'Set your workout preferences whenever you like.':'Choose your goal, experience, time, equipment and training days.';
+    $('hp-setup').textContent=prefs?'Edit preferences':'Set up training';
+    $('hp-skip').hidden=!!prefs||skipped;
+    $('hp-create').hidden=!prefs;
+    $('hp-week').hidden=!prefs;
+    $('hp-personal').classList.toggle('hp-compact',skipped&&!prefs);
+  }
+  $('hp-setup').onclick=()=>window.BnbSettings.setup();
+  $('hp-skip').onclick=()=>{
+    window.BnbSettings.skip();
+    paintDashboard(window.BNB_TRAINING?.history()||[]);
+    $('hp-setup').focus({preventScroll:true});
+  };
+  $('hp-create').onclick=()=>$('wf-personal').click();
+  $('hp-week').onclick=()=>$('wf-build').click();
+  $('hp-backup').onclick=()=>{if(!who())$('mls-backup-btn').click()};
+  $('hp-signin').onclick=()=>window.bnbEnterGym('login');
+  document.addEventListener('bnb-training-saved',()=>{
+    paintDashboard(window.BNB_TRAINING?.history()||[]);
+    $('hp-message').textContent='Preferences saved in this browser. Your current programme is unchanged.';
+  });
+  document.addEventListener('bnb-auth-changed',()=>{$('hp-message').textContent=''});
+  document.addEventListener('member-history-ready',()=>paintDashboard(window.BNB_TRAINING?.history()||[]));
   function paintHome(){
     if(!tc)return;
     const d=today();
@@ -101,14 +176,26 @@
     $('club-access').textContent=who()?'Welcome, '+(who().fullName||'Member').split(' ')[0]:'Free workout log';
     $('wf-date').textContent=names[d]+' / Today’s workout';
     $('wf-title').textContent=homeTitle(d);$('wf-dose').textContent=homeDose(d);
-    $('wf-start').textContent=lifts(d).length?'▶ Start workout':'▶ Start recovery';
-    $('wf-note').textContent=who()?'Your programme · '+names[d]:'No account needed. Guest workouts stay in this browser.';
+    const active=tc.resumeDay();
+    if(active){
+      $('wf-date').textContent=names[active]+' / In progress';
+      $('wf-title').textContent=tc.isFreeformDay(active)?'Freeform workout':homeTitle(active);
+      $('wf-dose').textContent='Your logged sets are saved on this device';
+    }
+    $('wf-browse').textContent=active?'Preview today':'Preview workout';
+    $('wf-start').textContent=active?'▶ Resume '+names[active]:lifts(d).length?'▶ Start workout':'▶ Start recovery';
+    $('wf-note').textContent=who()?'Your programme · '+names[active||d]:'No account needed. Guest workouts stay in this browser.';
     preview(d);
+    all('.pe-days button').forEach(b=>b.setAttribute('aria-current',b.dataset.day===d?'date':'false'));
   }
   window.bnbHomeDay=paintHome;
+  new MutationObserver(()=>{
+    if($('site-home').classList.contains('active')){paintHome();scheduleStats()}
+  }).observe($('site-home'),{attributes:true,attributeFilter:['class']});
   function show(title,html){
     $('wf-heading').textContent=title;body.innerHTML=html;
     if(!modal.open)modal.showModal();modal.scrollTop=0;
+    $('wf-heading').focus({preventScroll:true});
   }
   function begin(d,custom){
     if(!custom&&!lifts(d).length){
@@ -128,11 +215,19 @@
     }
     window.BNB_RECOVERY.open({modal,body,show,begin,today,homeTitle,esc});
   });
-  $('wf-start').onclick=()=>begin(today());
+  $('wf-start').onclick=()=>{
+    const day=tc.resumeDay();
+    if(!day)return begin(today());
+    tc.resumeHomeDay(day);
+    go('session');
+    requestAnimationFrame(()=>window.bnbViews?.resume());
+  };
   $('wf-build').onclick=()=>window.BNB_WEEK.open({show,body,modal,begin,today,esc});
-  $('wf-browse').onclick=()=>{
+  $('wf-heading').tabIndex=-1;
+  $('wf-browse').onclick=()=>showPlan(today());
+  function chooseDay(){
     show('Choose a workout',tc.DAY_ORDER.map(d=>'<button class="wf-option" data-pick="'+d+'"><b>'+names[d]+' · '+esc(homeTitle(d))+'</b><small>'+esc(homeDose(d))+'</small></button>').join(''));
-    all('[data-pick]',body).forEach(el=>el.onclick=()=>begin(el.dataset.pick));
+    all('[data-pick]',body).forEach(el=>el.onclick=()=>showPlan(el.dataset.pick));
   };
   for(const kind of ['trainer','gym']){
     $('wf-'+kind).onclick=()=>window.BNB_DIRECTORY.open(kind,{show,modal,body,who});
@@ -145,24 +240,25 @@
       ${[['db','Dumbbells'],['bench','Bench'],['bb','Barbell'],['cable','Machines'],['bar','Pull-up bar']].map(([k,l])=>'<label><input type="checkbox" name="equipment" value="'+k+'"> '+l+'</label>').join('')}</fieldset>
       <button class="pe-primary">Preview session</button></form><div id="wf-result" aria-live="polite"></div>`);
     window.BnbSettings?.fill($('wf-choices'));
-    $('wf-choices').onsubmit=async e=>{
+    const controls=window.BnbFeedback.builder($('wf-choices'),modal,$('wf-result'));
+    $('wf-choices').onsubmit=e=>{
       e.preventDefault();const form=e.currentTarget, data=new FormData(form),result=$('wf-result');
-      result.textContent='Building your workout…';
-      try{
-        await bnbLoadModule('programGenerator');
+      controls.run('Building your workout…',()=>{
         const plan=window.bnbBuildProgram({equipment:data.getAll('equipment'),goal:data.get('goal'),minutes:+data.get('minutes'),days:'3',method:'manual',shuffle:0,progress:'auto',pairing:'template',warmup:false,hold:false,recovery:false});
         const blocks=plan.data.mon;
+        if(!blocks?.some(b=>b.exercises?.length))throw Error('No exercises match these settings. Adjust the equipment or time and try again.');
         result.innerHTML=blocks.map(b=>'<h3>'+esc(b.name)+'</h3>'+b.exercises.map(x=>'<p>'+esc(x.name)+' · '+esc(x.sets)+' × '+esc(x.reps)+'</p>').join('')).join('')+'<button class="pe-primary">Start this workout</button>';
         result.querySelector('button').onclick=()=>begin(today(),blocks);
-        form.oninput=()=>result.replaceChildren();result.scrollIntoView({block:'nearest'});
-      }catch{result.textContent='Could not load the workout builder. Try reconnecting or browse your week.'}
+        result.dataset.feedback='ready';
+        result.scrollIntoView({block:'nearest'});
+      });
     };
   };
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)paintHome()});
 
   if(tc){
     tc.DAY_ORDER.forEach(day=>{
-      const b=document.createElement('button');b.textContent=day.toUpperCase();b.dataset.day=day;b.onclick=()=>preview(day);document.querySelector('.pe-days').append(b);
+      const b=document.createElement('button');b.textContent=names[day].slice(0,3);b.setAttribute('aria-label',names[day]);b.dataset.day=day;b.onclick=()=>preview(day);document.querySelector('.pe-days').append(b);
     });
     paintHome();
   }
@@ -200,7 +296,7 @@
     const last=s.weights.at(-1),before=s.weights.at(-2);
     const change=before?Math.round((last[1]-before[1])*100)/100:0;
     panel.innerHTML=`<div class="pe-actions"><button data-jump="mls-graph-section">Strength &amp; bests ↓</button>
-      <button data-jump="mls-history-section">Workout history ↓</button><button data-jump="pr-body">Measurements ↓</button></div>
+      <button data-jump="mls-history-section">Workout history ↓</button></div>
       <div class="pe-actions"><button data-pe="feed">Community</button><button data-recovery>Recovery &amp; wellness</button><span>${esc(window.BNB_RECOVERY.badge())}</span></div>
       <div class="pr-split"><article><div class="pe-kicker">Consistency · 4 weeks</div>
       <h3>${s.daily.size} active days</h3>
@@ -212,6 +308,7 @@
       <p>${before?(change>0?'+':'')+change+' kg since '+esc(before[0])+' · ':''}Uses the bodyweight field in your workout log.</p>
       ${me?'<div class="pe-actions"><button data-pe="weight">Weigh-ins &amp; tape measurements</button><button data-pe="photos">Photos</button><button data-pe="track">Progression</button></div>':'<p>Guest logs stay in this browser. Sign in for tape measurements and photos.</p><div class="pe-actions"><button data-pe="weight">Sign in</button></div>'}</article>`;
     box.querySelector('.pe-metrics').nextElementSibling.after(panel);
+    box.querySelector('[data-panel=body]').append(panel.querySelector('#pr-body'));
     all('[data-jump]',panel).forEach(b=>b.onclick=()=>$(b.dataset.jump).scrollIntoView({block:'start'}));
     const days=all('[data-date]:enabled',panel);
     days.forEach(b=>b.onclick=()=>{
@@ -228,10 +325,60 @@
     });
     (units.find(b=>b.dataset.unit===unit)||units[0]).onclick();
   }
+  function dashboard(box,data,previous){
+    const tabs=box.querySelector('.pa-tabs');
+    const num=n=>n.toLocaleString(undefined,{maximumFractionDigits:2});
+    const label=d=>new Date(d+'T12:00:00').toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
+    const range=box.querySelector('#pa-range'),lift=box.querySelector('#pa-lift'),metric=box.querySelector('#pa-metric');
+    const sections=all('[data-panel]',box);
+    function activate(key){
+      sections.forEach(p=>p.hidden=p.dataset.panel!==key);
+      all('button',tabs).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===key)));
+    }
+    all('button',tabs).forEach(b=>b.onclick=()=>activate(b.dataset.view));
+    activate(previous.view||'week');
+    const exercises=data.exercises;
+    exercises.forEach(x=>lift.add(new Option(x.name,x.name)));
+    if(exercises.some(x=>x.name===previous.lift))lift.value=previous.lift;
+    if(previous.range)range.value=previous.range;
+    if(previous.metric)metric.value=previous.metric;
+    lift.disabled=metric.disabled=!exercises.length;
+    function draw(){
+      const n=Number(range.value),a=data.period(n),b=data.period(n,n);
+      $('pa-dates').textContent=label(a.from)+' – '+label(a.to)+' compared with '+label(b.from)+' – '+label(b.to);
+      $('pa-comparison').innerHTML=[['days','Active days'],['sets','Working sets'],['volume','Volume · kg']].map(([k,title])=>{
+        const diff=Math.round((a[k]-b[k])*100)/100;
+        return '<div>'+title+'<strong>'+num(a[k])+'</strong><small>'+(diff>0?'+':'')+num(diff)+' · previously '+num(b[k])+'</small></div>';
+      }).join('');
+      const x=exercises[lift.selectedIndex],field=metric.value;
+      const points=(x?.points||[]).filter(p=>p.date>=a.from&&p[field]>0);
+      const chart=$('pa-chart');
+      if(!points.length){
+        chart.textContent=!x?'Log a working set to see your exercise history.':field==='kg'?'No weighted sets with reps in this period. Try Working sets or a longer period.':'No working sets in this period. Try a longer period.';
+        return;
+      }
+      const peak=Math.max(...points.map(p=>p[field]));
+      chart.innerHTML=points.slice().reverse().map(p=>'<div><time datetime="'+p.date+'">'+esc(label(p.date))+'</time><span aria-hidden="true"><i style="width:'+100*p[field]/peak+'%"></i></span><b>'+num(p[field])+(field==='kg'?' kg × '+num(p.reps):' sets')+'</b></div>').join('');
+      chart.scrollTop=0;
+    }
+    range.onchange=lift.onchange=metric.onchange=draw;draw();
+    const row=(name,p)=>'<div><span>'+esc(name)+'<small>'+esc(label(p.date))+'</small></span><b>'+num(p.kg)+' kg × '+num(p.reps)+(p.gain?'<small>+'+num(p.gain)+' kg</small>':'')+'</b></div>';
+    $('pa-bests').innerHTML=exercises.filter(x=>x.best).map(x=>row(x.name,x.best)).join('')||'Log a weight and reps to establish your first best.';
+    $('pa-records').innerHTML=data.records.slice(0,12).map(p=>row(p.name,p)).join('')||'Beat your previous heaviest load on another day to see an improvement.';
+  }
+  // Coalesce synchronous updates from navigation, login and logger rendering.
+  let pendingStats=false;
+  function scheduleStats(){
+    if(pendingStats)return;
+    pendingStats=true;
+    queueMicrotask(()=>{if(pendingStats)stats()});
+  }
   function stats(){
+    pendingStats=false;
     const t=window.BNB_TRAINING, box=$('pe-review'), week=$('pe-week');
     if(!t||!window.BNB_PERFORMANCE)return;
-    const me=who(),s=window.BNB_PERFORMANCE.analyse(t.history()||[],t.plannedDays(),n=>window.BNB_MORE?.musclesOf(n)||['Other']);
+    const history=t.history()||[],me=who(),s=window.BNB_PERFORMANCE.analyse(history,t.plannedDays(),n=>window.BNB_MORE?.musclesOf(n)||['Other']);
+    paintDashboard(history);
     const ring=$('club-ring');
     ring.style.setProperty('--done',Math.min(100,s.matched/Math.max(1,s.planned)*100)+'%');
     ring.textContent=s.matched;
@@ -242,14 +389,31 @@
     const max=Math.max(1,...s.groups.flatMap(x=>x[1]));
     const activeDay=box.querySelector('[data-date][aria-pressed=true]')?.dataset.date;
     const activeUnit=box.querySelector('[data-unit][aria-pressed=true]')?.dataset.unit;
-    const selected=box.querySelector('select')?.value, expanded=box.querySelector('details')?.open;
-    box.innerHTML='<div class="pe-actions"><h2 style="margin-right:auto">My progress</h2><button data-pe="session">Train now →</button></div><div class="pe-kicker">This week</div>'+metrics+
+    const previous={view:box.querySelector('[data-view][aria-pressed=true]')?.dataset.view,range:$('pa-range')?.value,lift:$('pa-lift')?.value,metric:$('pa-metric')?.value};
+    const selected=box.querySelector('details select')?.value, expanded=box.querySelector('details')?.open;
+    box.innerHTML='<div class="pe-actions"><h2 style="margin-right:auto">My progress</h2><button data-pe="session">Train now →</button></div>'+
+      '<div class="pa-tabs" role="group" aria-label="Progress view"><button data-view="week">Week</button><button data-view="trend">Trends</button><button data-view="best">Records</button><button data-view="body">Body</button></div><section data-panel="week"><div class="pe-kicker">This week</div>'+metrics+
       '<p>Planned days count logs on scheduled weekdays. Volume uses weight × reps, excluding warm-ups.</p>'+
       (s.groups.length?'<h3>Working sets by muscle</h3><p>Four weeks starting on the dates below. A compound lift can count for several muscles.</p><table><thead><tr><th>Week of</th>'+[0,7,14,21].map(i=>'<th>'+s.dates[i].slice(5)+'</th>').join('')+'</tr></thead><tbody>'+s.groups.map(([g,v])=>'<tr><th>'+esc(g)+'</th>'+v.map(n=>'<td style="background:rgba(211,161,27,'+(.04+.48*n/max)+')">'+n+'</td>').join('')+'</tr>').join('')+'</tbody></table>':'<p>Log a working set to start your four-week chart.</p>')+
-      '<h3>New weight records</h3>'+(s.records.slice(0,6).map(r=>'<p>'+esc(r.date)+' · '+esc(r.name)+' <b>'+r.kg+' kg</b></p>').join('')||'<p>Beat a previous weight to see a record here.</p>')+
-      '<details><summary>Plan a deload</summary><p>Preview a lighter week. This does not change your programme.</p><label>Reduce planned sets by <select><option>20</option><option>30</option><option>40</option><option>50</option></select> %</label><div class="pe-deload"></div></details>';
-    const sel=box.querySelector('select');
+      '<details><summary>Plan a deload</summary><p>Preview a lighter week. This does not change your programme.</p><label>Reduce planned sets by <select><option>20</option><option>30</option><option>40</option><option>50</option></select> %</label><div class="pe-deload"></div></details></section>';
+    box.querySelector('[data-panel=week]').insertAdjacentHTML('afterend',`
+      <section data-panel="trend" hidden>
+        <label>Compare periods<select id="pa-range"><option value="7">Last 7 days</option><option value="28" selected>Last 28 days</option><option value="84">Last 84 days</option></select></label>
+        <p id="pa-dates"></p><div id="pa-comparison" aria-live="polite"></div>
+        <p>Each active day counts once. Volume uses kg × reps. Warm-ups are excluded.</p>
+        <h3>Exercise history</h3>
+        <div class="pa-filter"><label>Exercise<select id="pa-lift"></select></label><label>Measure<select id="pa-metric"><option value="kg">Heaviest load</option><option value="sets">Working sets</option></select></label></div>
+        <p>Latest training day first. The longest bar marks the highest value in the selected period.</p>
+        <div id="pa-chart" role="region" aria-label="Daily exercise results" aria-live="polite" tabindex="0"></div>
+      </section>
+      <section data-panel="best" hidden>
+        <h3>Recent weight records</h3><p>Up to 12 improvements over earlier training days. Only completed working sets with a positive weight and reps qualify.</p>
+        <div class="pa-list" id="pa-records"></div><h3>Best loads in saved history</h3><div class="pa-list" id="pa-bests"></div>
+      </section>
+      <section class="pr-panel" data-panel="body" hidden></section>`);
+    const sel=box.querySelector('details select');
     progress(box,s,me,activeDay,activeUnit);
+    dashboard(box,s.trends,previous);
     if(selected)sel.value=selected;
     if(expanded)box.querySelector('details').open=true;
     sel.onchange=()=>{box.querySelector('.pe-deload').innerHTML=tc.DAY_ORDER.map(d=>{
@@ -258,8 +422,8 @@
       return sum?'<p>'+d.toUpperCase()+' · '+sum+' → '+nums.reduce((a,n)=>a+Math.max(1,Math.round(n*(1-Number(sel.value)/100))),0)+' sets</p>':'';
     }).join('')};sel.onchange();
   }
-  window.bnbRefreshPerformance=stats;
-  document.addEventListener('bnb-auth-changed',()=>{syncDock();stats();paintHome();if(modal.open)modal.close()});
+  window.bnbRefreshPerformance=scheduleStats;
+  document.addEventListener('bnb-auth-changed',()=>{syncDock();scheduleStats();paintHome();if(menu.open)menu.close();if(modal.open)modal.close()});
   window.addEventListener('pageshow',syncDock);
   syncDock();stats();
   const log=$('mls-blocks'),floor=$('pe-floor');

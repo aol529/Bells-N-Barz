@@ -560,3 +560,83 @@ html.ps-contrast :focus-visible,#ps-settings :focus-visible{outline:3px solid va
  #site-home .pe-hero .pe-actions{grid-template-columns:1fr}
  #site-home .wf-shortcuts span{font-size:16px}
 }
+
+/* Today, week preview and shared training navigation */
+#site-home .week-panel{padding-top:20px}
+.week-head,#site-home #pe-plan{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#site-home .week-head h2{font-size:clamp(24px,3vw,36px);margin:0}
+#site-home .week-progress{gap:10px;background:transparent;text-align:left;border:0;padding:4px;color:var(--accent)}
+#site-home .week-progress #club-ring{position:static}
+.week-progress small{display:block;color:var(--muted);font:400 13px/1.4 var(--pe-body)}
+#site-home .week-panel .pe-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:14px 0 8px}
+#site-home .week-panel .pe-days button{padding:6px 0!important;min-width:0;border-radius:9px}
+#site-home .pe-days [aria-current=date]{text-decoration:underline;text-underline-offset:5px}
+#site-home #pe-plan{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--surface);overflow-wrap:anywhere}
+#pe-plan b{font:500 21px/1.25 var(--pe-display)}
+#site-home #pe-plan small{margin-top:6px;color:var(--muted);font:14px/1.4 var(--pe-body)}
+#site-home #pe-plan button{padding:8px 12px;color:var(--accent)}
+#site-home #wf-title{overflow-wrap:anywhere;font-size:clamp(36px,6vw,84px);max-width:19ch}
+#site-home .wf-shortcuts button{border-top:1px solid var(--line);border-radius:12px}
+#quick-menu{box-sizing:border-box;width:min(94vw,520px);max-height:85dvh;overflow:auto;overscroll-behavior:contain;background:var(--surface);color:var(--text);padding:20px;border:1px solid var(--line);border-radius:18px;font:16px var(--pe-body)}
+#quick-menu::backdrop{background:#000a}
+#quick-menu h2{font:600 32px var(--pe-display);margin:0}
+#quick-menu h3{font:600 15px var(--pe-body);color:var(--accent);margin:20px 0 8px}
+.quick-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#quick-menu button{background:var(--surface-2);color:var(--text);font:500 15px/1.3 var(--pe-body);border:1px solid var(--line);min-height:48px;border-radius:10px;padding:10px;cursor:pointer;overflow-wrap:anywhere}
+#quick-menu button:hover{border-color:var(--accent)}
+#quick-menu .wf-close{float:right;width:48px;font-size:22px}
+#site-home button:focus-visible,#quick-menu button:focus-visible,#pe-dock button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#pe-dock button{font-size:12px;min-height:50px}
+@media(max-width:650px){
+ #site-home .week-panel{padding-top:12px}
+ #site-home .week-panel .pe-days{gap:3px;margin-top:8px}
+ #site-home #pe-plan{padding:10px}
+ #site-home #pe-plan b{font-size:18px}
+ #site-home .week-progress{font-size:14px}
+ #quick-menu{margin:auto auto 0;width:100%;max-width:100%;border-radius:18px 18px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom))}
+}
+
+/* Logger: reuse the same set inputs in every view. */
+.focus-adjust,.focus-actions [hidden]{display:none!important}
+.focus-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#wv-auto-label{display:flex;align-items:center;gap:8px;min-height:46px;font:500 15px var(--pe-body);cursor:pointer}
+#wv-auto{width:22px;height:22px;accent-color:var(--accent)}
+#wv-bar #wv-summary{margin-left:auto}
+#wv-bar #wv-undo{color:var(--accent);overflow-wrap:anywhere;max-width:100%}
+#wv-status{overflow-wrap:anywhere;line-height:1.55}
+#wv-recovery{scroll-margin-top:100px;overflow-wrap:anywhere}
+#wv-totals{display:block;color:var(--accent);margin:12px 0}
+#wv-breakdown p{margin:0;padding:12px 0;border-top:1px solid var(--line);font:14px/1.6 var(--pe-mono);color:var(--muted)}
+#wv-breakdown b{display:block;color:var(--text);font:600 16px/1.5 var(--pe-body)}
+[data-workout-view=guided] #mls-blocks .ls-sets{grid-template-columns:minmax(0,1fr);gap:10px;max-width:720px;margin-inline:auto}
+[data-workout-view=guided] #mls-blocks .ls-set{flex-wrap:wrap;gap:6px;min-width:0;padding:9px;border-radius:12px;scroll-margin-block:110px 210px}
+[data-workout-view=guided] #mls-blocks .ls-set.focus-next{border-color:var(--accent);box-shadow:inset 3px 0 var(--accent)}
+[data-workout-view=guided] #mls-blocks .ls-set input[type=text]{font:600 18px var(--pe-mono);min-height:46px;min-width:48px;flex:1 1 54px;background:var(--surface);border:1px solid var(--line);border-radius:8px}
+[data-workout-view=guided] #mls-blocks .ls-set input[type=checkbox]{width:32px;height:32px}
+[data-workout-view=guided] #mls-blocks .ls-set :is(.wm-type,.wm-rir,.cs-freeform-remove-set){min-height:40px;min-width:32px;font-size:13px}
+[data-workout-view=guided] #mls-blocks .focus-next .focus-adjust{display:grid!important;flex:1 0 100%;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:4px}
+.focus-adjust button{font:600 14px/1.25 var(--pe-body);background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:9px;min-height:48px;padding:6px 2px;cursor:pointer}
+.focus-adjust .focus-complete{grid-column:1/-1;background:var(--accent);color:var(--on-accent);font-size:17px}
+#mls-blocks .ls-set :focus-visible,#wv-bar :focus-visible,.rest-bar button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.rest-bar.show{border-radius:14px;box-sizing:border-box}
+.rest-bar.show .rest-btns button{min-height:44px;min-width:44px;font-size:14px}
+.rest-bar.show .rest-time{font-size:28px}
+@media(max-width:520px){
+ .rest-bar.show{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;padding:6px 10px 10px}
+ .rest-bar.show .rest-btns{grid-column:1/-1}
+ .rest-bar.show .rest-btns button{flex:1;padding-inline:3px}
+ .rest-bar.show .rest-label{font-size:14px}
+ .rest-bar.show .rest-time{line-height:1.2}
+ body.pe-docked.rest-showing{padding-bottom:calc(210px + env(safe-area-inset-bottom))}
+ body.pe-docked.rest-showing.bnb-is-offline{padding-bottom:calc(265px + env(safe-area-inset-bottom))}
+ [data-workout-view=guided] #mls-blocks .focus-next .focus-adjust{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media print{.focus-adjust,.focus-actions,.rest-bar.show{display:none!important}}
+/* Focus bar: never wider than the screen. The grid column can shrink and the controls wrap. */
+#wv-bar{grid-template-columns:minmax(0,1fr)}
+#wv-controls{flex-wrap:wrap;min-width:0}
+#wv-picker{flex:1 1 220px;min-width:0;max-width:100%}
+#wv-controls button{flex:1 0 auto}
+/* Workout preview: the sets and reps sit on the right of each exercise, not glued to its name. */
+#wf-modal .pe-grid article p{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+#wf-modal .pe-grid article p small{flex:none;color:var(--muted,#a3a3a3);font-variant-numeric:tabular-nums}

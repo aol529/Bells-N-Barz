@@ -103,7 +103,7 @@ document.querySelectorAll('table').forEach(t => {
     // and a fresh load starts on the cards anyway).
     if (key === 'shop' && typeof window.bnbShopShowCards === 'function') window.bnbShopShowCards();
     nav.classList.remove('open');
-    window.scrollTo({top:0, behavior:'smooth'});
+    window.scrollTo({top:0, behavior:window.BnbFeedback.motion()?'smooth':'instant'});
   }
   window.switchSite = switchSite;
   { const first = document.querySelector('.site-page.active'); document.documentElement.dataset.scene = first ? first.id.replace('site-', '') : 'home'; }
@@ -208,7 +208,7 @@ if (auditFooterLink){
     const design = document.getElementById('appendix-audit-design');
     if (coverage) coverage.style.display = '';
     if (design) design.style.display = '';
-    if (coverage) { try { coverage.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch(e){} }
+    if (coverage) { try { coverage.scrollIntoView({ behavior:window.BnbFeedback.motion()?'smooth':'instant', block: 'start' }); } catch(e){} }
   });
 }
 
@@ -454,7 +454,7 @@ function switchTab(rawTab, scrollTop){
   if (tab === 'coach' && typeof window.coachOnTabShown === 'function') window.coachOnTabShown();
   const glanceInlineSearch = document.getElementById('glance-inline-search');
   if (glanceInlineSearch) glanceInlineSearch.classList.toggle('show', tab === 'glance');
-  if (scrollTop !== false) window.scrollTo({top: 0, behavior:'smooth'});
+  if (scrollTop !== false) window.scrollTo({top: 0, behavior:window.BnbFeedback.motion()?'smooth':'instant'});
   // Landing via the generic 'member'/'admin' pill (mobile tile screen, no
   // section pre-selected) writes '#member'/'#admin' instead of the resolved
   // sub-tab — a refresh must restore the tile screen, not jump straight
@@ -1702,7 +1702,7 @@ function jumpToResult(match, q){
   switchTab(match.tab, false);
   searchResultsEl.classList.remove('show');
   requestAnimationFrame(() => {
-    match.el.scrollIntoView({behavior:'smooth', block:'center'});
+    match.el.scrollIntoView({behavior:window.BnbFeedback.motion()?'smooth':'instant', block:'center'});
     match.el.classList.add('search-jump-flash');
     setTimeout(() => match.el.classList.add('fade'), 50);
     setTimeout(() => match.el.classList.remove('search-jump-flash','fade'), 1700);
@@ -1715,7 +1715,7 @@ backPill.addEventListener('click', () => {
   if (!previousLocation) return;
   const target = previousLocation;
   switchTab(target.tab, false);
-  requestAnimationFrame(() => window.scrollTo({top: target.scrollY, behavior:'smooth'}));
+  requestAnimationFrame(() => window.scrollTo({top: target.scrollY, behavior:window.BnbFeedback.motion()?'smooth':'instant'}));
   hideBackPill();
 });
 
@@ -2017,7 +2017,7 @@ createIntervalTimer(
       customTimer.updateTotalLabel();
       customTimer.reset();
       const customCardEl = document.getElementById('custom-card');
-      customCardEl.scrollIntoView({behavior:'smooth', block:'center'});
+      customCardEl.scrollIntoView({behavior:window.BnbFeedback.motion()?'smooth':'instant', block:'center'});
       customCardEl.classList.add('format-load-flash');
       setTimeout(() => customCardEl.classList.add('fade'), 50);
       setTimeout(() => customCardEl.classList.remove('format-load-flash','fade'), 1500);
@@ -2090,7 +2090,7 @@ createIntervalTimer(
     } else {
       switchTab(link);
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior:window.BnbFeedback.motion()?'smooth':'instant' });
   }
 
   let popup = null, popupTimer = null;
@@ -2730,7 +2730,7 @@ function showToolsCards(){
 }
 window.bnbShowToolsPage = showToolsPage;
 document.querySelectorAll('#tools-page-tabs [data-tools-page]').forEach(b => {
-  b.addEventListener('click', () => { showToolsPage(b.getAttribute('data-tools-page')); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+  b.addEventListener('click', () => { showToolsPage(b.getAttribute('data-tools-page')); window.scrollTo({ top: 0, behavior:window.BnbFeedback.motion()?'smooth':'instant' }); });
 });
 const toolsBackBtn = document.getElementById('tools-back-btn');
 if (toolsBackBtn) toolsBackBtn.addEventListener('click', showToolsCards);
@@ -2749,7 +2749,7 @@ document.querySelectorAll('[data-home-gym]').forEach(card => {
       return;
     }
     switchTab(tab);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior:window.BnbFeedback.motion()?'smooth':'instant' });
   });
 });
 
@@ -2781,7 +2781,7 @@ if (homeStartBtnEl) homeStartBtnEl.addEventListener('click', () => {
   }
   switchSite('gym');
   switchTab('member');
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  window.scrollTo({ top: 0, behavior:window.BnbFeedback.motion()?'smooth':'instant' });
 });
 refreshHomeStart();
 
@@ -2881,7 +2881,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const tools = document.getElementById('member-preview-tools');
   if (signup) signup.addEventListener('click', () => enter('signup'));
   if (login) login.addEventListener('click', () => enter('login'));
-  if (tools) tools.addEventListener('click', () => { switchTab('tools'); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+  if (tools) tools.addEventListener('click', () => { switchTab('tools'); window.scrollTo({ top: 0, behavior:window.BnbFeedback.motion()?'smooth':'instant' }); });
 })();
 
 /* ---------------- SCHEDULED RELOAD ----------------

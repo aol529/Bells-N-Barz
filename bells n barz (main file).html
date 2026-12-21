@@ -144,34 +144,66 @@
 
 <section class="site-page active" id="site-home">
 <div class="pe-wrap club-bar"><span id="club-access">Free workout log</span><button id="pe-login">Member sign in ↗</button><button id="release-profile" hidden>My profile →</button></div>
+<p id="workout-legacy" class="pe-wrap" role="status" hidden>An older unsynced draft has no account ID. It remains in this browser and has not been uploaded. Keep this site’s data until you recover it from the previous version.</p>
+<details class="pe-wrap workout-sync">
+ <summary><span>Workout sync</span> <span role="status" data-workout-state></span></summary>
+ <p>Pending items include the live log and individual workout history changes. Keep this browser’s data until uploads finish. Guest backups can be restored here. Member exports are read-only copies.</p>
+ <div class="pe-actions"><button data-workout-retry hidden>Retry save</button><button data-workout-export>Download workout data</button><button data-workout-restore hidden>Restore guest backup</button><button id="workout-prepare">Prepare offline files</button></div>
+ <p id="workout-ready" role="status"></p>
+</details>
+<div class="training-home">
 <div class="pe-hero">
  <div class="pe-wrap">
   <div class="pe-kicker" id="wf-date">Today’s workout</div>
   <h1 id="wf-title">Train today</h1>
   <p id="wf-dose"></p>
-  <div class="pe-actions"><button class="pe-primary" id="wf-start">▶ Start workout</button><button id="wf-browse">Browse workouts</button></div>
+  <div class="pe-actions"><button class="pe-primary" id="wf-start">▶ Start workout</button><button id="wf-browse">Preview workout</button></div>
   <small id="wf-note">No account needed. Guest workouts stay in this browser.</small>
  </div>
 </div>
+<div class="pe-wrap pe-body week-panel">
+ <div class="week-head"><h2>Your week</h2>
+ <button class="week-progress" data-pe="review"><i class="club-ring" id="club-ring" aria-hidden="true"></i><span>My progress<small id="wf-week">History &amp; records</small></span></button></div>
+ <div class="pe-days" role="group" aria-label="Preview a training day"></div>
+ <div id="pe-plan" aria-live="polite"></div>
+</div>
 <nav class="pe-wrap wf-shortcuts" aria-label="Training shortcuts">
- <button data-pe="review"><i class="club-ring" id="club-ring" aria-hidden="true"></i><span>My progress</span><small id="wf-week">History &amp; records</small></button>
- <button id="wf-trainer"><span>Find a trainer</span><small>Coaching &amp; bookings</small></button>
- <button id="wf-gym"><span>Find a gym</span><small>Hours, location &amp; membership</small></button>
- <button data-recovery><span>Recovery</span><small>Check-in &amp; routines</small></button>
+ <button data-recovery><svg class="shortcut-mark" aria-hidden="true" focusable="false" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4 M4 8a5 5 0 0 1 8-3 5 5 0 0 1 8 3 M5 16l7 6 7-6"/></svg><span>Recovery</span><small>Check in &amp; reset</small></button>
+ <button data-training-tools id="quick-tools"><svg class="shortcut-mark" aria-hidden="true" focusable="false" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6a8 8 0 1 0 .01 0 M10 2h4 M12 2v4 M18 8l2-2 M12 14l3-4"/></svg><span>Training tools</span><small>Timers &amp; calculators</small></button>
+ <button data-open-exercises><svg class="shortcut-mark" aria-hidden="true" focusable="false" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8v8 M6 5v14 M9 8v8 M9 12h6 M15 8v8 M18 5v14 M21 8v8"/></svg><span>Exercises</span><small>Browse the library</small></button>
+ <button id="open-more"><svg class="shortcut-mark" aria-hidden="true" focusable="false" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z"/></svg><span>More</span><small>Planning, gym &amp; account</small></button>
 </nav>
-<nav class="pe-wrap wf-links" aria-label="Workout tools and account">
- <button data-training-tools>Training tools</button><button data-open-exercises>Exercise library</button><button id="wf-personal">Personalise today</button><button id="wf-build">Programme builder</button>
- <button data-site-jump="shop">Shop</button><button data-pe="feed">Community</button><button data-settings>Settings</button>
-</nav>
+</div>
+<section id="home-personal" class="pe-wrap" aria-labelledby="hp-title" hidden>
+ <div>
+  <div class="pe-kicker" id="hp-label"></div>
+  <h2 id="hp-title"></h2><p id="hp-info"></p>
+  <div id="hp-guest" class="pe-actions"><button id="hp-backup">Back up my log</button><button id="hp-signin">Member sign in</button></div>
+  <div id="hp-member" class="pe-actions" hidden><button data-pe="member">My membership</button><button data-pe="schedule">Bookings</button></div>
+ </div>
+ <div id="hp-personal">
+  <h3>Training preferences</h3><p id="hp-summary"></p>
+  <div class="pe-actions"><button id="hp-setup">Set up training</button><button id="hp-skip">Skip setup</button>
+  <button id="hp-create" hidden>Personalise today</button><button id="hp-week" hidden>Build a week</button></div>
+  <div id="hp-message" role="status"></div>
+ </div>
+</section>
+<dialog id="quick-menu" aria-labelledby="quick-title">
+ <form method="dialog"><button aria-label="Close menu" class="wf-close">×</button></form>
+ <h2 id="quick-title">More</h2>
+ <h3>Plan your training</h3>
+ <div class="quick-grid"><button id="wf-personal">Personalise today</button><button id="wf-build">Programme builder</button><button data-pe="nutrition">Nutrition</button><button data-recovery>Recovery</button></div>
+ <h3>Explore the gym</h3>
+ <div class="quick-grid"><button id="wf-trainer">Find a trainer</button><button id="wf-gym">Find a gym</button><button data-site-jump="shop">Shop</button><button data-pe="feed">Community</button></div>
+ <h3>Account</h3>
+ <div class="quick-grid"><button id="quick-account">Member sign in</button><button data-settings>Settings</button></div>
+</dialog>
 <dialog id="wf-modal" aria-labelledby="wf-heading">
  <form method="dialog"><button aria-label="Close" class="wf-close">×</button></form>
  <h2 id="wf-heading"></h2><div id="wf-content"></div>
 </dialog>
 <div class="pe-wrap pe-body">
- <section><div class="pe-kicker">01 / The method</div><h2>Your training week</h2>
- <p>Prepare for each lift, train in blocks and use your last session to plan the next. Pick a day to see the programme.</p>
- <div class="pe-days" role="group" aria-label="Training day"></div>
- <div id="pe-plan" aria-live="polite"></div>
+ <section><div class="pe-kicker">01 / The method</div>
  <details class="pe-method"><summary>How a session works</summary><div class="pe-grid">
  <article><b>Raise</b><p>Start with the rower, bike or skipping rope.</p></article><article><b>Activate</b><p>Switch on the muscles you will use in the first block.</p></article><article><b>Mobilise</b><p>Move through the range needed for the session.</p></article><article><b>Potentiate</b><p>Build up to the first working set.</p></article><article><b>Core</b><p>Practise bracing and controlled rotation.</p></article><article><b>Resistance</b><p>Log each set, load and rep.</p></article><article><b>Conditioning</b><p>Use the timer for the programmed intervals.</p></article><article><b>Recovery</b><p>Cool down and record how the session felt.</p></article></div></details>
  </section>
@@ -2510,52 +2542,64 @@
 <script>if(/Android/i.test(navigator.userAgent))document.querySelectorAll('.mls-chuma-nudge').forEach(function(e){e.hidden=false});</script>
 <!-- Guests only: their program and a backup file (js/bells-n-barz-training-core.js, GUEST PROGRAM & BACKUP) -->
 <div class="mls-guest-tools" id="mls-guest-tools" style="display:none;">
+  <details class="session-options"><summary>Programme &amp; backups</summary>
   <div class="mls-gt-row"><span>Your program: <b id="mls-guest-program-name">The Belle's n' Barz week</b></span>
     <button type="button" class="btn2" id="mls-guest-program-btn">Change program</button></div>
   <div class="mls-gt-row"><span>Your log lives in this browser. Keep a copy in case it's cleared.</span>
     <span><button type="button" class="btn2" id="mls-backup-btn">Back up my log</button>
     <button type="button" class="btn2" id="mls-restore-btn">Restore from a file</button></span>
     <input type="file" id="mls-restore-file" accept=".json,application/json" hidden></div>
-  <div id="mls-program-picker" hidden></div>
+  <div id="mls-program-picker" hidden></div></details>
 </div>
 <div class="admin-notice" id="mls-guest-move" style="display:none;">You have <strong data-n></strong> saved in this browser from before you signed in. <button type="button" class="btn2 primary" id="mls-guest-move-btn">Add them to my account</button></div>
 <div class="admin-notice" id="mls-signedin-notice" style="display:none;">Signed in as <strong id="mls-signedin-name"></strong> — your sets save automatically as you log them, and are added to your history and progress graph below.</div>
 
 <div class="side-layout stack-nav-below">
-<div class="subtab-bar side-nav" id="mls-day-tabs"></div>
+<div class="subtab-bar side-nav" id="mls-day-tabs" role="group" aria-label="Workout day"></div>
 
 <div class="page-main">
-  <div class="logsheet-meta">
-    <div class="ls-field ls-start"><label>🕒 Started at</label><input type="time" id="mls-start" title="Fills in at your first tick (a Prep drill or a set); change it if you started earlier"></div>
-    <div class="ls-field"><label>Date</label><input type="text" id="mls-date" placeholder="DD/MM/YYYY"></div>
-    <div class="ls-field"><label>Bodyweight</label><input type="text" id="mls-bw" placeholder="kg or BW"></div>
-  </div>
-
+  <div class="workout-sync sync-line"><span role="status" data-workout-state></span><button class="btn2" data-workout-retry hidden>Retry save</button><button class="btn2" data-workout-export>Export</button></div>
   <div id="wv-bar">
-    <div role="group" aria-label="Workout view" class="wv-switch"><button type="button" data-wv="phase" aria-pressed="true">Phases</button><button type="button" data-wv="guided">Guided</button><button type="button" data-wv="full">Full workout</button></div>
+    <div role="group" aria-label="Workout view" class="wv-switch"><button type="button" data-wv="phase" aria-pressed="true">Phases</button><button type="button" data-wv="guided">Focus</button><button type="button" data-wv="full">Overview</button></div>
     <small id="wv-status" role="status"></small><small id="wv-hint" hidden>Tick the drills you do. Use Next to skip alternatives.</small>
     <div id="wv-controls"><select id="wv-picker" aria-label="Jump to a phase or exercise"></select><button type="button" data-wv-prev>← Back</button><button type="button" data-wv-next>Next →</button></div>
+    <div class="focus-actions">
+      <label id="wv-auto-label" hidden><input type="checkbox" id="wv-auto" checked> Auto-advance</label>
+      <span id="wv-confirm" role="status" aria-atomic="true"></span>
+      <button id="wv-undo" type="button" hidden>Undo last set</button>
+      <button id="wv-summary" type="button">Summary</button>
+    </div>
   </div>
+  <details class="session-options" id="session-options">
+    <summary>Session details, rest &amp; sound</summary>
+    <div class="logsheet-meta">
+    <div class="ls-field ls-start"><label for="mls-start">🕒 Started at</label><input type="time" id="mls-start" title="Fills in at your first tick (a Prep drill or a set); change it if you started earlier"></div>
+    <div class="ls-field"><label for="mls-date">Date</label><input type="text" id="mls-date" placeholder="DD/MM/YYYY"></div>
+    <div class="ls-field"><label for="mls-bw">Bodyweight</label><input type="text" id="mls-bw" placeholder="kg or BW"></div>
+  </div>
+<div class="ls-tools" data-ls-tools></div>
+  </details>
+
   <div id="mls-prep"></div>
   <div class="cs-mode-row" id="mls-mode-row">
     <button type="button" class="btn2 small" data-training-tools>Timers &amp; lifting</button><button type="button" class="btn2 small" data-open-exercises>Exercise library</button><span class="cs-mode-label">Log:</span>
     <button class="cs-mode-btn active" id="mls-mode-program" type="button">Day's Program</button>
     <button class="cs-mode-btn" id="mls-mode-freeform" type="button">Freeform</button>
   </div>
-  <div class="ls-tools" data-ls-tools></div>
-
   <div id="pe-floor" hidden><div class="pe-actions"><strong id="pe-count" role="status"></strong><button id="pe-next" type="button">Next set ↓</button><button id="pe-focus" type="button" aria-pressed="false">Focus block</button></div><progress aria-label="Sets completed"></progress></div>
   <div id="mls-blocks"></div>
-  <section id="wv-recovery"><h3>Cool down &amp; review</h3><p>Ease out of the session at your own pace. Check your logged sets, then add any notes before finishing.</p></section>
+  <section id="wv-recovery"><h3>Session summary</h3><strong id="wv-totals"></strong><div id="wv-breakdown"></div><p>Ease out of the session at your own pace. Check your logged sets, then add any notes before finishing.</p></section>
   <div id="wv-bottom"><button type="button" data-wv-prev>← Back</button><button type="button" data-wv-next>Next →</button></div>
 
   <div class="ls-field" style="width:100%;margin-bottom:10px;">
-    <label>Session Notes / RPE</label>
+    <label for="mls-notes">Session Notes / RPE</label>
     <textarea class="ls-notes" id="mls-notes"></textarea>
   </div>
 
   <button class="btn2 primary wp-finish" id="mls-finish" type="button">Finish workout</button>
 
+  <span class="mls-save-status" id="mls-save-status"></span>
+  <details class="session-options" id="session-files"><summary>Export &amp; manage workout</summary>
   <div class="ls-toolbar">
     <span class="cs-save-label">Save as:</span>
     <button class="btn2 primary" id="mls-save-pdf">PDF</button>
@@ -2564,8 +2608,7 @@
     <button class="btn2" id="mls-save-odt">ODT</button>
     <button class="btn2" id="mls-print">Print / Save as PDF (browser)</button>
     <button class="btn2 danger" id="mls-clear">Clear This Day's Live Log</button>
-    <span class="mls-save-status" id="mls-save-status"></span>
-  </div>
+  </div></details>
 </div>
 </div>
 
@@ -3044,7 +3087,7 @@
 
 </main>
 </div>
-<div class="t-toast" id="t-toast"></div>
+<div class="t-toast" id="t-toast" role="status" aria-atomic="true"></div>
 <div class="t-panel-backdrop" id="t-panel-backdrop">
 <div class="t-panel">
 <h2 id="t-panel-title">Add Exercise</h2>

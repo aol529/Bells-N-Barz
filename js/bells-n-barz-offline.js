@@ -30,7 +30,7 @@
       bar = document.createElement('div');
       bar.className = 'bnb-offline-bar';
       bar.setAttribute('role', 'status');
-      bar.textContent = 'Offline — showing what was last loaded on this device. Changes won’t save until the internet is back.';
+      bar.textContent = document.getElementById('tab-session')?'Offline · Check workout sync for pending edits.':'Offline · Showing previously loaded data.';
       document.body.appendChild(bar);
     }
     bar.hidden = navigator.onLine;
@@ -88,7 +88,10 @@
     }
     const boot=await (await checked('js/bells-n-barz-boot.js?v='+BUILD)).text();
     for(const m of boot.matchAll(/file:\s*'(js\/[^']+\.js)'/g))files.add(absolute(m[1]+'?v='+BUILD));
-    const queue=[...files];
+    // Font faces are referenced by the CSS, not by HTML link elements.
+    const styles=await (await checked('css/member.css?v='+BUILD)).text();
+    for(const font of styles.matchAll(/url\((fonts\/[\w-]+\.woff2)\)/g))files.add(absolute('css/'+font[1]));
+    const queue=[...files].filter(url=>!url.startsWith(absolute('css/member.css?')));
     await Promise.all(Array.from({length:4},async()=>{while(queue.length)await checked(queue.shift())}));
     try{localStorage.setItem(marker,BUILD)}catch{}
     return true;
