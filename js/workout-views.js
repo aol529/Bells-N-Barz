@@ -23,7 +23,8 @@
   const bar=$('wv-bar'),log=$('mls-blocks'),prep=$('mls-prep'),tc=window.BNB_TC;
   if(!bar||!tc)return;
   const root=bar.parentElement,controls=$('wv-controls'),picker=$('wv-picker');
-  let mode='phase',key='',anchor='',groups=[],index=0,items=[];
+  const initialMode=()=>window.matchMedia?.('(max-width: 700px)')?.matches?'guided':'phase';
+  let mode=initialMode(),key='',anchor='',groups=[],index=0,items=[];
   const hide=(el,flag)=>el.classList.toggle('wv-hidden',flag);
   const exerciseName=node=>node.querySelector('.cs-freeform-name')?.value.trim()||
     node.querySelector('.ls-ex-name')?.firstChild?.textContent.trim()||'Freeform exercise';
@@ -93,6 +94,8 @@
       row.append(group);
     });
   }
+  $('wv-all').onchange=()=>root.classList.toggle('single-set',!$('wv-all').checked);
+  $('wv-all').checked=initialMode()!=='guided';
   function updateSummary(){
     const lifts=all(log,'.ls-exercise');
     const total=rows(log),done=total.filter(r=>box(r).checked);
@@ -120,6 +123,8 @@
     const current=groups[index]?.[0]?.node;
     const focus=mode==='guided'&&current?.matches('.ls-exercise');
     $('wv-auto-label').hidden=!focus;
+    $('wv-all-label').hidden=!focus||rows(current).length<2;
+    root.classList.toggle('single-set',focus&&!$('wv-all').checked);
     if(!focus)return;
     addControls(current);
     const next=pending(current);
@@ -282,6 +287,6 @@
   const observer=new MutationObserver(()=>refresh());
   observer.observe(prep,{childList:true});observer.observe(log,{childList:true});
   window.bnbViews={reveal,refresh,scroll,resume,manualFocus:()=>mode==='guided'&&!$('wv-auto').checked};
-  document.addEventListener('bnb-auth-changed',()=>{mode='phase';refresh(true)});
+  document.addEventListener('bnb-auth-changed',()=>{mode=initialMode();refresh(true)});
   refresh();
 })();

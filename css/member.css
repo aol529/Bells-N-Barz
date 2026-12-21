@@ -560,8 +560,39 @@ body.bnb-is-offline.rest-showing #t-toast{bottom:160px}
   #site-gym .compact-rows td button{margin:2px 4px 2px 0}
   .outer-header-inner .outer-brand{font-size:0}
 }
+
+@media screen{
+  #site-home .gym-guide{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding-block:16px}
+  #site-home .gym-guide section{margin:0;padding:0}
+  #site-home .gym-guide .pe-method{margin:0;padding:0 14px}
+  #site-home .gym-guide summary{padding-block:14px;line-height:1.3}
+  #site-home .gym-guide details[open]{padding-bottom:14px}
+  #site-home .gym-guide #wf-visit{margin-top:16px}
+  #site-home .training-home .pe-hero{min-height:0;padding-block:32px}
+  #site-home .training-home .wf-shortcuts button{min-height:52px;padding:8px;align-items:center}
+  #site-home .training-home .week-panel{padding-block:10px;gap:8px}
+  #site-home .training-home .wf-shortcuts{margin-block:6px;gap:6px}
+  #history-pages:not([hidden]){display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px;margin-block:8px;font-size:.875rem}
+  #history-pages button{padding-inline:10px;min-height:44px}
+  #history-pages button:disabled{opacity:.45}
+  #tab-session .focus-actions label{min-height:44px;display:inline-flex;align-items:center;gap:5px}
+  #tab-session .single-set[data-workout-view="guided"] .ls-exercise:has(.focus-next) .ls-set:not(.focus-next){display:none!important}
+}
+@media screen and (max-width:999px){
+  #site-home .training-home .pe-hero{padding-block:clamp(44px,13vw,86px) 16px}
+  #site-home .training-home .pe-hero h1{font-size:clamp(1.65rem,7vw,2.5rem);margin-block:6px}
+  #site-home .training-home .pe-hero .pe-actions{margin-top:10px}
+  #site-home .training-home .wf-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #site-home .training-home .wf-shortcuts button{display:flex;gap:6px;justify-content:flex-start;min-width:0}
+  #site-home .training-home .wf-shortcuts small{display:none}
+  #site-home .training-home .wf-shortcuts span{font-size:.875rem;overflow-wrap:anywhere}
+  #site-home .training-home .shortcut-mark{margin:0;width:20px;flex:none}
+}
 /* At a glance: the muscle-group jump links wrap on narrow screens instead of running off the side. */
 @media (max-width:899px){
   .glance-scope #jumpnav{flex-wrap:wrap;overflow-x:visible}
   .glance-scope #jumpnav a{flex:1 1 auto;min-width:0;white-space:normal;text-align:center}
 }
+/* Home: the day card's Preview button keeps its word on one line; the title wraps instead. */
+#site-home #pe-plan button{white-space:nowrap;flex:none}
+#site-home #pe-plan>div{min-width:0}

@@ -202,25 +202,25 @@
  <form method="dialog"><button aria-label="Close" class="wf-close">×</button></form>
  <h2 id="wf-heading"></h2><div id="wf-content"></div>
 </dialog>
-<div class="pe-wrap pe-body">
- <section><div class="pe-kicker">01 / The method</div>
- <details class="pe-method"><summary>How a session works</summary><div class="pe-grid">
+<div class="pe-wrap pe-body gym-guide">
+ <section>
+ <details class="pe-method" name="gym-guide"><summary>How a session works</summary><div class="pe-grid">
  <article><b>Raise</b><p>Start with the rower, bike or skipping rope.</p></article><article><b>Activate</b><p>Switch on the muscles you will use in the first block.</p></article><article><b>Mobilise</b><p>Move through the range needed for the session.</p></article><article><b>Potentiate</b><p>Build up to the first working set.</p></article><article><b>Core</b><p>Practise bracing and controlled rotation.</p></article><article><b>Resistance</b><p>Log each set, load and rep.</p></article><article><b>Conditioning</b><p>Use the timer for the programmed intervals.</p></article><article><b>Recovery</b><p>Cool down and record how the session felt.</p></article></div></details>
  </section>
- <section><div class="pe-kicker">02 / Access</div><h2>Choose how you train</h2>
+ <section><details class="pe-method" name="gym-guide"><summary>Choose how you train</summary>
  <div class="pe-grid">
  <article><b>Free workout log</b><p>Start without an account. Guest records stay in this browser. Export a backup from Workout.</p><button data-pe="session">Start a session →</button></article>
  <article class="pe-accent"><b>Gym membership</b><p id="pe-rates">Creating an account is the first step. The gym activates your membership.</p><p id="home-start-text"></p><button id="home-start-btn">Join the gym →</button></article>
  <article><b>Personal coaching</b><p>Buy one-on-one session credits separately from your gym membership.</p><div id="pe-prices"></div><button data-site-jump="shop" data-shop-filter="package">Session packages →</button></article>
- </div></section>
- <section><div class="pe-kicker">03 / On the floor</div><h2>Inside the gym</h2>
+ </div></details></section>
+ <section><details class="pe-method" name="gym-guide"><summary>Inside the gym</summary>
  <div class="pe-grid"><article><b>Coaching</b><p id="pe-coaches">Work with a trainer on your programme, technique and progression.</p><button data-site-jump="contacts">Contact the team →</button></article>
  <article><b>Member stories</b><p id="pe-stories">Explore training methods and updates from the gym.</p><button data-site-jump="blog">Read the blog →</button></article>
  <article class="pe-gallery"><b>Gallery</b><p>Training sessions and highlights.</p><button data-site-jump="gallery">Explore gallery →</button></article></div>
- </section>
- <section><div class="pe-kicker">04 / Beyond the gym</div><h2>Train anywhere</h2>
- <div class="pe-actions"><a id="home-app-link" href="app.html">Member app ↗</a><a href="chuma.html">Cham-Chuma · offline training ↗</a><button id="home-recipes-link">Recipes</button><button data-site-jump="gym">Training manual</button><button data-site-jump="shop">Shop</button></div></section>
- <section id="wf-visit"><div class="pe-kicker">05 / Visit</div><h2>Find the gym</h2><strong>BE THE 1%.</strong><div class="pe-contact"></div><div class="pe-actions"><button data-site-jump="contacts">Contacts &amp; bookings →</button><a href="privacy.html">Privacy</a><a href="staff.html">Staff portal ↗</a></div></section>
+ </details></section>
+ <section><details class="pe-method" name="gym-guide"><summary>Train anywhere</summary>
+ <div class="pe-actions"><a id="home-app-link" href="app.html">Member app ↗</a><a href="chuma.html">Cham-Chuma · offline training ↗</a><button id="home-recipes-link">Recipes</button><button data-site-jump="gym">Training manual</button><button data-site-jump="shop">Shop</button></div></details></section>
+ <section id="wf-visit"><div class="pe-kicker">Visit</div><h2>Find the gym</h2><strong>BE THE 1%.</strong><div class="pe-contact"></div><div class="pe-actions"><button data-site-jump="contacts">Contacts &amp; bookings →</button><a href="privacy.html">Privacy</a><a href="staff.html">Staff portal ↗</a></div></section>
 </div></section>
 
 <section class="site-page" id="site-blog">
@@ -2564,6 +2564,7 @@
     <small id="wv-status" role="status"></small><small id="wv-hint" hidden>Tick the drills you do. Use Next to skip alternatives.</small>
     <div id="wv-controls"><select id="wv-picker" aria-label="Jump to a phase or exercise"></select><button type="button" data-wv-prev>← Back</button><button type="button" data-wv-next>Next →</button></div>
     <div class="focus-actions">
+      <label id="wv-all-label" hidden><input type="checkbox" id="wv-all"> All sets</label>
       <label id="wv-auto-label" hidden><input type="checkbox" id="wv-auto" checked> Auto-advance</label>
       <span id="wv-confirm" role="status" aria-atomic="true"></span>
       <button id="wv-undo" type="button" hidden>Undo last set</button>
@@ -2625,6 +2626,11 @@
 <div class="weight-history" id="mls-history-section" style="margin-top:var(--stack-gap);display:none;">
 <div class="mls-history-head"><h3 style="font-family:'Oswald',sans-serif;text-transform:uppercase;letter-spacing:0.03em;font-size:15px;color:var(--text);margin:0;">History</h3>
 <span class="mls-history-acts"><button type="button" class="btn2" id="mls-month-btn">📅 Share my month</button> <button type="button" class="btn2" id="mls-booklet-btn" title="Your whole history as an e-book (.epub): totals, personal bests, then a chapter a month">📖 Save as booklet</button></span></div>
+<nav aria-label="Workout history pages" id="history-pages" hidden>
+<button type="button" class="btn2" id="history-prev">Newer</button>
+<span role="status" id="history-range"></span>
+<button type="button" class="btn2" id="history-next">Older</button>
+</nav>
 <table class="weight-history-table" id="mls-history-table">
 <thead><tr><th>Date</th><th>Day</th><th>Mode</th><th>Exercises</th><th>Notes</th><th></th></tr></thead>
 <tbody id="mls-history-body"></tbody>

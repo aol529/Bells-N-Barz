@@ -1514,6 +1514,7 @@
       ? history.map(h => h.id === entry.id ? entry : h)
       : history.concat([entry]);
     saveMlsHistoryArr(nextHistory);
+    historyStart=0;
     renderMlsHistoryTable();
     renderMlsGraphOptions();
     renderMlsGraph();
@@ -1532,7 +1533,10 @@
     </tr>`;
   }
 
+  let historyOwner, historyStart=0;
   function renderMlsHistoryTable(){
+    const pages=document.getElementById('history-pages');
+    if(pages)pages.hidden=true;
     const member = mlsOwner();
     const table = document.getElementById('mls-history-table');
     const empty = document.getElementById('mls-history-empty');
@@ -1543,7 +1547,21 @@
     const history = loadMlsHistory().filter(h=>h.memberId===member.id).sort((a,b)=> b.dateIso.localeCompare(a.dateIso));
     if (!history.length){ table.style.display='none'; empty.style.display='block'; return; }
     table.style.display=''; empty.style.display='none';
-    body.innerHTML=history.map(mlsHistoryRowHtml).join('');
+    const size=5;
+    if(historyOwner!==member.id)historyStart=0;
+    historyOwner=member.id;
+    historyStart=Math.min(historyStart,Math.floor((history.length-1)/size)*size);
+    if(pages && history.length>size){
+      pages.hidden=false;
+      const prev=document.getElementById('history-prev'),next=document.getElementById('history-next');
+      prev.disabled=historyStart===0;
+      next.disabled=historyStart+size>=history.length;
+      prev.onclick=()=>{historyStart-=size;renderMlsHistoryTable()};
+      next.onclick=()=>{historyStart+=size;renderMlsHistoryTable()};
+      document.getElementById('history-range').textContent=
+        (historyStart+1)+'–'+Math.min(historyStart+size,history.length)+' of '+history.length;
+    }
+    body.innerHTML=(pages?history.slice(historyStart,historyStart+size):history).map(mlsHistoryRowHtml).join('');
     body.querySelectorAll('[data-sheet]').forEach(btn => btn.onclick = () => {
       const h = loadMlsHistory().find(x => x.id === btn.dataset.sheet);
       if (!h || !window.BNB_PREP) return;
