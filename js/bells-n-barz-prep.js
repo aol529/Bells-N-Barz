@@ -247,6 +247,7 @@
     };
     let tick = null;
     const run = () => { clearInterval(tick); tick = setInterval(() => { if (!going()) return clearInterval(tick); show(); }, 250); };
+    const S = window.BNB_SOUNDS;   // the gym timer's sound style and voice
     if (going()){ run(); show(); }
     if (player) player.addEventListener('click', e => {
       const k = e.target.closest('[data-hold]');
@@ -270,7 +271,8 @@
         if (player) player.hidden = true;
         if (navigator.vibrate) navigator.vibrate(120);
         if (window.BNB_UI) window.BNB_UI.toast('Held ' + mmss(s) + '. Logged.');
-      } else { holdTimers[day] = Date.now(); btn.textContent = 'Stop'; if (player) player.hidden = false; run(); show(); }
+        if (S) S.end('holddone', { seconds: s });
+      } else { if (S){ S.unlock(); S.start(); } holdTimers[day] = Date.now(); btn.textContent = 'Stop'; if (player) player.hidden = false; run(); show(); }
     };
     wrap.appendChild(row);
   }

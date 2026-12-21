@@ -37,8 +37,7 @@
   if (!opts.vol) opts.vol = 'medium';
   if (!Array.isArray(opts.warns)) opts.warns = opts.ten ? [10] : [];
   if (!opts.lines || typeof opts.lines !== 'object') opts.lines = {};
-  const LINES = [['READY', 'Get ready'], ['WORK', 'Work'], ['REST', 'Rest'], ['SET REST', 'Rest between sets'], ['COOL DOWN', 'Cool down'],
-    ['halfway', 'Halfway'], ['warning', '{seconds} seconds'], ['done', 'Done. Great work.']];
+  const LINES = window.BNB_SOUNDS.LINES;
   function line(key, vars){
     const def = (LINES.find(l => l[0] === key) || [])[1] || key;
     return (String(opts.lines[key] || '').trim() || def).replace(/\{(\w+)\}/g, (m, k) => vars && vars[k] != null ? String(vars[k]) : '');
@@ -93,35 +92,13 @@
   const VOL = { low: .45, medium: 1, loud: 1.6 };
   /* Sport styles, made in code (the same sounds as Fitball): a step is [wave, frequency, start s, length s].
      w referee whistle, b basketball buzzer, h game horn, q shot-clock beep, t swim start beep. */
-  const SPORT = {
-    football: { kickoff: [['w', 2900, 0, 1]], set: [['w', 2900, 0, .28]], warn: [['w', 2900, 0, .12], ['w', 2900, .2, .12]], count: [['w', 2900, 0, .08]],
-      halfway: [['w', 2900, 0, .15]], fulltime: [['w', 2900, 0, .25], ['w', 2900, .4, .25], ['w', 2900, .8, 1]] },
-    rugby: { kickoff: [['w', 2650, 0, 1]], set: [['w', 2650, 0, .3]], warn: [['w', 2650, 0, .12], ['w', 2650, .2, .12]], count: [['w', 2650, 0, .08]],
-      halfway: [['w', 2650, 0, .15]], fulltime: [['w', 2650, 0, 1], ['w', 2650, 1.2, .25]] },
-    basketball: { kickoff: [['b', 0, 0, .8]], set: [['b', 0, 0, .35]], warn: [['q', 880, 0, .1], ['q', 880, .18, .1]], count: [['q', 880, 0, .1]],
-      halfway: [['b', 0, 0, .2]], fulltime: [['h', 0, 0, 1.8]] },
-    swim: { kickoff: [['w', 3000, 0, 1.2], ['t', 1000, 1.6, .5]], set: [['t', 1000, 0, .45]], warn: [['w', 3000, 0, .12], ['w', 3000, .2, .12]], count: [['t', 1000, 0, .1]],
-      halfway: [['w', 3000, 0, .15]], fulltime: [['t', 1000, 0, .4], ['t', 1000, .6, .4]] },
-  };
+  /* Sport styles: the shared table and player in js/bells-n-barz-sounds.js. */
+  const SPORT = window.BNB_SOUNDS.SPORT;
   /* Plays a style's sound for a moment; false for the plain beeps. */
   function sport(kind){
     const list = opts.sound && SPORT[opts.style] && SPORT[opts.style][kind]; if (!list) return false;
     const a = ctx(); if (!a) return true;
-    const now = a.currentTime, scale = VOL[opts.vol] || 1;
-    for (const [w, f, at, len] of list){
-      const g = a.createGain(); g.connect(a.destination);
-      const peak = Math.min(.9, ({ w: .2, b: .09, h: .09, q: .12, t: .12 }[w] || .15) * scale), t0 = now + at, t1 = t0 + len;
-      g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(peak, t0 + .012);
-      g.gain.setValueAtTime(peak, Math.max(t0 + .012, t1 - .03)); g.gain.linearRampToValueAtTime(0.0001, t1);
-      const osc = (type, freq) => { const o = a.createOscillator(); o.type = type; o.frequency.value = freq; o.connect(g); o.start(t0); o.stop(t1 + .02); return o; };
-      if (w === 'w'){
-        const o = osc('sine', f), lfo = a.createOscillator(), depth = a.createGain();
-        lfo.frequency.value = 32; depth.gain.value = 190; lfo.connect(depth); depth.connect(o.frequency); lfo.start(t0); lfo.stop(t1 + .02);
-        const h = a.createGain(); h.gain.value = .25; const o2 = a.createOscillator(); o2.frequency.value = f * 2; depth.connect(o2.frequency); o2.connect(h); h.connect(g); o2.start(t0); o2.stop(t1 + .02);
-      } else if (w === 'b'){ osc('square', 330); osc('square', 415); }
-      else if (w === 'h'){ osc('sawtooth', 220); osc('sawtooth', 277); }
-      else osc('square', f);
-    }
+    window.BNB_SOUNDS.steps(a, list, VOL[opts.vol] || 1);
     return true;
   }
   function beep(freq, ms, when = 0, vol = 0.6){
@@ -281,7 +258,7 @@
     $('gt-warns').innerHTML = [30, 20, 10, 5].map(w => chip('data-warn', w, w + ' s', opts.warns.includes(w))).join('');
     if (!$('gt-lines').dataset.drawn){
       $('gt-lines').dataset.drawn = '1';
-      $('gt-lines').innerHTML = LINES.map(([k, def]) => '<label class="gt-line"><span>' + (k === 'warning' ? 'Warning' : k === 'done' ? 'Done' : k === 'halfway' ? 'Halfway' : (WORDS[k] || k)) +
+      $('gt-lines').innerHTML = LINES.map(([k, def]) => '<label class="gt-line"><span>' + (window.BNB_SOUNDS.LABELS[k] || k) +
         '</span><input data-line="' + k + '" maxlength="120" placeholder="' + def + '" value="' + String(opts.lines[k] || '').replace(/"/g, '&quot;') + '"></label>').join('');
       $('gt-lines').querySelectorAll('[data-line]').forEach(x => x.oninput = () => { const v = x.value.trim(); if (v) opts.lines[x.dataset.line] = v; else delete opts.lines[x.dataset.line]; save(); });
     }

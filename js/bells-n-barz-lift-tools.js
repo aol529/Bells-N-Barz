@@ -168,9 +168,11 @@
     bar.querySelector('.rest-label').textContent = paused ? 'Paused' + (label ? ' · ' + label : '') : l ? 'Rest' + (label ? ' · ' + label : '') : 'Go! Next set';
     bar.querySelector('.rest-fill').style.width = (total ? (1 - l / total) * 100 : 100) + '%';
     bar.classList.toggle('done', !l);
+    const S = window.BNB_SOUNDS;
+    if (S && !paused) S.tick(l, total, said);   // 3-2-1, warnings and halfway (the gym timer's choices)
     if (!l){
       clearInterval(tick); tick = null;
-      beep();
+      if (S) S.end('restover'); else beep();
       if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
       if (window.BNB_PLUS) window.BNB_PLUS.restDone(label);
       setTimeout(() => { if (!tick && !paused) stop(); }, 6000);
@@ -182,6 +184,7 @@
     endAt = Date.now() + total * 1000;
     paused = 0;
     label = what || '';
+    said = new Set();
     ensureBar().classList.add('show');
     buttons();
     document.body.classList.add('rest-showing');
@@ -194,7 +197,7 @@
     if (bar) bar.classList.remove('show', 'done');
     document.body.classList.remove('rest-showing');
   }
-  let audio = null;
+  let audio = null, said = new Set();
   function beep(){
     try {
       audio = audio || new (window.AudioContext || window.webkitAudioContext)();
@@ -213,10 +216,26 @@
     return '<label class="rest-setting"><input type="checkbox" data-rest-on' + (restOn ? ' checked' : '') + '> Rest timer after each ticked set</label>' +
       '<label class="rest-setting">Default rest <select data-rest-default>' +
       [45, 60, 75, 90, 120, 150, 180, 240, 300].map(s => '<option value="' + s + '"' + (s === restDefault ? ' selected' : '') + '>' +
-        (s < 60 ? s + ' sec' : (s / 60) + ' min') + '</option>').join('') + '</select></label>';
+        (s < 60 ? s + ' sec' : (s / 60) + ' min') + '</option>').join('') + '</select></label>' + soundHtml();
+  }
+  /* Rest and hold sounds: the gym timer's style and voice (js/bells-n-barz-sounds.js). */
+  const STYLES = [['beeps', 'Beeps'], ['football', 'Football referee'], ['rugby', 'Rugby referee'], ['basketball', 'Basketball'], ['swim', 'Swim meet'], ['off', 'Off']];
+  function soundHtml(){
+    const S = window.BNB_SOUNDS; if (!S) return '';
+    const o = S.opts(), cur = o.sound ? o.style : 'off';
+    return '<label class="rest-setting">Rest &amp; hold sound <select data-rest-style>' + STYLES.map(([k, l]) => '<option value="' + k + '"' + (k === cur ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>' +
+      '<label class="rest-setting"><input type="checkbox" data-rest-voice' + (o.voice ? ' checked' : '') + '> Voice</label>' +
+      '<a class="rest-setting" href="timer.html" target="_blank" rel="noopener" title="Volume, warnings, 3-2-1, halfway and your own words: open the gym timer and press S">More sound options ›</a>';
   }
   // Wires a settingsHtml() block (used in each logger's toolbar).
   function wireSettings(root){
+    const st = root.querySelector('[data-rest-style]'), vo = root.querySelector('[data-rest-voice]'), S = window.BNB_SOUNDS;
+    if (st && S) st.onchange = () => {
+      S.setOpts(st.value === 'off' ? { sound: false } : { sound: true, style: st.value });
+      document.querySelectorAll('[data-rest-style]').forEach(x => x.value = st.value);
+      S.unlock(); S.start();
+    };
+    if (vo && S) vo.onchange = () => { S.setOpts({ voice: vo.checked }); document.querySelectorAll('[data-rest-voice]').forEach(x => x.checked = vo.checked); if (vo.checked) S.say(S.line('restover'), S.opts()); };
     const on = root.querySelector('[data-rest-on]'), def = root.querySelector('[data-rest-default]');
     if (on) on.onchange = () => { restOn = on.checked; document.querySelectorAll('[data-rest-on]').forEach(x=>x.checked=restOn); try { localStorage.setItem(REST_ON_KEY, restOn ? 'on' : 'off'); } catch(e){} if (!restOn) stop(); };
     if (def) def.onchange = () => { restDefault = parseInt(def.value, 10) || 90; document.querySelectorAll('[data-rest-default]').forEach(x=>x.value=restDefault); try { localStorage.setItem(REST_KEY, restDefault); } catch(e){} };

@@ -3605,6 +3605,9 @@ table.block td:last-child{white-space:normal;min-width:7.5em;max-width:55%;}
 .bnb-modal .t-panel-actions{justify-content:flex-end;}
 .ls-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:0 0 14px;font-size:12.5px;color:var(--muted);}
 .rest-setting{display:inline-flex;align-items:center;gap:6px;}
+/* The workout view shows this row as a block (workout-views.js), so space the items themselves. */
+.ls-tools > *{margin:3px 18px 3px 0;vertical-align:middle;}
+.ls-tools a.rest-setting{color:var(--accent,#e8b923);}
 .rest-setting select{background:var(--surface-2);border:1px solid var(--line-soft);color:var(--text);font:inherit;padding:4px 6px;border-radius:2px;}
 .rest-bar{position:fixed;left:50%;bottom:14px;transform:translate(-50%,140%);width:min(560px,calc(100% - 24px));z-index:85;
   display:flex;align-items:center;gap:8px;background:var(--surface-2);border:1px solid var(--accent-dim);border-radius:2px;
