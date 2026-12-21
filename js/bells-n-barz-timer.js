@@ -32,6 +32,17 @@
   let mode = saved.mode || 'intervals';
   let plan = Object.assign({}, PRESETS[0], saved.plan || {});
   const opts = Object.assign({ sound: true, voice: false, countdown: true, halfway: false, ten: true }, saved.opts || {});
+  // Newer choices: sound style, volume, warnings (the old "10 seconds left" becomes 10) and your own words.
+  if (!opts.style) opts.style = 'beeps';
+  if (!opts.vol) opts.vol = 'medium';
+  if (!Array.isArray(opts.warns)) opts.warns = opts.ten ? [10] : [];
+  if (!opts.lines || typeof opts.lines !== 'object') opts.lines = {};
+  const LINES = [['READY', 'Get ready'], ['WORK', 'Work'], ['REST', 'Rest'], ['SET REST', 'Rest between sets'], ['COOL DOWN', 'Cool down'],
+    ['halfway', 'Halfway'], ['warning', '{seconds} seconds'], ['done', 'Done. Great work.']];
+  function line(key, vars){
+    const def = (LINES.find(l => l[0] === key) || [])[1] || key;
+    return (String(opts.lines[key] || '').trim() || def).replace(/\{(\w+)\}/g, (m, k) => vars && vars[k] != null ? String(vars[k]) : '');
+  }
   function save(){ try { localStorage.setItem(KEY, JSON.stringify({ mode, plan, opts })); } catch(e){} }
 
   /* ---------------- TIME ---------------- */
@@ -79,8 +90,43 @@
     if (audio.state === 'suspended') audio.resume();
     return audio;
   }
+  const VOL = { low: .45, medium: 1, loud: 1.6 };
+  /* Sport styles, made in code (the same sounds as Fitball): a step is [wave, frequency, start s, length s].
+     w referee whistle, b basketball buzzer, h game horn, q shot-clock beep, t swim start beep. */
+  const SPORT = {
+    football: { kickoff: [['w', 2900, 0, 1]], set: [['w', 2900, 0, .28]], warn: [['w', 2900, 0, .12], ['w', 2900, .2, .12]], count: [['w', 2900, 0, .08]],
+      halfway: [['w', 2900, 0, .15]], fulltime: [['w', 2900, 0, .25], ['w', 2900, .4, .25], ['w', 2900, .8, 1]] },
+    rugby: { kickoff: [['w', 2650, 0, 1]], set: [['w', 2650, 0, .3]], warn: [['w', 2650, 0, .12], ['w', 2650, .2, .12]], count: [['w', 2650, 0, .08]],
+      halfway: [['w', 2650, 0, .15]], fulltime: [['w', 2650, 0, 1], ['w', 2650, 1.2, .25]] },
+    basketball: { kickoff: [['b', 0, 0, .8]], set: [['b', 0, 0, .35]], warn: [['q', 880, 0, .1], ['q', 880, .18, .1]], count: [['q', 880, 0, .1]],
+      halfway: [['b', 0, 0, .2]], fulltime: [['h', 0, 0, 1.8]] },
+    swim: { kickoff: [['w', 3000, 0, 1.2], ['t', 1000, 1.6, .5]], set: [['t', 1000, 0, .45]], warn: [['w', 3000, 0, .12], ['w', 3000, .2, .12]], count: [['t', 1000, 0, .1]],
+      halfway: [['w', 3000, 0, .15]], fulltime: [['t', 1000, 0, .4], ['t', 1000, .6, .4]] },
+  };
+  /* Plays a style's sound for a moment; false for the plain beeps. */
+  function sport(kind){
+    const list = opts.sound && SPORT[opts.style] && SPORT[opts.style][kind]; if (!list) return false;
+    const a = ctx(); if (!a) return true;
+    const now = a.currentTime, scale = VOL[opts.vol] || 1;
+    for (const [w, f, at, len] of list){
+      const g = a.createGain(); g.connect(a.destination);
+      const peak = Math.min(.9, ({ w: .2, b: .09, h: .09, q: .12, t: .12 }[w] || .15) * scale), t0 = now + at, t1 = t0 + len;
+      g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(peak, t0 + .012);
+      g.gain.setValueAtTime(peak, Math.max(t0 + .012, t1 - .03)); g.gain.linearRampToValueAtTime(0.0001, t1);
+      const osc = (type, freq) => { const o = a.createOscillator(); o.type = type; o.frequency.value = freq; o.connect(g); o.start(t0); o.stop(t1 + .02); return o; };
+      if (w === 'w'){
+        const o = osc('sine', f), lfo = a.createOscillator(), depth = a.createGain();
+        lfo.frequency.value = 32; depth.gain.value = 190; lfo.connect(depth); depth.connect(o.frequency); lfo.start(t0); lfo.stop(t1 + .02);
+        const h = a.createGain(); h.gain.value = .25; const o2 = a.createOscillator(); o2.frequency.value = f * 2; depth.connect(o2.frequency); o2.connect(h); h.connect(g); o2.start(t0); o2.stop(t1 + .02);
+      } else if (w === 'b'){ osc('square', 330); osc('square', 415); }
+      else if (w === 'h'){ osc('sawtooth', 220); osc('sawtooth', 277); }
+      else osc('square', f);
+    }
+    return true;
+  }
   function beep(freq, ms, when = 0, vol = 0.6){
-    if (!opts.sound) return;
+    if (!opts.sound || SPORT[opts.style]) return;
+    vol = Math.min(1.4, vol * (VOL[opts.vol] || 1));
     const a = ctx(); if (!a) return;
     const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + when;
     o.type = 'square'; o.frequency.value = freq;
@@ -95,20 +141,22 @@
     speechSynthesis.speak(u);
   }
   const sounds = {
-    phase(name){
-      if (name === 'WORK'){ beep(880, 450); }
-      else if (name === 'REST' || name === 'SET REST'){ beep(660, 180); beep(520, 260, 0.22); }
-      else beep(740, 300);
-      say(WORDS[name] || name);
+    phase(name, vars){
+      if (name === 'WORK'){ sport('kickoff'); beep(880, 450); }
+      else if (name === 'REST' || name === 'SET REST'){ sport('set'); beep(660, 180); beep(520, 260, 0.22); }
+      else { sport('halfway'); beep(740, 300); }
+      say(line(name, vars));
     },
-    count(n){ if (opts.voice) say(String(n)); else beep(1046, 120); },
-    halfway(){ beep(1200, 160); say('Halfway'); },
-    ten(){ beep(1200, 120); beep(1200, 120, 0.18); say('10 seconds'); },
-    finish(){ beep(880, 250); beep(880, 250, 0.35); beep(1320, 700, 0.7); say('Done. Great work.'); }
+    count(n){ if (opts.voice) say(String(n)); else if (!sport('count')) beep(1046, 120); },
+    halfway(){ sport('halfway'); beep(1200, 160); say(line('halfway')); },
+    warn(sec){ sport('warn'); beep(1200, 120); beep(1200, 120, 0.18); say(line('warning', { seconds: sec })); },
+    finish(){ sport('fulltime'); beep(880, 250); beep(880, 250, 0.35); beep(1320, 700, 0.7); say(line('done')); },
+    all(){ ['kickoff', 'set', 'warn', 'count', 'halfway', 'fulltime'].forEach((k, i) => setTimeout(() => { if (!sport(k)) ({ kickoff: () => beep(880, 450), set: () => { beep(660, 180); beep(520, 260, 0.22); },
+      warn: () => { beep(1200, 120); beep(1200, 120, 0.18); }, count: () => beep(1046, 120), halfway: () => beep(1200, 160), fulltime: () => { beep(880, 250); beep(880, 250, 0.35); beep(1320, 700, 0.7); } })[k](); }, i * 1500)); }
   };
 
   /* ---------------- PLAY ---------------- */
-  let lastIndex = -1, lastSecond = -1, half = false, ten = false;
+  let lastIndex = -1, lastSecond = -1, half = false, ten = false, warned = [];
   function play(){
     if (running || mode === 'clock') return;
     ctx();   // a key press or click lets the page make sound from now on
@@ -149,12 +197,13 @@
         sounds.finish();
       } else {
         const ph = p.phase;
-        if (p.index !== lastIndex){ lastIndex = p.index; lastSecond = -1; half = false; ten = false; sounds.phase(ph.name); }
+        if (p.index !== lastIndex){ lastIndex = p.index; lastSecond = -1; half = false; ten = false; warned = []; sounds.phase(ph.name, { round: ph.cycle, rounds: plan.cycles, set: ph.set, sets: plan.sets }); }
         const secs = Math.ceil(p.left / 1000);
         if (secs !== lastSecond){
           lastSecond = secs;
           if (secs >= 1 && secs <= 3 && opts.countdown) sounds.count(secs);
-          if (secs === 10 && !ten && ph.ms >= 20000 && opts.ten){ ten = true; sounds.ten(); }
+          // Warnings: once each, only in an interval at least twice as long as the warning.
+          for (const w of opts.warns) if (secs === w && !warned.includes(w) && ph.ms >= w * 2000){ warned.push(w); sounds.warn(w); }
         }
         if (!half && p.into >= ph.ms / 2 && ph.ms >= 20000 && opts.halfway){ half = true; sounds.halfway(); }
       }
@@ -224,9 +273,18 @@
       '<b>' + (kind === 'time' ? clock(plan[k] * 1000) : plan[k]) + '</b><button type="button" data-step="' + k + '" data-d="1" aria-label="More">+</button></div>').join('');
     const list = phases();
     $('gt-total').textContent = 'Total ' + clock(list.reduce((a, x) => a + x.ms, 0)) + ' · ' + list.length + ' intervals';
-    const o = [['sound', 'Beeps'], ['voice', 'Voice'], ['countdown', '3-2-1 count'], ['ten', '10 seconds left'], ['halfway', 'Halfway']];
-    $('gt-opts').innerHTML = o.map(([k, l]) => '<button type="button" class="gt-chip" data-opt="' + k + '" aria-pressed="' + !!opts[k] + '">' + l + '</button>').join('') +
-      '<button type="button" class="gt-chip" data-test="1">Test sound</button>';
+    const o = [['sound', 'Sound'], ['voice', 'Voice'], ['countdown', '3-2-1 count'], ['halfway', 'Halfway']];
+    const chip = (attr, val, label, on) => '<button type="button" class="gt-chip" ' + attr + '="' + val + '" aria-pressed="' + !!on + '">' + label + '</button>';
+    $('gt-opts').innerHTML = o.map(([k, l]) => chip('data-opt', k, l, opts[k])).join('') + chip('data-test', '1', 'Test sound', false) + chip('data-all', '1', '▶ Hear them all', false);
+    $('gt-style').innerHTML = [['beeps', 'Beeps'], ['football', 'Football referee'], ['rugby', 'Rugby referee'], ['basketball', 'Basketball'], ['swim', 'Swim meet']]
+      .map(([k, l]) => chip('data-style', k, l, opts.style === k)).join('') + ' ' + [['low', 'Low'], ['medium', 'Medium'], ['loud', 'Loud']].map(([k, l]) => chip('data-vol', k, l, opts.vol === k)).join('');
+    $('gt-warns').innerHTML = [30, 20, 10, 5].map(w => chip('data-warn', w, w + ' s', opts.warns.includes(w))).join('');
+    if (!$('gt-lines').dataset.drawn){
+      $('gt-lines').dataset.drawn = '1';
+      $('gt-lines').innerHTML = LINES.map(([k, def]) => '<label class="gt-line"><span>' + (k === 'warning' ? 'Warning' : k === 'done' ? 'Done' : k === 'halfway' ? 'Halfway' : (WORDS[k] || k)) +
+        '</span><input data-line="' + k + '" maxlength="120" placeholder="' + def + '" value="' + String(opts.lines[k] || '').replace(/"/g, '&quot;') + '"></label>').join('');
+      $('gt-lines').querySelectorAll('[data-line]').forEach(x => x.oninput = () => { const v = x.value.trim(); if (v) opts.lines[x.dataset.line] = v; else delete opts.lines[x.dataset.line]; save(); });
+    }
   }
   function stepTime(v, d, min){
     const by = v < 60 || (v === 60 && d < 0) ? 5 : v < 300 || (v === 300 && d < 0) ? 15 : 30;
@@ -249,7 +307,11 @@
     if (b.dataset.preset) setPreset(+b.dataset.preset);
     else if (b.dataset.step) change(b.dataset.step, +b.dataset.d);
     else if (b.dataset.opt){ opts[b.dataset.opt] = !opts[b.dataset.opt]; save(); drawSetup(); }
-    else if (b.dataset.test){ ctx(); beep(880, 300); say('Work'); }
+    else if (b.dataset.test){ ctx(); if (!sport('kickoff')) beep(880, 300); say(line('WORK', { round: 1, rounds: plan.cycles, set: 1, sets: plan.sets })); }
+    else if (b.dataset.all){ ctx(); sounds.all(); }
+    else if (b.dataset.style){ opts.style = b.dataset.style; save(); drawSetup(); ctx(); if (!sport('kickoff')) beep(880, 300); }
+    else if (b.dataset.vol){ opts.vol = b.dataset.vol; save(); drawSetup(); ctx(); if (!sport('kickoff')) beep(880, 300); }
+    else if (b.dataset.warn){ const w = +b.dataset.warn; opts.warns = opts.warns.includes(w) ? opts.warns.filter(x => x !== w) : opts.warns.concat(w); save(); drawSetup(); }
   });
   function openSetup(show){
     $('gt-setup').hidden = !show;
@@ -272,6 +334,7 @@
   $('gt-full').onclick = fullscreen;
 
   document.addEventListener('keydown', e => {
+    if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;   // typing your own words
     if (!$('gt-setup').hidden){
       if (e.key === 'Escape' || e.key === 's' || e.key === 'S' || e.key === 'Backspace'){ e.preventDefault(); openSetup(false); }
       return;   // arrows and OK move around the setup buttons

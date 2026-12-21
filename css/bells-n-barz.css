@@ -4795,3 +4795,9 @@ html[data-theme="green"]{--accent-3:#c3e86b; --accent-3-rgb:195,232,107;}
   .outer-tools .account-menu-btn{padding:0; width:30px; height:30px; justify-content:center; border-radius:50%;}
   .outer-tools{margin-left:auto; margin-right:8px;}
 }
+
+/* Gym timer: your own words */
+.gt-words summary{cursor:pointer;font-weight:700;margin:12px 0 6px}
+.gt-line{display:flex;gap:10px;align-items:center;margin:6px 0}
+.gt-line span{flex:0 0 150px;color:var(--muted)}
+.gt-line input{flex:1;min-width:0;font:inherit;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);color:var(--text)}
