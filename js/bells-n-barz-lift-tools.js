@@ -130,9 +130,11 @@
     if (bar) return bar;
     bar = document.createElement('div');
     bar.className = 'rest-bar';
-    bar.setAttribute('role', 'timer');
-    bar.innerHTML = '<div class="rest-fill"></div><span class="rest-label"></span><b class="rest-time"></b><span class="rest-btns"></span>';
+    bar.setAttribute('role', 'group');
+    bar.setAttribute('aria-label','Rest timer');
+    bar.innerHTML = '<div class="rest-fill"></div><span class="rest-label"></span><button type="button" class="rest-target" hidden></button><b role="timer" class="rest-time"></b><span class="rest-btns"></span>';
     document.body.appendChild(bar);
+    bar.querySelector('.rest-target').onclick=()=>window.bnbViews?.restTarget()?.jump();
     bar.addEventListener('click', e => {
       const b = e.target.closest('[data-rest]');
       if (!b) return;
@@ -165,6 +167,14 @@
   function render(){
     const l = Math.ceil(left() / 1000);
     bar.querySelector('.rest-time').textContent = Math.floor(l / 60) + ':' + String(l % 60).padStart(2, '0');
+    const target=workoutRest&&window.bnbViews?.restTarget();
+    const jump=bar.querySelector('.rest-target');
+    jump.hidden=!target;
+    bar.querySelector('.rest-label').hidden=!!target;
+    if(target){
+      const msg=(paused?'Paused · ':l?'Next · ':'Go · ')+target.label;
+      if(jump.textContent!==msg){jump.textContent=msg;jump.title=msg}
+    }
     bar.querySelector('.rest-label').textContent = paused ? 'Paused' + (label ? ' · ' + label : '') : l ? 'Rest' + (label ? ' · ' + label : '') : 'Go! Next set';
     bar.querySelector('.rest-fill').style.width = (total ? (1 - l / total) * 100 : 100) + '%';
     bar.classList.toggle('done', !l);
@@ -178,14 +188,17 @@
       setTimeout(() => { if (!tick && !paused) stop(); }, 6000);
     }
   }
-  function start(seconds, what){
+  let workoutRest=false;
+  function start(seconds, what, fromLog=false){
     if (!restOn) return;
+    workoutRest=fromLog;
     total = seconds || restDefault;
     endAt = Date.now() + total * 1000;
     paused = 0;
     label = what || '';
     said = new Set();
-    ensureBar().classList.add('show');
+    ensureBar().inert=false;
+    bar.classList.add('show');
     buttons();
     document.body.classList.add('rest-showing');
     clearInterval(tick);
@@ -194,7 +207,8 @@
   }
   function stop(){
     clearInterval(tick); tick = null; paused = 0;
-    if (bar) bar.classList.remove('show', 'done');
+    if (bar){bar.classList.remove('show', 'done');bar.inert=true}
+    workoutRest=false;
     document.body.classList.remove('rest-showing');
   }
   let audio = null, said = new Set();

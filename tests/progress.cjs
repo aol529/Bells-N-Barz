@@ -18,3 +18,27 @@ a.equal(summary.groups[0][1][3],5);a.equal(calls,2);
 a.deepEqual(summary.records,summary.trends.records);
 a.equal(summary.trends.period(28).sets,summary.sets.reduce((sum,n)=>sum+n,0));
 console.log('Weekly and rolling totals passed');
+
+{
+  const logged=[
+    h('2026-03-02','Bench',set(50,5),set(75,5,false),set(20,10,true,'w')),
+    h('2026-03-04','Bench',set(30,5)),
+    h('2026-03-09','Bench',set(55,5)),
+    h('2026-03-10','Pull-up',set('BW',5)),
+    h('2026-03-11','Squat',set(90,8))
+  ];
+  const x=BNB_PERFORMANCE.trends(logged,now);
+  const matched=x.weeks(),full=x.weeks(false);
+  a.equal(matched.length,4);
+  a.deepEqual(matched[3].prior,{from:'2026-03-02',to:'2026-03-03',sets:1,days:1,volume:250});
+  a.equal(matched[3].sets,2);a.equal(matched[3].days,2);a.equal(matched[3].volume,275);
+  a.equal(full[3].prior.volume,400);
+  a.equal(full[3].prior.to,'2026-03-08');a.equal(full[3].to,'2026-03-10');
+  a.equal(full[2].from,'2026-03-02');a.equal(full[2].prior.to,'2026-03-01');
+  const monday=BNB_PERFORMANCE.trends([],new Date(2026,0,5)).weeks()[3];
+  a.equal(monday.from,monday.to);a.equal(monday.prior.from,'2025-12-29');
+  a.equal(monday.prior.days,0);
+  const sunday=BNB_PERFORMANCE.trends([],new Date(2026,2,8));
+  a.deepEqual(sunday.weeks(),sunday.weeks(false));
+  console.log('Matched weekday comparisons and calendar boundaries passed');
+}

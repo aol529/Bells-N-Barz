@@ -1,0 +1,27 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const read=file=>fs.readFileSync(__dirname+'/../js/'+file+'.js','utf8');
+const core=read('bells-n-barz-training-core'),views=read('workout-views');
+const fields={},getElementById=id=>fields[id]??={setAttribute(){}};
+let date='2026-12-21',saves=0;
+const ctx={mlsStore:{'mon:notes':'Smooth session'},mlsDay:'mon',localIsoDate:()=>date,
+  mlsKey:(...keys)=>keys.join(':'),document:{getElementById},saveMlsStore:()=>saves++};
+vm.runInNewContext(core.slice(core.indexOf('  function checkIn(day)'),core.indexOf('  function renderMlsDay(){')),ctx);
+assert.equal(ctx.sessionNotes('mon'),'Smooth session');
+getElementById('finish-rpe').value='9';
+getElementById('finish-feel').value='Tired';
+ctx.saveCheckIn();
+assert.equal(saves,1);
+assert.equal(ctx.sessionNotes('mon'),'RPE 9/10 · Tired — Smooth session');
+assert.equal(ctx.sessionNotes('tue'),'');
+assert.equal(ctx.mlsStore['mon:notes'],'Smooth session');
+date='2026-12-28';assert.equal(ctx.sessionNotes('mon'),'Smooth session');
+date='2026-12-21';
+fields['finish-rpe'].value='0';fields['finish-feel'].value='';
+ctx.saveCheckIn();
+assert.equal(ctx.sessionNotes('mon'),'Smooth session');
+vm.runInNewContext(views.slice(views.indexOf('  function stepsFor'),views.indexOf('  window.bnbWorkoutSteps')),ctx);
+const list=['Core','Resistance','Resistance','Recovery'].map(phase=>({phase}));
+assert.equal(ctx.stepsFor(list,'phase').length,3);
+assert.equal(ctx.stepsFor(list,'full').length,1);
+assert.equal(ctx.stepsFor(list,'guided').length,4);
+console.log('Phase grouping, optional ratings, notes and date isolation passed');

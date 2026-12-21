@@ -89,7 +89,17 @@
       }
       return result;
     }
-    return {period,exercises,records,days};
+    function weeks(matched=true){
+      const elapsed=(now.getDay()+6)%7+1;
+      return Array.from({length:4},(_,i)=>{
+        const startOffset=elapsed-1+(3-i)*7;
+        const size=matched||i===3?elapsed:7;
+        const offset=startOffset-size+1;
+        const priorSize=matched?elapsed:7;
+        return {...period(size,offset),prior:period(priorSize,startOffset+8-priorSize)};
+      });
+    }
+    return {period,weeks,exercises,records,days};
   }
   root.BNB_PERFORMANCE={analyse,trends};
 })(globalThis);

@@ -537,7 +537,7 @@
      program when it has one, otherwise the default (js/bells-n-barz-lift-tools.js). */
   function startRest(ex, name){
     if (!window.BNB_REST) return;
-    window.BNB_REST.start(ex ? window.BNB_LIFT.parseRest(ex.rest) : null, name ? splitAltFromName(name).name || name : '');
+    window.BNB_REST.start(ex ? window.BNB_LIFT.parseRest(ex.rest) : null, name ? splitAltFromName(name).name || name : '', true);
   }
 
   function slugify(s){ return String(s||'').trim().replace(/[^\w]+/g,'_').replace(/^_+|_+$/g,'') || 'Unnamed_Trainee'; }
@@ -1135,9 +1135,9 @@
         const PLUS = window.BNB_PLUS, exName = programExName(ex, mlsStore[swapKey]);
         if (PLUS) PLUS.howToButton(exHead, exName, renderMlsDay, mlsStore[swapKey]?null:ex.equipment);
         const sug = PLUS ? PLUS.extras(exDiv, exName, ex.reps, mlsPriorHistory(), liftKey, sg => {
-          for (let s = 0; s < nSets; s++) fillFromSuggestion(sg, mlsKey(day,bIdx,eIdx,s,'wt'), mlsKey(day,bIdx,eIdx,s,'reps'));
+          for (let s = 0; s < nSets; s++) if(mlsStore[mlsKey(day,bIdx,eIdx,s,'type')]!=='w') fillFromSuggestion(sg, mlsKey(day,bIdx,eIdx,s,'wt'), mlsKey(day,bIdx,eIdx,s,'reps'));
           saveMlsStore(); renderMlsDay();
-        }) : null;
+        }, nSets) : null;
         if (MORE){
           MORE.noteRow(exDiv, exName);
           const work = sug ? sug.wt : window.BNB_LIFT.parseWt(mlsStore[mlsKey(day,bIdx,eIdx,0,'wt')]);
@@ -1163,7 +1163,7 @@
           const inputs = setDiv.querySelectorAll('input[type=text]');
           cb.onchange = ()=>{
             // Ticking an empty set means "did what was suggested".
-            if (cb.checked && sug){
+            if (cb.checked && sug && mlsStore[mlsKey(day,bIdx,eIdx,s,'type')]!=='w'){
               fillFromSuggestion(sug, wtKey, repsKey);
               inputs[0].value = MORE ? MORE.toInput(mlsStore[wtKey] || '') : (mlsStore[wtKey] || ''); inputs[1].value = mlsStore[repsKey] || '';
             }
@@ -1263,7 +1263,7 @@
       const sug = PLUS ? PLUS.extras(exDiv, ex.name, String(ex.presc || '').split('×')[1] || '', mlsPriorHistory(), liftKey, sg => {
         ex.sets.forEach(st => fillSet(st, sg));
         saveMlsFreeformExercises(day, list); renderMlsDay();
-      }) : null;
+      }, ex.sets.filter(st=>st.type!=='w').length) : null;
 
       if (MORE){
         MORE.noteRow(exDiv, ex.name);
@@ -1421,9 +1421,46 @@
 
   window.bnbMlsAutoStart = autoMlsStartTime;   // Prep ticks (js/bells-n-barz-prep.js)
 
+  function checkIn(day){
+    const raw=mlsStore[mlsKey(day,'checkin')];
+    const entry=typeof raw==='string'&&raw.split('|');
+    const valid=entry&&entry[0]===localIsoDate();
+    const effort=valid&&/^(?:[1-9]|10)$/.test(entry[1])?Number(entry[1]):0;
+    const feeling=valid&&['Fresh','Steady','Tired','Drained'].includes(entry[2])?entry[2]:'';
+    const text=[effort?'RPE '+effort+'/10':'',feeling].filter(Boolean).join(' · ');
+    return {effort,feeling,text};
+  }
+  function sessionNotes(day){
+    return [checkIn(day).text,mlsStore[mlsKey(day,'notes')]].filter(Boolean).join(' — ');
+  }
+  function renderCheckIn(){
+    const slider=document.getElementById('finish-rpe');
+    if(!slider)return;
+    const {effort,feeling,text}=checkIn(mlsDay);
+    const rating=effort?effort+'/10':'Unrated';
+    slider.value=effort;
+    slider.setAttribute('aria-valuetext',rating);
+    document.getElementById('finish-effort').textContent=rating;
+    document.getElementById('finish-feel').value=feeling;
+    document.getElementById('finish-badge').textContent=text;
+    document.getElementById('finish-feedback').textContent=
+      feeling==='Drained'||feeling==='Tired'||effort>=9?'What felt hardest? Note it below and check how you feel before your next session.':
+      text?'What worked well today? Leave yourself a reminder.':'';
+  }
+  function saveCheckIn(){
+    const effort=document.getElementById('finish-rpe').value;
+    const feeling=document.getElementById('finish-feel').value;
+    const key=mlsKey(mlsDay,'checkin');
+    if(effort==='0'&&!feeling)delete mlsStore[key];
+    else mlsStore[key]=[localIsoDate(),effort,feeling].join('|');
+    renderCheckIn();
+    saveMlsStore();
+  }
+
   function renderMlsDay(){
     const dateEl = document.getElementById('mls-date');
     if (!dateEl) return;
+    renderCheckIn();
     dateEl.value = mlsStore[mlsKey(mlsDay,'meta','date')] || '';
     document.getElementById('mls-bw').value = mlsStore[mlsKey(mlsDay,'meta','bw')] || '';
     const startEl = document.getElementById('mls-start'); if (startEl) startEl.value = mlsStartTime(mlsDay);
@@ -1490,7 +1527,7 @@
     return {
       title: meta.title, duration: meta.duration, hold: meta.hold,
       date: mlsStore[mlsKey(day,'meta','date')]||'', bw: mlsStore[mlsKey(day,'meta','bw')]||'', start: mlsStartTime(day),
-      notes: mlsStore[mlsKey(day,'notes')]||'', mode, blocks,
+      notes: sessionNotes(day), mode, blocks,
       prep: window.BNB_PREP ? window.BNB_PREP.snapshot(day) : null
     };
   }
@@ -1848,7 +1885,7 @@
         const key = liftKey(ex.name || '');
         if (!key) return;
         (ex.sets || []).forEach(st => {
-          if (st && st.type === 'w') return; // warm-ups aren't records
+          if (!st || st.type === 'w' || st.done === false) return; // warm-ups aren't records
           const wt = L.parseWt(st.wt), reps = L.parseReps(st.reps);
           if (wt == null || !reps) return;
           const b = bests[key] || (bests[key] = { name: splitAltFromName(ex.name).name, wt: -Infinity, wtReps: 0, e1: -Infinity });
@@ -1872,13 +1909,14 @@
     if (!key || wt == null || !reps) return;
     const prev = bestsFrom(memberHistory(member), localIsoDate())[key];
     if (!prev) return;
-    const seen = prAnnounced[key] || { wt: prev.wt, e1: prev.e1 };
+    const recordKey=JSON.stringify([member.id,localIsoDate(),key]);
+    const seen = prAnnounced[recordKey] || { wt: prev.wt, e1: prev.e1 };
     const e = L.e1rm(wt, reps);
     let msg = '';
-    if (wt > seen.wt) msg = '🏆 New PR! ' + prev.name + ' ' + L.fmtW(wt) + ' × ' + reps + ' (best was ' + L.fmtW(prev.wt) + ')';
+    if (wt > seen.wt && L.fmtW(wt)!==L.fmtW(seen.wt)) msg = '🏆 New PR! ' + prev.name + ' ' + L.fmtW(wt) + ' × ' + reps + ' (best was ' + L.fmtW(prev.wt) + ')';
     else if (e != null && e > seen.e1 + 0.01) msg = '🏆 New PR! ' + prev.name + ' ' + L.fmtW(wt) + ' × ' + reps + ', est. 1RM ' + L.fmtW(e);
     if (!msg) return false;
-    prAnnounced[key] = { wt: Math.max(seen.wt, wt), e1: Math.max(seen.e1, e == null ? -Infinity : e) };
+    prAnnounced[recordKey] = { wt: Math.max(seen.wt, wt), e1: Math.max(seen.e1, e == null ? -Infinity : e) };
     window.BNB_UI.toast(msg, 5000);
     if (navigator.vibrate) navigator.vibrate(80);
     return true;
@@ -2083,6 +2121,8 @@
     document.getElementById('mls-bw').addEventListener('input', e=>{ mlsStore[mlsKey(mlsDay,'meta','bw')]=e.target.value; saveMlsStore(); });
     const startEl = document.getElementById('mls-start');
     if (startEl) startEl.addEventListener('change', e=>{ setMlsStartTime(mlsDay, e.target.value); saveMlsStore(); });
+    document.getElementById('finish-rpe')?.addEventListener('input',saveCheckIn);
+    document.getElementById('finish-feel')?.addEventListener('change',saveCheckIn);
     document.getElementById('mls-notes').addEventListener('input', e=>{ mlsStore[mlsKey(mlsDay,'notes')]=e.target.value; saveMlsStore(); });
 
     document.getElementById('mls-clear').onclick = ()=>{
@@ -2105,13 +2145,17 @@
       if (window.BNB_PREP && (sum.sets || snap.prep)){
         // The session sheet: prep, Perform, hold and notes in the manual's order.
         if (window.BNB_REST) window.BNB_REST.stop();
-        const stats = window.BNB_PLUS.stats(sum).filter(([v, l]) => l !== 'Exercises');
+        const stats = window.BNB_PLUS.stats(sum);
+        const rating=checkIn(mlsDay);
+        if(rating.effort)stats.push([rating.effort+'/10','RPE']);
+        if(rating.feeling)stats.push([rating.feeling,'After training']);
         window.BNB_PREP.openSheet({
           title: snap.title || mlsDay,
           dateLabel: new Date().toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }),
           prep: snap.prep, exercises, notes: snap.notes, bw: snap.bw, stats,
           records: new Set(sum.records.map(r => r.name))
         }, {
+          compact: true,
           heading: sum.records.length ? 'Session done. New records.' : 'Session done.',
           lead: member.isGuest ? 'Saved in this browser. Join the gym to keep it in your account and share it with a coach.' : 'Saved to your history. Eat, sleep, come back stronger.',
           onShare: sum.sets ? () => window.BNB_PLUS.share(sum, snap.title || mlsDay) : null

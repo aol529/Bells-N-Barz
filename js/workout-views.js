@@ -13,7 +13,7 @@
     const steps=[];
     for(const i of items){
       const last=steps.at(-1);
-    if(last&&last[0].phase===i.phase)last.push(i);
+      if(last&&last[0].phase===i.phase)last.push(i);
       else steps.push([i]);
     }
     return steps;
@@ -24,7 +24,15 @@
   if(!bar||!tc)return;
   const root=bar.parentElement,controls=$('wv-controls'),picker=$('wv-picker');
   const initialMode=()=>window.matchMedia?.('(max-width: 700px)')?.matches?'guided':'phase';
-  let mode=initialMode(),key='',anchor='',groups=[],index=0,items=[];
+  const preferences=()=>window.bnbManualPrefs?.get()?.workout||{};
+  function viewChoice(){
+    const view=preferences().view;
+    return ['guided','phase','full'].includes(view)?view:initialMode();
+  }
+  function remember(patch){
+    window.bnbManualPrefs?.save({workout:{...preferences(),...patch}});
+  }
+  let mode=viewChoice(),key='',anchor='',groups=[],index=0,items=[];
   const hide=(el,flag)=>el.classList.toggle('wv-hidden',flag);
   const exerciseName=node=>node.querySelector('.cs-freeform-name')?.value.trim()||
     node.querySelector('.ls-ex-name')?.firstChild?.textContent.trim()||'Freeform exercise';
@@ -47,6 +55,34 @@
     if(!/^\d+([.,]\d+)?$/.test(value))return null;
     const next=Number(value.replace(',','.'))+delta;
     return Number.isFinite(next)?String(Math.max(0,Math.round(next*100)/100)):null;
+  }
+  function copyFields(row){
+    const sets=rows(row.closest('.ls-exercise'));
+    const previous=sets.slice(0,sets.indexOf(row)).reverse().find(r=>box(r).checked);
+    if(!previous)return [];
+    const inputs=r=>all(r,'input[type=text]').slice(0,2);
+    const source=inputs(previous);
+    return inputs(row).map((input,i)=>({input,value:source[i]?.value.trim()}))
+      .filter(({input,value})=>value&&!input.value.trim()&&!input.disabled&&!input.readOnly);
+  }
+  function refreshCopy(row){
+    const button=row?.querySelector('.focus-copy');
+    if(!button)return;
+    const fields=copyFields(row);
+    button.hidden=!fields.length;
+    button.title='Fill empty fields from the last completed set of this exercise';
+    button.setAttribute('aria-label',button.title);
+  }
+  function copyPrevious(row){
+    const fields=copyFields(row);
+    for(const {input,value} of fields){
+      input.value=value;
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+    }
+    if(fields.length){
+      $('wv-confirm').textContent='Copied '+fields.map(f=>f.value).join(' × ')+' · Review before completing';
+      row.querySelector('.focus-complete').focus({preventScroll:true});
+    }
   }
   function addControls(node){
     const unit=window.BNB_MORE?.unit()||'kg',step=unit==='lb'?5:2.5;
@@ -90,17 +126,46 @@
       complete.className='focus-complete';
       complete.textContent='Complete set '+(i+1);
       complete.onclick=()=>{if(!box(row).checked)box(row).click()};
-      group.append(complete);
+      const actions=document.createElement('div');
+      actions.className='set-actions';
+      const copy=document.createElement('button');
+      copy.type='button';
+      copy.className='focus-copy';
+      copy.textContent='Copy last';
+      copy.hidden=true;
+      copy.onclick=()=>copyPrevious(row);
+      actions.append(copy,complete);
+      group.append(actions);
       row.append(group);
     });
   }
-  $('wv-all').onchange=()=>root.classList.toggle('single-set',!$('wv-all').checked);
-  $('wv-all').checked=initialMode()!=='guided';
+  function restoreControls(){
+    const pref=preferences();
+    $('wv-all').checked=pref.all??(initialMode()!=='guided');
+    $('wv-auto').checked=pref.auto??true;
+  }
+  restoreControls();
+  $('wv-auto').onchange=()=>remember({auto:$('wv-auto').checked});
+  $('wv-all').onchange=()=>{
+    root.classList.toggle('single-set',!$('wv-all').checked);
+    remember({all:$('wv-all').checked});
+  };
   function updateSummary(){
     const lifts=all(log,'.ls-exercise');
     const total=rows(log),done=total.filter(r=>box(r).checked);
     const finished=lifts.filter(n=>rows(n).length&&!pending(n)).length;
+    const jump=$('wv-jump');
+    jump.hidden=done.length===total.length||!log.classList.contains('wv-hidden')||
+      !groups[index]?.some(item=>item.node.closest('.pp-panel'));
+    if(!jump.hidden)jump.textContent=done.length?'Resume sets →':'First set →';
     $('wv-totals').textContent=done.length+' / '+total.length+' sets logged · '+finished+' / '+lifts.length+' exercises complete';
+    const meter=$('finish-meter');
+    meter.max=total.length||1;
+    meter.value=done.length;
+    meter.hidden=!total.length;
+    const back=$('finish-return');
+    back.hidden=total.length===done.length;
+    back.textContent='Return to sets · '+(total.length-done.length)+' left';
     if(!$('wv-recovery').classList.contains('wv-hidden')){
       $('wv-breakdown').replaceChildren(...lifts.map(node=>{
         const line=document.createElement('p'),label=document.createElement('b');
@@ -117,18 +182,19 @@
     if(last&&(!log.contains(last)||!box(last).checked))last=null;
     $('wv-undo').hidden=!last;
     if(last){
-      $('wv-undo').textContent='Undo set';
+      $('wv-undo').textContent='Undo';
       $('wv-undo').setAttribute('aria-label','Undo set '+(rows(last.closest('.ls-exercise')).indexOf(last)+1)+' of '+exerciseName(last.closest('.ls-exercise')));
     }
     const current=groups[index]?.[0]?.node;
     const focus=mode==='guided'&&current?.matches('.ls-exercise');
-    $('wv-auto-label').hidden=!focus;
+    $('wv-auto-label').hidden=mode!=='guided';
     $('wv-all-label').hidden=!focus||rows(current).length<2;
     root.classList.toggle('single-set',focus&&!$('wv-all').checked);
     if(!focus)return;
     addControls(current);
     const next=pending(current);
     rows(current).forEach(r=>r.classList.toggle('focus-next',r===next));
+    refreshCopy(next);
     const upcoming=groups[index+1]?.[0];
     $('wv-status').textContent=(next?'Set '+(rows(current).indexOf(next)+1)+' of '+rows(current).length:'Exercise complete')+
       (upcoming?' · Next: '+upcoming.title:'');
@@ -156,6 +222,7 @@
     }
   }
   log.addEventListener('input',event=>{
+    if(event.target.matches('input[type=text]'))refreshCopy(event.target.closest('.focus-next'));
     if(event.target.matches('input[type=text],textarea')&&!$('wv-recovery').classList.contains('wv-hidden'))updateSummary();
   });
   log.addEventListener('change',event=>{
@@ -203,6 +270,9 @@
     index=Math.max(0,groups.findIndex(g=>g.some(x=>x.id===anchor)));
     const visible=new Set(groups[index].map(i=>i.node)),full=mode==='full';
     root.dataset.workoutView=mode;
+    for(const type of ['program','freeform']){
+      $('mls-mode-'+type).setAttribute('aria-pressed',String(tc.getMlsMode(tc.mlsDay)===type));
+    }
     for(const x of items)hide(x.node,!visible.has(x.node));
     for(const panel of all(prep,'.pp-panel')){
       const drills=all(panel,'.pp-item');
@@ -223,14 +293,13 @@
     hide(log,!lifting&&!log.querySelector('.pp-hold:not(.wv-hidden)'));
     hide($('pe-floor'),!lifting);
     all(log,'.day-stats-line,.cs-freeform-add-ex').forEach(n=>hide(n,!lifting));
-    all(root,'[data-ls-tools]').forEach(n=>hide(n,!lifting));
     all(bar,'[data-wv]').forEach(b=>b.setAttribute('aria-pressed',String(mode===b.dataset.wv)));
     picker.replaceChildren(...groups.map((g,i)=>new Option((i+1)+' · '+(mode==='phase'?g[0].phase:g[0].title),i)));
     picker.selectedIndex=index;
     controls.hidden=full;
     $('wv-bottom').hidden=full;
     all(root,'[data-wv-prev]').forEach(b=>b.disabled=index===0);
-    all(root,'[data-wv-next]').forEach(b=>b.textContent=index===groups.length-1?'Session notes ↓':'Next →');
+    all(root,'[data-wv-next]').forEach(b=>b.textContent=index===groups.length-1?'Check-in ↓':'Next →');
     $('wv-hint').hidden=mode!=='guided'||!groups[index][0].node.closest('.pp-panel');
     $('wv-status').textContent=full?'Complete session':(mode==='phase'?'Phase ':'Step ')+(index+1)+' of '+groups.length;
     $('pe-focus').hidden=!full;
@@ -256,7 +325,7 @@
   }
   function scroll(){bar.scrollIntoView({block:'start',behavior:'instant'})}
   function move(to){
-    if(to>=groups.length){$('mls-notes').focus();return}
+    if(to>=groups.length){$('finish-check').open=true;$('finish-rpe').focus();return}
     if(to<0)return;
     anchor=groups[to][0].id;paint();scroll();
   }
@@ -266,12 +335,15 @@
     anchor=match.id;
     if(mode!=='full')paint();
   }
-  for(const b of all(bar,'[data-wv]'))b.onclick=()=>{mode=b.dataset.wv;paint();scroll()};
+  for(const b of all(bar,'[data-wv]'))b.onclick=()=>{mode=b.dataset.wv;remember({view:mode});paint();scroll()};
   log.addEventListener('change',event=>{
     if(event.target.matches('.cs-freeform-name'))refresh();
   });
+  $('finish-return').onclick=()=>$('pe-next').click();
+  $('wv-jump').onclick=()=>$('pe-next').click();
   $('wv-summary').onclick=()=>{
     mode='guided';anchor='review';paint();
+    $('finish-check').open=true;
     $('wv-recovery').scrollIntoView({block:'start'});
   };
   picker.onchange=()=>move(+picker.value);
@@ -286,7 +358,25 @@
   });
   const observer=new MutationObserver(()=>refresh());
   observer.observe(prep,{childList:true});observer.observe(log,{childList:true});
-  window.bnbViews={reveal,refresh,scroll,resume,manualFocus:()=>mode==='guided'&&!$('wv-auto').checked};
-  document.addEventListener('bnb-auth-changed',()=>{mode=initialMode();refresh(true)});
+  function restTarget(){
+    if(mode!=='guided'||!last||!log.contains(last)||!box(last).checked||
+      !$('tab-session').classList.contains('active')||$('tab-session').dataset.section!=='log'||
+      !$('site-gym').classList.contains('active')||!$('tab-member').classList.contains('active'))return null;
+    const current=groups[index]?.[0]?.node;
+    const exercises=all(log,'.ls-exercise');
+    const node=current?.matches('.ls-exercise')&&pending(current)?current:exercises.find(pending);
+    if(!node)return {label:'Session summary',jump:()=>$('wv-summary').click()};
+    const row=pending(node);
+    return {
+      label:'Set '+(rows(node).indexOf(row)+1)+' · '+exerciseName(node),
+      jump(){
+        reveal(node);
+        row.scrollIntoView({block:'center'});
+        row.querySelector('.focus-complete')?.focus({preventScroll:true});
+      }
+    };
+  }
+  window.bnbViews={restTarget,reveal,refresh,scroll,resume,manualFocus:()=>mode==='guided'&&!$('wv-auto').checked};
+  document.addEventListener('bnb-auth-changed',()=>{restoreControls();mode=viewChoice();refresh(true)});
   refresh();
 })();

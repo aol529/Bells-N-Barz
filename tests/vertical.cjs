@@ -18,11 +18,22 @@ assert(nodes['history-pages'].hidden);
 const views=fs.readFileSync(__dirname+'/../js/workout-views.js','utf8');
 for(const matches of [true,false]){
   const controls={},classes=new Set();
-  const state={window:{matchMedia:()=>({matches})},$:id=>controls[id]??={},root:{classList:{toggle:(name,on)=>on?classes.add(name):classes.delete(name)}}};
-  vm.runInNewContext(views.match(/const initialMode=.*;/)[0]+views.slice(views.indexOf("$('wv-all').onchange"),views.indexOf('function updateSummary')),state);
+  const storage={};
+  const state={window:{bnbManualPrefs:{get:()=>storage,save:p=>Object.assign(storage,p)},matchMedia:()=>({matches})},$:id=>controls[id]??={},root:{classList:{toggle:(name,on)=>on?classes.add(name):classes.delete(name)}}};
+  vm.runInNewContext(views.match(/const initialMode=.*;/)[0]+views.slice(views.indexOf("  const preferences="),views.indexOf("  let mode=viewChoice"))+views.slice(views.indexOf("  function restoreControls"),views.indexOf('function updateSummary')),state);
   const toggle=controls['wv-all'];
   assert.equal(toggle.checked,!matches);
   toggle.checked=true;toggle.onchange();assert(!classes.has('single-set'));
   toggle.checked=false;toggle.onchange();assert(classes.has('single-set'));
+  controls['wv-auto'].checked=false;controls['wv-auto'].onchange();
+  state.remember({view:'full'});
+  assert.equal(state.viewChoice(),'full');
+  state.restoreControls();
+  assert.equal(toggle.checked,false);
+  assert.equal(controls['wv-auto'].checked,false);
+  delete storage.workout;
+  state.restoreControls();
+  assert.equal(controls['wv-auto'].checked,true);
+  assert.equal(toggle.checked,!matches);
 }
 console.log('History paging and set visibility controls passed');

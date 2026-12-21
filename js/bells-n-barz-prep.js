@@ -359,6 +359,26 @@
       (opts.onShare ? '<button type="button" class="btn2" data-pp-share>Picture</button>' : '') +
       '<button type="button" class="btn2" data-pp-print>Print / Save PDF</button></p>', { wide: true });
     const body = m.body || document;
+    if(opts.compact){
+      const table=body.querySelector('.pp-sheet-t');
+      const toggle=document.createElement('button');
+      toggle.type='button';
+      toggle.className='btn2 finish-expand';
+      const show=expanded=>{
+        table.classList.toggle('finish-folded',!expanded);
+        toggle.setAttribute('aria-expanded',String(expanded));
+        toggle.textContent=expanded?'Hide session details':'Review session details';
+      };
+      toggle.onclick=()=>show(table.classList.contains('finish-folded'));
+      table.before(toggle);
+      if(data.notes){
+        const notice=document.createElement('small');
+        notice.className='finish-share-note';
+        notice.textContent='Shared text and PDFs include your notes and any ratings, even when details are hidden.';
+        table.after(notice);
+      }
+      show(false);
+    }
     const pr = body.querySelector('[data-pp-print]');
     if (pr) pr.onclick = () => {
       document.body.classList.add('pp-printing');

@@ -331,15 +331,6 @@ html[data-theme=light]{--ui-ink:#075d8b}
   #site-home .training-home .wf-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr));align-self:start}
   #site-home .training-home .wf-shortcuts button{padding:12px;column-gap:8px}
 }
-@container workspace (min-width:1050px){
-  body:not([data-pe-view=review]) #tab-session.active{
-    display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,35%);gap:0 20px;align-items:start
-  }
-  #tab-session.active>*{grid-column:1/-1;min-width:0}
-  #tab-session.active>.side-layout{grid-column:1;grid-row:auto}
-  #tab-session.active>#pe-review{grid-column:2;margin-top:0}
-  #tab-session.active>:is(#mls-my-stats,#mls-more-progress,#mls-graph-section){grid-column:1/-1}
-}
 @media print{
   #session-options>summary,#session-options .ls-tools,#session-files,#mls-guest-tools,#mls-save-status{display:none!important}
   #session-options{border:0;padding:0}
@@ -692,6 +683,182 @@ body.bnb-is-offline.rest-showing #t-toast{bottom:160px}
 #site-gym .manual-start{min-height:44px;border:none;border-radius:24px;padding:8px 16px;font:700 .9rem system-ui;cursor:pointer}
 #site-gym .manual-start:focus-visible,#tab-glance .bookmark-star:focus-visible{outline:2px solid var(--text);outline-offset:2px}
 @media print{#site-gym .manual-start,#tab-glance .bookmark-star,#exercise-filters{display:none!important}}
+
+/* Workout workspace */
+@media screen{
+  #tab-session.active[data-section]{display:block;max-width:1060px;margin-inline:auto}
+  #tab-session.active[data-section=log]{max-width:900px}
+  #tab-session[data-section=log]>:is(#pe-review,#mls-more-progress,#mls-my-stats,#mls-graph-section,#mls-history-section),
+  #tab-session[data-section=progress]>:is(#mls-graph-section,#mls-history-section),
+  #tab-session:is([data-section=strength],[data-section=history])>:is(#pe-review,#mls-more-progress,#mls-my-stats),
+  #tab-session[data-section=strength]>#mls-history-section,
+  #tab-session[data-section=history]>#mls-graph-section{display:none!important}
+  #session-nav:not([hidden]){
+    display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;
+    margin:0 0 10px;scroll-margin-top:calc(var(--outer-h,60px) + var(--gymbar-h,50px) + 8px)
+  }
+  #session-nav button{
+    min-width:0;min-height:44px;border:1px solid var(--line);border-radius:10px;
+    color:var(--text);background:var(--surface);font:600 clamp(.75rem,2vw,.94rem) system-ui;
+    cursor:pointer;padding:6px 2px;overflow-wrap:anywhere
+  }
+  #session-nav button[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+  #session-nav button:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+  #tab-session[data-section]>.day-head{margin-block:4px 8px}
+  #tab-session[data-section]>.admin-notice{margin-block:6px;padding:8px 12px}
+  #tab-session #wv-bar{gap:6px;margin-bottom:8px}
+  #tab-session #wv-status{line-height:1.35;overflow-wrap:anywhere}
+  #tab-session #wv-bar :is(#wv-status,#wv-confirm):empty{display:none}
+  #tab-session #pe-floor{padding:8px 10px;margin:8px 0}
+  #tab-session #pe-floor progress{margin-top:6px;height:6px}
+  #tab-session #pe-floor .pe-actions{margin:0;align-items:center}
+  #tab-session #pe-count{margin-right:auto}
+  #tab-session #wv-bottom{margin-block:10px}
+  #tab-session #wv-controls:not([hidden]){
+    display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:5px
+  }
+  #tab-session #wv-picker{grid-column:2;grid-row:1;width:100%;min-width:0}
+  #tab-session #wv-controls [data-wv-prev]{grid-row:1;grid-column:1}
+  #tab-session #wv-controls [data-wv-next]{grid-row:1;grid-column:3}
+}
+@container session (max-width:440px){
+  #tab-session #wv-controls button{font-size:.8125rem;padding-inline:5px;max-width:76px;white-space:normal}
+}
+@media(max-width:350px){#session-nav:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media print{#session-nav{display:none!important}}
+
+/* Focus mode • set actions and rest shortcut */
+#mls-blocks .focus-adjust .set-actions{
+  grid-column:1/-1;display:flex;align-items:stretch;gap:6px;min-width:0
+}
+#mls-blocks .set-actions .focus-complete{flex:2 1 0;min-height:52px;min-width:0}
+#mls-blocks .set-actions .focus-copy{flex:1 1 0;min-width:0}
+#mls-blocks .set-actions [hidden],.rest-bar.show [hidden]{display:none!important}
+#mls-blocks .focus-adjust button{touch-action:manipulation;overflow-wrap:anywhere}
+#mls-blocks .focus-next{scroll-margin-block:90px 120px}
+body.rest-showing #mls-blocks .focus-next{scroll-margin-bottom:215px}
+.rest-bar.show .rest-target{
+  flex:1;min-width:0;min-height:44px;text-overflow:ellipsis;overflow:hidden;
+  white-space:nowrap;text-align:left;color:var(--text);font-size:.875rem;
+  border-radius:9px;border-color:var(--accent-dim);touch-action:manipulation
+}
+.rest-bar.show .rest-btns button{touch-action:manipulation}
+@container session (max-width:380px){
+  #mls-blocks .focus-adjust .set-actions .focus-complete{font-size:.95rem}
+  #mls-blocks .focus-adjust .set-actions .focus-copy{font-size:.8125rem}
+}
+
+/* Workout comparison */
+#mls-blocks .lift-compare{
+  display:grid;grid-template-columns:minmax(0,1fr);padding:4px 10px;
+  border:1px solid var(--line-soft);border-radius:12px;margin:6px 0;
+  font-size:.875rem;line-height:1.45;overflow-wrap:anywhere
+}
+#mls-blocks .lift-compare summary{cursor:pointer;padding-block:12px;color:var(--text)}
+#mls-blocks .lift-compare details div,#mls-blocks .lift-compare p{margin:0 0 6px;color:var(--muted)}
+#mls-blocks .lift-compare .wp-try{margin:0;flex-wrap:wrap;gap:4px}
+#mls-blocks .lift-compare .wp-try b{font-size:.94rem}
+#mls-blocks .lift-compare .wp-fill{min-height:44px;font-size:.86rem}
+#mls-blocks .lift-compare output:not(:empty){display:block;padding:6px 0;border-top:1px solid var(--line-soft)}
+#mls-blocks .lift-compare .lift-record{color:var(--accent);font-weight:700}
+@container session (min-width:510px){
+  #mls-blocks .lift-compare{grid-template-columns:minmax(0,1fr) auto;column-gap:12px;align-items:start}
+  #mls-blocks .lift-compare output{grid-column:1/-1}
+}
+
+/* Workout completion */
+@media screen{
+  .pp-sheet .pp-sheet-t.finish-folded{display:none!important}
+  .pp-sheet .finish-expand{min-height:44px;margin-block:8px;width:100%}
+  .pp-sheet .pp-sheet-stats{flex-wrap:wrap}
+  #tab-session #wv-recovery{padding:12px 14px;margin-top:8px}
+  #wv-recovery summary{padding:12px 0;cursor:pointer;font-weight:600}
+  #finish-meter:not([hidden]){display:block;width:100%;height:8px;accent-color:var(--accent);margin:10px 0}
+  #finish-return:not([hidden]){min-height:44px}
+  #finish-return[hidden],#finish-meter[hidden]{display:none!important}
+  #finish-check .finish-fields{display:grid;gap:6px;grid-template-columns:minmax(0,1fr)}
+  #finish-check #finish-rpe{width:100%;margin:0;accent-color:var(--accent);touch-action:pan-y}
+  #finish-check #finish-feel{width:100%;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;font-size:1rem}
+  #finish-check #mls-notes{min-height:64px;width:100%;resize:vertical;box-sizing:border-box}
+  #finish-check small{color:var(--muted);line-height:1.45;margin-bottom:6px}
+  #finish-effort,#finish-badge{color:var(--accent);margin-left:4px}
+  #finish-feedback:empty{display:none}
+}
+@media print{.finish-expand,#finish-return{display:none!important}}
+.finish-share-note{display:block;line-height:1.4;color:var(--muted)}
+@media print{.finish-share-note{display:none!important}}
+
+/* Interactive weekly workload */
+#pe-review .weekly-work{min-width:0}
+#pe-review .weekly-work .pe-actions{display:flex;flex-wrap:wrap;gap:5px;margin-block:8px 0}
+#pe-review .weekly-work .pe-actions button{flex:1 1 auto;min-height:44px;padding:6px 9px}
+#pe-review .week-match{display:flex;align-items:center;gap:8px;min-height:44px;font-size:.9rem;cursor:pointer}
+#pr-match{accent-color:var(--accent);height:20px;width:20px;flex:none}
+#pe-review .pr-bars{display:grid;gap:4px}
+#pe-review .pr-bars button{
+  display:grid;grid-template-columns:minmax(56px,auto) minmax(0,1fr) auto;
+  align-items:center;gap:8px;text-align:left;min-width:0;width:100%;min-height:44px;
+  font:inherit;color:var(--text);background:var(--surface);border-radius:10px;
+  border:1px solid var(--line-soft);padding:5px 8px;cursor:pointer
+}
+#pe-review .pr-bars strong{max-width:10ch;overflow-wrap:anywhere;text-align:right}
+#pe-review .pr-bars [aria-pressed=true]{border-color:var(--accent);box-shadow:inset 3px 0 var(--accent)}
+#pe-review .pr-bars [aria-pressed=false] b{opacity:.58}
+#pe-review .pr-bars button:focus-visible,#pr-match:focus-visible{outline:2px solid var(--text);outline-offset:1px}
+#pe-review .pr-grid .week-selected{box-shadow:inset 0 -4px var(--text)}
+#pe-review .week-comparison{font-size:.94rem;line-height:1.45;margin:10px 0 4px;color:var(--text);font-variant-numeric:tabular-nums}
+
+/* Workout navigation and compact set entry */
+@media screen{
+  #tab-session:not([data-section=progress])>.workout-streak{display:none!important}
+  #tab-session>.workout-streak{margin:10px 0}
+  #tab-session .workout-sync.sync-line{
+    min-height:0;padding:0 2px;margin:0 0 6px;border:0;background:none;
+    font-size:.8125rem;color:var(--muted);line-height:1.4
+  }
+  #tab-session .workout-sync [data-warning=true]{color:var(--text);border-inline-start:3px solid var(--accent);padding-inline-start:8px}
+  #tab-session #mls-mode-row{
+    display:flex;gap:5px;flex-wrap:wrap;align-items:stretch;margin:0 0 8px
+  }
+  #tab-session #mls-mode-row>.cs-mode-btn,#tab-session #session-options{
+    flex:1 1 0;min-width:0;border-radius:10px;font:600 .875rem/1.3 var(--pe-body);
+    margin:0;overflow-wrap:anywhere;padding:0 4px
+  }
+  #tab-session #mls-mode-row>.cs-mode-btn{min-height:46px}
+  #tab-session #session-options>summary{padding:12px 0;text-align:center;min-height:44px;box-sizing:border-box}
+  #tab-session #session-options[open]{flex:1 0 100%;padding:0 10px 10px;box-sizing:border-box;font-weight:400}
+  #tab-session #session-options[open]>summary{text-align:left}
+  #session-options .workout-utilities{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+  #session-options .workout-utilities button{flex:1 1 100px}
+  #session-options #wv-auto-label:not([hidden]){display:flex;align-items:center;gap:8px;min-height:44px}
+  #session-options h3{font-size:.94rem;margin:10px 0}
+  #tab-session #wv-bar .wv-switch{padding:3px;gap:3px;border-radius:12px}
+  #tab-session #wv-bar .wv-switch button{min-height:44px;border-radius:9px}
+  #tab-session #wv-status{font:600 .875rem/1.35 var(--pe-body);letter-spacing:normal;text-transform:none}
+  #tab-session #wv-confirm:not(:empty){flex:1 1 120px;min-width:0;overflow-wrap:anywhere;font-size:.8125rem}
+  #tab-session #wv-confirm:empty,#tab-session [data-workout-view=guided] .day-stats-line{display:none}
+  #tab-session #wv-picker{font-size:1rem;text-overflow:ellipsis}
+  #tab-session #pe-floor{display:grid;grid-template-columns:minmax(0,1fr);border:none;padding:0;margin:6px 0;background:none}
+  #tab-session #pe-floor[hidden]{display:none}
+  #tab-session #pe-floor progress{margin:2px 0 6px}
+  #tab-session #pe-count{font-variant-numeric:tabular-nums;font-size:.875rem}
+  #tab-session .focus-next{border-radius:12px}
+  #tab-session :is(.cs-mode-btn,#session-options>summary):focus-visible{outline:2px solid var(--text);outline-offset:2px}
+}
+@container session (min-width:660px){
+  #tab-session #wv-bar{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:6px 12px}
+  #tab-session #wv-bar .wv-switch{grid-column:1;grid-row:1}
+  #tab-session #wv-bar #wv-controls{grid-column:2;grid-row:1}
+  #tab-session #wv-status{grid-column:1;grid-row:2}
+  #tab-session #wv-hint{grid-column:1;grid-row:3}
+  #tab-session #wv-bar .focus-actions{grid-column:2;grid-row:2/4;justify-content:flex-end}
+}
+@container session (max-width:335px){
+  #tab-session #mls-mode-row>.cs-mode-btn,#tab-session #session-options{font-size:.78rem}
+  #tab-session #mls-mode-program{flex-grow:1.25}
+}
+#session-options #wv-auto-label[hidden]{display:none!important}
+@media print{#session-options .workout-utilities,#session-options #wv-auto-label{display:none!important}}
 /* At a glance: the muscle-group jump links wrap on narrow screens instead of running off the side. */
 @media (max-width:899px){
   .glance-scope #jumpnav{flex-wrap:wrap;overflow-x:visible}

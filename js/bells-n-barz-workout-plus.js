@@ -68,7 +68,105 @@
 
   /* Adds "Last time" and "Try …" under an exercise; returns the suggestion
      (or null) so the set rows can show it and log it. */
-  function extras(exDiv, name, reps, history, key, onFill){
+  // Logger comparisons use confirmed weighted sets. Old logs without a
+  // completion flag can supply a baseline, but never trigger a load increase.
+  function weighted(set){
+    if(!set||set.done===false||set.type==='w')return null;
+    const raw=String(set.wt||'').trim();
+    if(!/^\d+(?:[.,]\d+)?(?:\s*kg)?$/i.test(raw)||
+       !/^\d+$/.test(String(set.reps||'').trim()))return null;
+    const wt=L.parseWt(raw),reps=L.parseReps(set.reps);
+    return wt>0&&Number.isFinite(wt)&&reps>0?{wt,reps}:null;
+  }
+  function topSet(sets){
+    return sets.reduce((best,s)=>!best||s.wt>best.wt||(s.wt===best.wt&&s.reps>best.reps)?s:best,null);
+  }
+  function baseline(history,key,name){
+    const id=key(name||'');
+    if(!id)return null;
+    const sessions=[];
+    for(const h of history){
+      const raw=(h.exercises||[]).filter(ex=>key(ex.name||'')===id)
+        .flatMap(ex=>ex.sets||[]).filter(s=>s&&s.type!=='w');
+      const sets=raw.map(weighted).filter(Boolean);
+      if(sets.length)sessions.push({date:h.dateIso,sets,raw});
+    }
+    if(!sessions.length)return null;
+    sessions.sort((a,b)=>b.date.localeCompare(a.date));
+    const last=sessions[0],all=sessions.flatMap(s=>s.sets);
+    return {...last,top:topSet(last.sets),record:topSet(all),all};
+  }
+  function progression(base,prescription,count){
+    const range=String(prescription||'').trim().match(/^(\d+)(?:\s*[-–]\s*(\d+))?$/);
+    if(!range)return null;
+    const lo=Number(range[1]),hi=Number(range[2]||lo);
+    if(!lo||hi<lo||!Number.isSafeInteger(hi))return null;
+    const {raw,sets,top}=base;
+    const ready=count>0&&raw.length>=count&&sets.length===raw.length&&
+      raw.every(s=>s.done===true&&!s.type)&&sets.every(s=>s.wt===top.wt&&s.reps>=hi);
+    if(ready)return {wt:top.wt+step(top.wt),reps:lo,
+      why:'All '+sets.length+' working sets reached '+hi+' reps. Try the next load at '+lo+' reps.'};
+    if(sets.some(s=>s.wt!==top.wt))return null;
+    const low=Math.min(...sets.map(s=>s.reps));
+    const target=Math.min(hi,low+1);
+    return {wt:top.wt,reps:target,why:low<hi?'Keep the load and build from your lowest set of '+low+' reps.':
+      'Repeat the target until all planned working sets are confirmed.'};
+  }
+  function compare(exDiv,name,reps,history,key,onFill,count){
+    const base=baseline(history,key,name);
+    if(!base)return null;
+    const plan=progression(base,reps,count);
+    const fmt=s=>L.fmtW(s.wt)+' × '+s.reps;
+    const box=document.createElement('div');
+    box.className='wp-extras lift-compare';
+    const notes=plan?[plan.why,platesLine(name,plan.wt)].filter(Boolean).join(' · '):'No automatic target for mixed loads or non-standard rep schemes.';
+    box.innerHTML='<details><summary>Last top set · '+esc(fmt(base.top))+'</summary>'+
+      '<div>'+esc(prettyDate(base.date))+' · '+esc(base.sets.map(fmt).join(' / '))+'</div>'+
+      '<div>Previous best · '+esc(fmt(base.record))+'</div><p>'+esc(notes)+'</p></details>'+
+      (plan?'<div class="wp-try"><b>Try '+esc(fmt(plan))+'</b><button type="button" class="btn2 wp-fill">Fill sets</button></div>':'')+
+      '<output aria-live="polite"></output>';
+    if(plan)box.querySelector('.wp-fill').onclick=()=>onFill(plan);
+    exDiv.appendChild(box);
+    const output=box.querySelector('output');
+    function refresh(){
+      const sets=[];
+      for(const row of exDiv.querySelectorAll('.ls-set')){
+        if(!row.querySelector('input[type=checkbox]')?.checked||row.querySelector('.wm-type-w'))continue;
+        const [weight,reps]=row.querySelectorAll('input[type=text]');
+        if(!weight||!reps)continue;
+        const wt=window.BNB_MORE?.fromInput(weight.value)??weight.value;
+        const set=weighted({wt,reps:reps.value});
+        if(set)sets.push(set);
+      }
+      const today=topSet(sets);
+      const delta=today?comparison(base,today):'';
+      const text=today?'Today · '+fmt(today)+' · '+delta:'';
+      if(output.textContent!==text)output.textContent=text;
+      output.classList.toggle('lift-record',delta.includes('PR'));
+    }
+    exDiv.addEventListener('change',refresh);
+    exDiv.addEventListener('input',refresh);
+    exDiv.addEventListener('click',e=>{if(e.target.closest('.wm-type'))refresh()});
+    queueMicrotask(refresh);
+    return plan;
+  }
+  function comparison(base,today){
+    // Compare at display precision to avoid lb conversion round-trip records.
+    const same=s=>L.fmtW(s.wt)===L.fmtW(today.wt);
+    const delta=today.wt-base.top.wt;
+    let result;
+    if(same(base.top)){
+      const diff=today.reps-base.top.reps;
+      result=diff?(diff>0?'+':'−')+Math.abs(diff)+' rep'+(Math.abs(diff)===1?'':'s'):'Matched last';
+    }else result=(delta>0?'+':'−')+L.fmtW(Math.abs(delta))+' vs last';
+    const previous=base.all.filter(same);
+    if(today.wt>base.record.wt&&!same(base.record))result+=' · Load PR';
+    else if(previous.length&&previous.every(s=>today.reps>s.reps))result+=' · Rep PR';
+    return result;
+  }
+
+  function extras(exDiv, name, reps, history, key, onFill, count){
+    if(count!==undefined)return compare(exDiv,name,reps,history,key,onFill,count);
     const last = lastSession(history, key, name);
     if (!last) return null;
     const s = suggest(last, reps);

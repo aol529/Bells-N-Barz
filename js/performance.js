@@ -67,7 +67,24 @@
   }
   const observer=new MutationObserver(syncDock);
   ['site-home','site-gym','tab-member','tab-session','tab-tools','tab-nutrition'].forEach(id=>observer.observe($(id),{attributes:true,attributeFilter:['class']}));
-  function go(k){
+  const session=$('tab-session'),sectionNav=$('session-nav');
+  function section(name){
+    session.dataset.section=name;
+    for(const button of sectionNav.children){
+      button.setAttribute('aria-pressed',String(button.dataset.session===name));
+    }
+  }
+  window.bnbWorkoutSection=section;
+  section(document.body.dataset.peView==='review'?'progress':'log');
+  sectionNav.hidden=false;
+  for(const button of sectionNav.children)button.onclick=()=>{
+    const name=button.dataset.session;
+    if(session.dataset.section===name)return;
+    if(name==='log')go('session');
+    else if(document.body.dataset.peView==='review')section(name);
+    else go('review',name);
+  };
+  function go(k,report='progress'){
     if(k==='home')return window.switchSite('home');
     if(k==='tools')return $('quick-tools').click();
     if(k==='quick')return openMenu();
@@ -86,9 +103,10 @@
     if(inner)document.querySelector('[data-me-section="'+k+'"]')?.click();
     if(k==='review'){
       document.body.dataset.peView=k;
+      section(report);
       stats();
       window.BnbPages?.track('session:review');
-      setTimeout(()=>{if(document.body.dataset.peView==='review'&&$('site-gym').classList.contains('active'))$('pe-review').scrollIntoView({block:'start'})},360);
+      setTimeout(()=>{if(document.body.dataset.peView==='review'&&$('site-gym').classList.contains('active'))sectionNav.scrollIntoView({block:'start'})},360);
     }
     syncDock();
   }
@@ -306,41 +324,94 @@
   const priceObserver=new IntersectionObserver(entries=>{
     if(entries.some(x=>x.isIntersecting)){priceObserver.disconnect();packages().catch(()=>{})}
   },{rootMargin:'300px'});priceObserver.observe($('pe-rates'));
-  function progress(box,s,me,day,unit){
+  function progress(box,s,me,day,unit,previous){
     const panel=document.createElement('div');
     panel.className='pr-panel';
     const label=d=>new Date(d+'T12:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric'});
     const last=s.weights.at(-1),before=s.weights.at(-2);
     const change=before?Math.round((last[1]-before[1])*100)/100:0;
-    panel.innerHTML=`<div class="pe-actions"><button data-jump="mls-graph-section">Strength &amp; bests ↓</button>
-      <button data-jump="mls-history-section">Workout history ↓</button></div>
-      <div class="pe-actions"><button data-pe="feed">Community</button><button data-recovery>Recovery &amp; wellness</button><span>${esc(window.BNB_RECOVERY.badge())}</span></div>
+    panel.innerHTML=`<div class="pe-actions"><button data-pe="feed">Community</button><button data-recovery>Recovery &amp; wellness</button><span>${esc(window.BNB_RECOVERY.badge())}</span></div>
       <div class="pr-split"><article><div class="pe-kicker">Consistency · 4 weeks</div>
       <h3>${s.daily.size} active days</h3>
       <div class="pr-grid">${[...'MTWTFSS'].map(x=>'<span>'+x+'</span>').join('')}
       ${s.dates.map(d=>'<button aria-label="'+d+(s.daily.has(d)?' trained':'')+'" data-date="'+d+'" '+(s.daily.has(d)?'':'disabled')+'>'+Number(d.slice(-2))+'</button>').join('')}</div>
       <div class="pr-detail" aria-live="polite">Log a working set to highlight a day.</div></article>
-      <article><div class="pe-kicker">Weekly workload</div><div class="pe-actions"><button data-unit="sets">Sets</button><button data-unit="volume">Volume (kg)</button></div><div class="pr-bars" aria-live="polite"></div><p>Weeks start Monday. The current week is still in progress.</p></article></div>
+      <article class="weekly-work"><div class="pe-kicker">Weekly workload</div>
+      <div class="pe-actions" role="group" aria-label="Weekly measure"><button data-unit="sets">Sets</button><button data-unit="volume">Volume (kg)</button><button data-unit="days">Days</button></div>
+      <label class="week-match"><input id="pr-match" type="checkbox"> Compare the same weekdays</label>
+      <div class="pr-bars" role="group" aria-label="Select a week starting Monday"></div>
+      <p class="week-comparison" role="status"></p><small>Choose a bar to inspect that week. Current totals run through today.</small></article></div>
       <article id="pr-body"><div class="pe-kicker">Body measurements</div><h3>${last?last[1]+' kg · '+esc(last[0]):'Track your bodyweight'}</h3>
       <p>${before?(change>0?'+':'')+change+' kg since '+esc(before[0])+' · ':''}Uses the bodyweight field in your workout log.</p>
       ${me?'<div class="pe-actions"><button data-pe="weight">Weigh-ins &amp; tape measurements</button><button data-pe="photos">Photos</button><button data-pe="track">Progression</button></div>':'<p>Guest logs stay in this browser. Sign in for tape measurements and photos.</p><div class="pe-actions"><button data-pe="weight">Sign in</button></div>'}</article>`;
     box.querySelector('.pe-metrics').nextElementSibling.after(panel);
     box.querySelector('[data-panel=body]').append(panel.querySelector('#pr-body'));
-    all('[data-jump]',panel).forEach(b=>b.onclick=()=>$(b.dataset.jump).scrollIntoView({block:'start'}));
+
     const days=all('[data-date]:enabled',panel);
     days.forEach(b=>b.onclick=()=>{
       days.forEach(n=>n.setAttribute('aria-pressed',String(n===b)));
       const d=b.dataset.date;
-      panel.querySelector('.pr-detail').textContent=label(d)+' · '+[...s.daily.get(d)].map(([name,n])=>name+' × '+n+(n===1?' set':' sets')).join(' · ');
+      const totals=s.trends.days.get(d);
+      panel.querySelector('.pr-detail').textContent=label(d)+' · '+format(totals.volume)+' kg volume · '+[...s.daily.get(d)].map(([name,n])=>name+' × '+n+(n===1?' set':' sets')).join(' · ');
     });
-    (days.find(b=>b.dataset.date===day)||days.at(-1))?.onclick();
+
     const units=all('[data-unit]',panel);
-    units.forEach(b=>b.onclick=()=>{
-      units.forEach(n=>n.setAttribute('aria-pressed',String(n===b)));
-      const values=s[b.dataset.unit],max=Math.max(1,...values);
-      panel.querySelector('.pr-bars').innerHTML=values.map((v,i)=>'<div><span>'+label(s.dates[i*7])+'</span><i><b style="width:'+100*v/max+'%"></b></i><strong>'+v.toLocaleString(undefined,{maximumFractionDigits:1})+'</strong></div>').join('');
+    const mode=panel.querySelector('#pr-match');
+    const bars=panel.querySelector('.pr-bars');
+    const detail=panel.querySelector('.week-comparison');
+    const calendar=all('[data-date]',panel);
+    const format=value=>value.toLocaleString(undefined,{maximumFractionDigits:1});
+    let selected=previous.week||s.dates[21];
+    let metric=unit||'sets';
+    mode.checked=previous.match??true;
+    const measure=n=>metric==='volume'?'kg volume':metric==='days'?(n===1?'active day':'active days'):(n===1?'working set':'working sets');
+    const buttons=s.dates.filter((_,i)=>i%7===0).map(start=>{
+      const button=document.createElement('button');
+      button.type='button';
+      button.dataset.week=start;
+      button.innerHTML='<span></span><i aria-hidden="true"><b></b></i><strong></strong>';
+      button.onclick=()=>{selected=start;drawWeeks(true)};
+      bars.append(button);
+      return button;
     });
-    (units.find(b=>b.dataset.unit===unit)||units[0]).onclick();
+    function drawWeeks(jump){
+      const rows=s.trends.weeks(mode.checked);
+      const chosen=rows.find(r=>r.from===selected)||rows[3];
+      selected=chosen.from;
+      const maximum=Math.max(1,...rows.map(row=>row[metric]));
+      const span=r=>r.from===r.to?label(r.from):label(r.from)+' – '+label(r.to);
+      units.forEach(b=>b.setAttribute('aria-pressed',String(metric===b.dataset.unit)));
+      buttons.forEach((button,i)=>{
+        const row=rows[i],value=row[metric];
+        button.setAttribute('aria-pressed',String(row===chosen));
+        button.setAttribute('aria-label',span(row)+', '+format(value)+' '+measure(value));
+        button.querySelector('span').textContent=label(row.from);
+        button.querySelector('b').style.width=(value/maximum*100)+'%';
+        button.querySelector('strong').textContent=format(value);
+      });
+      const within=b=>b.dataset.date>=chosen.from&&b.dataset.date<=chosen.to;
+      calendar.forEach(b=>b.classList.toggle('week-selected',within(b)));
+      if(jump){
+        const latest=days.filter(within).at(-1);
+        if(latest)latest.onclick();
+        else{
+          days.forEach(b=>b.setAttribute('aria-pressed','false'));
+          panel.querySelector('.pr-detail').textContent='No working sets logged for '+span(chosen)+'.';
+        }
+      }
+      const prior=chosen.prior;
+      const diff=chosen[metric]-prior[metric];
+      const delta=diff===0?'No change':(diff>0?'+':'−')+format(Math.abs(diff))+' '+measure(Math.abs(diff));
+      const percent=prior[metric]&&diff?' ('+(diff>0?'+':'')+format(diff/prior[metric]*100)+'%)':'';
+      const comparison=!prior.days?'No logged sets for '+span(prior)+'.':
+        delta+percent+' vs '+span(prior)+' ('+format(prior[metric])+').';
+      detail.textContent=span(chosen)+' · '+format(chosen[metric])+' '+measure(chosen[metric])+'. '+comparison;
+    }
+    units.forEach(b=>b.onclick=()=>{metric=b.dataset.unit;drawWeeks(false)});
+    mode.onchange=()=>drawWeeks(true);
+    const active=days.find(b=>b.dataset.date===day);
+    drawWeeks(!active);
+    if(active)active.onclick();
   }
   function dashboard(box,data,previous){
     const tabs=box.querySelector('.pa-tabs');
@@ -406,7 +477,8 @@
     const max=Math.max(1,...s.groups.flatMap(x=>x[1]));
     const activeDay=box.querySelector('[data-date][aria-pressed=true]')?.dataset.date;
     const activeUnit=box.querySelector('[data-unit][aria-pressed=true]')?.dataset.unit;
-    const previous={view:box.querySelector('[data-view][aria-pressed=true]')?.dataset.view,range:$('pa-range')?.value,lift:$('pa-lift')?.value,metric:$('pa-metric')?.value};
+    const previous={week:box.querySelector('[data-week][aria-pressed=true]')?.dataset.week,
+      match:box.querySelector('#pr-match')?.checked,view:box.querySelector('[data-view][aria-pressed=true]')?.dataset.view,range:$('pa-range')?.value,lift:$('pa-lift')?.value,metric:$('pa-metric')?.value};
     const selected=box.querySelector('details select')?.value, expanded=box.querySelector('details')?.open;
     box.innerHTML='<div class="pe-actions"><h2 style="margin-right:auto">My progress</h2><button data-pe="session">Train now →</button></div>'+
       '<div class="pa-tabs" role="group" aria-label="Progress view"><button data-view="week">Week</button><button data-view="trend">Trends</button><button data-view="best">Records</button><button data-view="body">Body</button></div><section data-panel="week"><div class="pe-kicker">This week</div>'+metrics+
@@ -429,7 +501,7 @@
       </section>
       <section class="pr-panel" data-panel="body" hidden></section>`);
     const sel=box.querySelector('details select');
-    progress(box,s,me,activeDay,activeUnit);
+    progress(box,s,me,activeDay,activeUnit,previous);
     dashboard(box,s.trends,previous);
     if(selected)sel.value=selected;
     if(expanded)box.querySelector('details').open=true;
