@@ -26,7 +26,7 @@ function results(q='',m='',g=''){
   fields.search.oninput();
   return chips.filter(c=>!c.hidden);
 }
-assert.equal(results().length,45);
+assert.equal(results().length,50);
 assert.equal(results('DB rows','Back').length,2);
 assert.equal(results('rdl','Hamstrings','Barbell').length,1);
 assert.equal(results('','Calves').length,1);
@@ -38,7 +38,7 @@ assert(!fields['glance-empty'].hidden);
 for(const f of Object.values(fields))f.value='';
 fields['exercise-filters'].onreset();
 assert(groups.every(g=>!g.hidden));
-assert.equal(fields['exercise-count'].textContent,'45 of 45 results');
+assert.equal(fields['exercise-count'].textContent,'50 of 50 results');
 console.log('Exercise filters, video links, aliases, no matches and reset passed');
 
 const saved=fields['exercise-saved'];
