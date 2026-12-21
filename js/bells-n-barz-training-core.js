@@ -138,23 +138,36 @@
         a.target = '_blank'; a.rel = 'noopener';
         a.textContent = ex.name;
         tdName.appendChild(a);
-        const ml = metaLine(ex);
-        if (ml){
-          const small = document.createElement('div');
-          small.className = 'mono';
-          small.style.cssText = 'font-size:11px;color:var(--muted);margin-top:3px;';
-          small.innerHTML = ml;
-          tdName.appendChild(small);
+        const demo=document.createElement('a');
+        demo.className='manual-demo';
+        demo.href=a.href;
+        demo.target='_blank';
+        demo.rel='noopener';
+        demo.textContent='Find video ↗';
+        demo.setAttribute('aria-label','Search YouTube for '+ex.name+' technique (new tab)');
+        tdName.appendChild(demo);
+        const cues = [
+          ['Load',ex.load], ['Rest',ex.rest], ['Tempo',ex.tempo],
+          ['Equipment',ex.equipment], ['Alternatives',ex.alternates]
+        ];
+        for(const [label,value] of cues){
+          if(!value)continue;
+          const cue=document.createElement('span');
+          cue.className=label==='Rest'?'manual-rest':'manual-extra';
+          cue.textContent=' '+label+' '+value;
+          tdName.appendChild(cue);
         }
         const tdPresc = document.createElement('td');
         tdPresc.textContent = prescString(ex);
+        tdPresc.dataset.label=ex.sets&&ex.reps?'Sets × reps':ex.sets?'Volume':'Target';
         tr.appendChild(tdName); tr.appendChild(tdPresc);
         table.appendChild(tr);
       });
       container.appendChild(table);
     });
+    window.bnbBlocks?.mount(container);
   }
-  function renderAllPerform(){ DAY_ORDER.forEach(renderPerform); }
+  function renderAllPerform(){ DAY_ORDER.forEach(renderPerform); window.bnbManual?.refreshWorkouts(); }
 
   // Today's Program preview on Overview (phone-width only, see CSS) — the
   // same block/exercise data and rendering the weekday tabs use via

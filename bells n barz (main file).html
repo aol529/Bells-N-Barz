@@ -732,9 +732,7 @@
     <a class="plate util" href="staff.html" id="nav-staff-link" hidden>STAFF</a>
     <div class="plate util" data-tab="inbox" id="nav-inbox-btn">INBOX</div>
     </div>
-    <div class="glance-inline-search" id="glance-inline-search">
-      <input type="text" id="search" placeholder="Search an exercise or muscle group…" autocomplete="off">
-    </div>
+
 </div>
 <div class="search-wrap">
 <div class="search-box">
@@ -778,7 +776,7 @@
 <!-- ================= OVERVIEW ================= -->
 <section class="tab-panel active" id="tab-overview">
 <div class="section-block">
-<h2>How to Use This Book</h2>
+<h2>Training sequence</h2>
 <p class="lede">Every training day follows the same five-phase preparation sequence before the main session begins. Each phase builds on the last — raising heart rate, restoring joint range, switching on the right muscles, and priming the nervous system for the specific movement pattern trained that day.</p>
 <ol class="phase-list">
 <li><b>Pulse (Raise)</b> — A short cardio burst to raise heart rate and core temperature.</li>
@@ -790,8 +788,8 @@
 <p style="font-size:14px;color:var(--muted);max-width:70ch;">Perform is organized into lettered blocks of exercises. Exercises paired within a block may be supersetted (performed back-to-back with minimal rest) or run as straight sets — use judgment based on the client's conditioning and equipment access.</p>
 <div class="section-block" id="overview-today-program">
   <h2 id="overview-today-title"></h2>
-  <div id="overview-today-blocks"></div>
-  <a href="#" id="overview-today-viewfull" class="btn2" style="display:inline-block;margin-top:14px;">View full day →</a>
+  <details class="manual-preview"><summary>Preview today’s blocks</summary><div id="overview-today-blocks"></div></details>
+  <a href="#" id="overview-today-viewfull" class="btn2" style="display:inline-block;margin-top:14px;">Open daily plan →</a>
 </div>
 <div class="grid2" style="margin-top:18px;">
 <div class="mini-card"><h4>★ Signature Hold</h4>Each day carries one defining isometric hold that reinforces the movement pattern trained: a quick, repeatable checkpoint for how well the body is moving that day.</div>
@@ -2648,15 +2646,13 @@
   <div class="glance-scope">
 
 
-<header>
-  <div class="eyebrow">Belle's n' Barz</div>
-  <h1>Exercise <span>at a Glance</span></h1>
-  <p class="sub">Quick-reference exercise bank by muscle group and movement pattern. Tap any exercise to pull up a demo.</p>
-</header>
-
-<div class="side-layout">
-<nav class="jump side-nav" id="jumpnav"></nav>
-
+<form id="exercise-filters" role="search" aria-label="Exercise library">
+<input type="search" id="search" aria-label="Search exercises" placeholder="Search exercises, e.g. DB rows" autocomplete="off">
+<select id="exercise-muscle" aria-label="Muscle group"><option value="">All muscles</option></select>
+<select id="exercise-gear" aria-label="Equipment"><option value="">All equipment</option></select>
+<div class="exercise-feedback"><button type="button" id="exercise-saved" aria-pressed="false">★ Saved</button><output id="exercise-count" aria-live="polite"></output><button type="reset">Reset filters</button></div>
+<small id="bookmark-note" role="status"></small></form>
+<div class="exercise-results">
 <main id="main">
 
   <section class="group" data-group="back">
@@ -2666,24 +2662,24 @@
     <div class="subblock">
       <div class="subblock-label">Horizontal Pulling</div>
       <div class="chip-row">
-        <a class="chip" target="_blank" rel="noopener">Bent Over Rows <span class="play">▶</span></a>
-        <a class="chip" target="_blank" rel="noopener">Seated Cable Rows <span class="play">▶</span></a>
-        <a class="chip" target="_blank" rel="noopener">T-Bar Rows <span class="play">▶</span></a>
-        <a class="chip" target="_blank" rel="noopener">Chest Supported Rows <span class="play">▶</span></a>
+        <a class="chip" target="_blank" rel="noopener" data-muscles="Back" data-gear="Barbell Dumbbells Kettlebell" data-keywords="horizontal pull">Bent Over Rows <span class="play">▶</span></a>
+        <a class="chip" target="_blank" rel="noopener" data-muscles="Back" data-gear="Cable" data-keywords="horizontal pull">Seated Cable Rows <span class="play">▶</span></a>
+        <a class="chip" target="_blank" rel="noopener" data-muscles="Back" data-gear="Landmine Machine" data-keywords="horizontal pull tbar">T-Bar Rows <span class="play">▶</span></a>
+        <a class="chip" target="_blank" rel="noopener" data-muscles="Back" data-gear="Dumbbells Machine" data-keywords="horizontal pull">Chest Supported Rows <span class="play">▶</span></a>
       </div>
     </div>
 
     <div class="subblock">
       <div class="subblock-label">Vertical Pulling</div>
       <div class="chip-row">
-        <a class="chip" target="_blank" rel="noopener">Chinups &amp; Pullups <span class="play">▶</span></a>
+        <a class="chip" target="_blank" rel="noopener" data-muscles="Back Biceps" data-gear="Pull-up-bar" data-keywords="vertical pull chin ups pull ups">Chinups &amp; Pullups <span class="play">▶</span></a>
       </div>
     </div>
 
     <div class="subblock">
       <div class="subblock-label alsosee">Also see</div>
       <div class="chip-row">
-        <a class="chip category" target="_blank" rel="noopener">Pulldowns &amp; Pullovers <span class="play">▶</span></a>
+        <a class="chip category" target="_blank" rel="noopener" data-muscles="Back" data-gear="Cable Machine Bands Dumbbells" data-keywords="lat pull down vertical pull">Pulldowns &amp; Pullovers <span class="play">▶</span></a>
       </div>
     </div>
   </section>
@@ -2695,17 +2691,17 @@
     <div class="subblock">
       <div class="subblock-label">Horizontal Pushing</div>
       <div class="chip-row">
-        <a class="chip" target="_blank" rel="noopener">Low Incline Barbell Bench Press <span class="play">▶</span></a>
-        <a class="chip" target="_blank" rel="noopener">Flat Dumbbell Bench Press <span class="play">▶</span></a>
-        <a class="chip" target="_blank" rel="noopener">Decline Bench Press <span class="play">▶</span></a>
-        <a class="chip" target="_blank" rel="noopener">High Incline Bench Press <span class="play">▶</span></a>
+        <a class="chip" target="_blank" rel="noopener" data-muscles="Chest" data-gear="Barbell" data-keywords="horizontal push">Low Incline Barbell Bench Press <span class="play">▶</span></a>
+        <a class="chip" target="_blank" rel="noopener" data-muscles="Chest" data-gear="Dumbbells" data-keywords="horizontal push">Flat Dumbbell Bench Press <span class="play">▶</span></a>
+        <a class="chip" target="_blank" rel="noopener" data-muscles="Chest" data-gear="Barbell Dumbbells Machine" data-keywords="horizontal push">Decline Bench Press <span class="play">▶</span></a>
+        <a class="chip" target="_blank" rel="noopener" data-muscles="Chest Shoulders" data-gear="Barbell Dumbbells Machine" data-keywords="incline push">High Incline Bench Press <span class="play">▶</span></a>
       </div>
     </div>
 
     <div class="subblock">
       <div class="subblock-label">Flyes</div>
       <div class="chip-row">
-        <a class="chip" target="_blank" rel="noopener">Flat / Incline / Decline Flyes <span class="play">▶</span></a>
+        <a class="chip" target="_blank" rel="noopener" data-muscles="Chest" data-gear="Dumbbells Cable" data-keywords="fly flies">Flat / Incline / Decline Flyes <span class="play">▶</span></a>
       </div>
     </div>
   </section>
@@ -2717,19 +2713,19 @@
     <div class="subblock">
       <div class="subblock-label">Vertical Pushing</div>
       <div class="chip-row">
-        <a class="chip" target="_blank" rel="noopener">Standing / Seated Overhead Shoulder Press <span class="play">▶</span></a>
-        <a class="chip" target="_blank" rel="noopener">Lateral Raises <span class="play">▶</span></a>
-        <a class="chip" target="_blank" rel="noopener">Front Raises <span class="play">▶</span></a>
+        <a class="chip" target="_blank" rel="noopener" data-muscles="Shoulders" data-gear="Barbell Dumbbells Kettlebell Machine" data-keywords="vertical push ohp military press">Standing / Seated Overhead Shoulder Press <span class="play">▶</span></a>
+        <a class="chip" target="_blank" rel="noopener" data-muscles="Shoulders" data-gear="Dumbbells Cable Machine Bands" data-keywords="side delts">Lateral Raises <span class="play">▶</span></a>
+        <a class="chip" target="_blank" rel="noopener" data-muscles="Shoulders" data-gear="Barbell Dumbbells Cable Bands" data-keywords="anterior delts">Front Raises <span class="play">▶</span></a>
       </div>
     </div>
 
     <div class="subblock">
       <div class="subblock-label alsosee">Also see</div>
       <div class="chip-row">
-        <a class="chip category" target="_blank" rel="noopener">Presses <span class="play">▶</span></a>
-        <a class="chip category" target="_blank" rel="noopener">Raises <span class="play">▶</span></a>
-        <a class="chip category" target="_blank" rel="noopener">Shrugs <span class="play">▶</span></a>
-        <a class="chip category" target="_blank" rel="noopener">Rotations <span class="play">▶</span></a>
+        <a class="chip category" target="_blank" rel="noopener" data-muscles="Shoulders" data-gear="Barbell Dumbbells Kettlebell Machine" data-keywords="vertical push">Presses <span class="play">▶</span></a>
+        <a class="chip category" target="_blank" rel="noopener" data-muscles="Shoulders" data-gear="Dumbbells Cable Bands" data-keywords="delts">Raises <span class="play">▶</span></a>
+        <a class="chip category" target="_blank" rel="noopener" data-muscles="Shoulders Back" data-gear="Barbell Dumbbells Cable Machine" data-keywords="traps">Shrugs <span class="play">▶</span></a>
+        <a class="chip category" target="_blank" rel="noopener" data-muscles="Shoulders" data-gear="Dumbbells Cable Bands" data-keywords="rotator cuff">Rotations <span class="play">▶</span></a>
       </div>
     </div>
   </section>
@@ -2741,10 +2737,10 @@
     <div class="subblock">
       <div class="subblock-label">Curls</div>
       <div class="chip-row">
-        <a class="chip" target="_blank" rel="noopener">Standing Biceps Curl <span class="play">▶</span></a>
-        <a class="chip" target="_blank" rel="noopener">Seated Biceps Curl <span class="play">▶</span></a>
-        <a class="chip" target="_blank" rel="noopener">Preacher Curls <span class="play">▶</span></a>
-        <a class="chip" target="_blank" rel="noopener">Cable Curls <span class="play">▶</span></a>
+        <a class="chip" target="_blank" rel="noopener" data-muscles="Biceps" data-gear="Barbell Dumbbells Cable Bands" data-keywords="elbow flexion">Standing Biceps Curl <span class="play">▶</span></a>
+        <a class="chip" target="_blank" rel="noopener" data-muscles="Biceps" data-gear="Dumbbells" data-keywords="elbow flexion">Seated Biceps Curl <span class="play">▶</span></a>
+        <a class="chip" target="_blank" rel="noopener" data-muscles="Biceps" data-gear="Barbell Dumbbells Cable Machine" data-keywords="elbow flexion">Preacher Curls <span class="play">▶</span></a>
+        <a class="chip" target="_blank" rel="noopener" data-muscles="Biceps" data-gear="Cable" data-keywords="elbow flexion">Cable Curls <span class="play">▶</span></a>
       </div>
     </div>
   </section>
@@ -2756,9 +2752,9 @@
     <div class="subblock">
       <div class="subblock-label">Extensions</div>
       <div class="chip-row">
-        <a class="chip" target="_blank" rel="noopener">Laying Triceps Extension (Skull-Crushers) <span class="play">▶</span></a>
-        <a class="chip" target="_blank" rel="noopener">Triceps Cable Press-Downs <span class="play">▶</span></a>
-        <a class="chip" target="_blank" rel="noopener">Overhead Triceps Extension <span class="play">▶</span></a>
+        <a class="chip" target="_blank" rel="noopener" data-muscles="Triceps" data-gear="Barbell Dumbbells Cable" data-keywords="lying skullcrushers elbow extension">Laying Triceps Extension (Skull-Crushers) <span class="play">▶</span></a>
+        <a class="chip" target="_blank" rel="noopener" data-muscles="Triceps" data-gear="Cable" data-keywords="pushdown push down elbow extension">Triceps Cable Press-Downs <span class="play">▶</span></a>
+        <a class="chip" target="_blank" rel="noopener" data-muscles="Triceps" data-gear="Barbell Dumbbells Cable Bands" data-keywords="elbow extension">Overhead Triceps Extension <span class="play">▶</span></a>
       </div>
     </div>
   </section>
@@ -2770,18 +2766,18 @@
     <div class="subblock">
       <div class="subblock-label">Quad Dominant</div>
       <div class="chip-row">
-        <a class="chip" target="_blank" rel="noopener">Squats / Front Squats <span class="play">▶</span></a>
-        <a class="chip" target="_blank" rel="noopener">Lunges <span class="play">▶</span></a>
-        <a class="chip" target="_blank" rel="noopener">Leg Press <span class="play">▶</span></a>
-        <a class="chip" target="_blank" rel="noopener">Leg Extensions <span class="play">▶</span></a>
+        <a class="chip" target="_blank" rel="noopener" data-muscles="Quads Glutes" data-gear="Barbell Dumbbells Kettlebell Bodyweight" data-keywords="knee dominant">Squats / Front Squats <span class="play">▶</span></a>
+        <a class="chip" target="_blank" rel="noopener" data-muscles="Quads Glutes" data-gear="Barbell Dumbbells Kettlebell Bodyweight" data-keywords="single leg">Lunges <span class="play">▶</span></a>
+        <a class="chip" target="_blank" rel="noopener" data-muscles="Quads Glutes" data-gear="Machine" data-keywords="knee dominant">Leg Press <span class="play">▶</span></a>
+        <a class="chip" target="_blank" rel="noopener" data-muscles="Quads" data-gear="Machine" data-keywords="knee extension">Leg Extensions <span class="play">▶</span></a>
       </div>
     </div>
 
     <div class="subblock">
       <div class="subblock-label alsosee">Also see</div>
       <div class="chip-row">
-        <a class="chip category" target="_blank" rel="noopener">Hip Adductions <span class="play">▶</span></a>
-        <a class="chip category" target="_blank" rel="noopener">Calf Raises <span class="play">▶</span></a>
+        <a class="chip category" target="_blank" rel="noopener" data-muscles="Adductors" data-gear="Cable Machine Bands Bodyweight" data-keywords="inner thigh">Hip Adductions <span class="play">▶</span></a>
+        <a class="chip category" target="_blank" rel="noopener" data-muscles="Calves" data-gear="Dumbbells Machine Bodyweight" data-keywords="calves">Calf Raises <span class="play">▶</span></a>
       </div>
     </div>
   </section>
@@ -2793,21 +2789,21 @@
     <div class="subblock">
       <div class="subblock-label">Hip / Hamstring Dominant</div>
       <div class="chip-row">
-        <a class="chip" target="_blank" rel="noopener">Deadlifts (all variations) <span class="play">▶</span></a>
-        <a class="chip" target="_blank" rel="noopener">Glute-Ham Raises <span class="play">▶</span></a>
-        <a class="chip" target="_blank" rel="noopener">Hyperextensions <span class="play">▶</span></a>
-        <a class="chip" target="_blank" rel="noopener">Pull-Throughs <span class="play">▶</span></a>
-        <a class="chip" target="_blank" rel="noopener">Good-Mornings <span class="play">▶</span></a>
-        <a class="chip" target="_blank" rel="noopener">Leg Curls <span class="play">▶</span></a>
+        <a class="chip" target="_blank" rel="noopener" data-muscles="Glutes Hamstrings Back" data-gear="Barbell Dumbbells Kettlebell" data-keywords="hip hinge romanian rdl">Deadlifts (all variations) <span class="play">▶</span></a>
+        <a class="chip" target="_blank" rel="noopener" data-muscles="Hamstrings Glutes" data-gear="Machine" data-keywords="ghr">Glute-Ham Raises <span class="play">▶</span></a>
+        <a class="chip" target="_blank" rel="noopener" data-muscles="Back Glutes Hamstrings" data-gear="Machine" data-keywords="back extension">Hyperextensions <span class="play">▶</span></a>
+        <a class="chip" target="_blank" rel="noopener" data-muscles="Glutes Hamstrings" data-gear="Cable Bands" data-keywords="hip hinge">Pull-Throughs <span class="play">▶</span></a>
+        <a class="chip" target="_blank" rel="noopener" data-muscles="Glutes Hamstrings Back" data-gear="Barbell Bands" data-keywords="hip hinge">Good-Mornings <span class="play">▶</span></a>
+        <a class="chip" target="_blank" rel="noopener" data-muscles="Hamstrings" data-gear="Machine Bands" data-keywords="knee flexion">Leg Curls <span class="play">▶</span></a>
       </div>
     </div>
 
     <div class="subblock">
       <div class="subblock-label alsosee">Also see</div>
       <div class="chip-row">
-        <a class="chip category" target="_blank" rel="noopener">Hip Raises / Thrusts <span class="play">▶</span></a>
-        <a class="chip category" target="_blank" rel="noopener">Hip Abductions <span class="play">▶</span></a>
-        <a class="chip category" target="_blank" rel="noopener">Stepups <span class="play">▶</span></a>
+        <a class="chip category" target="_blank" rel="noopener" data-muscles="Glutes" data-gear="Barbell Dumbbells Machine Bodyweight" data-keywords="bridge">Hip Raises / Thrusts <span class="play">▶</span></a>
+        <a class="chip category" target="_blank" rel="noopener" data-muscles="Glutes" data-gear="Cable Machine Bands Bodyweight" data-keywords="outer hip">Hip Abductions <span class="play">▶</span></a>
+        <a class="chip category" target="_blank" rel="noopener" data-muscles="Quads Glutes" data-gear="Dumbbells Kettlebell Bodyweight" data-keywords="step ups">Stepups <span class="play">▶</span></a>
       </div>
     </div>
   </section>
@@ -2819,16 +2815,16 @@
     <div class="subblock">
       <div class="subblock-label">Movement Categories</div>
       <div class="chip-row">
-        <a class="chip category" target="_blank" rel="noopener">Stability <span class="play">▶</span></a>
-        <a class="chip category" target="_blank" rel="noopener">Rotational <span class="play">▶</span></a>
-        <a class="chip category" target="_blank" rel="noopener">Trunk Flexion <span class="play">▶</span></a>
-        <a class="chip category" target="_blank" rel="noopener">Hip Flexion <span class="play">▶</span></a>
-        <a class="chip category" target="_blank" rel="noopener">Side Flexion <span class="play">▶</span></a>
+        <a class="chip category" target="_blank" rel="noopener" data-muscles="Core" data-gear="Bodyweight Cable Bands" data-keywords="plank anti rotation">Stability <span class="play">▶</span></a>
+        <a class="chip category" target="_blank" rel="noopener" data-muscles="Core" data-gear="Cable Bands Bodyweight" data-keywords="rotation obliques">Rotational <span class="play">▶</span></a>
+        <a class="chip category" target="_blank" rel="noopener" data-muscles="Core" data-gear="Bodyweight Cable" data-keywords="abs crunch">Trunk Flexion <span class="play">▶</span></a>
+        <a class="chip category" target="_blank" rel="noopener" data-muscles="Core" data-gear="Bodyweight Pull-up-bar" data-keywords="leg raises">Hip Flexion <span class="play">▶</span></a>
+        <a class="chip category" target="_blank" rel="noopener" data-muscles="Core" data-gear="Bodyweight Dumbbells Cable" data-keywords="obliques lateral flexion">Side Flexion <span class="play">▶</span></a>
       </div>
     </div>
   </section>
 
-  <div id="glance-empty">No exercises match that search.</div>
+  <div id="glance-empty">No matches. Try another term or reset the filters.</div>
 
 </main>
 </div>
@@ -3167,67 +3163,8 @@
 /* ---------------- REPORTS (Revenue / Attendance / Retention) ---------------- */
 <!-- LAZY-LOADED MODULE: bells-n-barz-reports.js (loaded on demand — see bnbLoadModule) -->
 </script>
-<script>
-/* ---- Exercise Glance: search + jump-nav wiring (scoped to .glance-scope) ---- */
-(function(){
-
-  // Wire every chip to a YouTube demo search, and category chips to a broader search.
-  document.querySelectorAll('a.chip').forEach(function(chip){
-    var name = chip.textContent.replace('▶','').trim();
-    var isCategory = chip.classList.contains('category');
-    var query = isCategory ? (name + ' exercises') : (name + ' exercise tutorial form');
-    chip.href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(query);
-  });
-
-  // Build jump nav from groups
-  var jumpnav = document.getElementById('jumpnav');
-  document.querySelectorAll('section.group').forEach(function(sec){
-    var title = sec.querySelector('.group-title').textContent;
-    var id = sec.getAttribute('data-group');
-    sec.id = id;
-    var a = document.createElement('a');
-    a.href = '#' + id;
-    a.textContent = title;
-    jumpnav.appendChild(a);
-  });
-
-  // Search / filter
-  var searchInput = document.getElementById('search');
-  var groups = document.querySelectorAll('section.group');
-  var emptyState = document.getElementById('glance-empty');
-
-  searchInput.addEventListener('input', function(){
-    var q = searchInput.value.trim().toLowerCase();
-    var anyVisible = false;
-
-    groups.forEach(function(sec){
-      var chips = sec.querySelectorAll('a.chip');
-      var groupTitle = sec.querySelector('.group-title').textContent.toLowerCase();
-      var groupMatches = groupTitle.includes(q);
-      var chipMatchCount = 0;
-
-      chips.forEach(function(chip){
-        var text = chip.textContent.toLowerCase();
-        var match = q === '' || groupMatches || text.includes(q);
-        chip.style.display = match ? '' : 'none';
-        if (match) chipMatchCount++;
-      });
-
-      sec.querySelectorAll('.subblock').forEach(function(sb){
-        var visibleChips = sb.querySelectorAll('a.chip:not([style*="display: none"])').length;
-        sb.style.display = visibleChips > 0 ? '' : 'none';
-      });
-
-      var sectionVisible = chipMatchCount > 0;
-      sec.classList.toggle('hidden', !sectionVisible);
-      if (sectionVisible) anyVisible = true;
-    });
-
-    emptyState.style.display = anyVisible ? 'none' : 'block';
-  });
-
-})();
-</script>
+<script src="js/manual-prefs.js?v=__BUILD__"></script>
+<script src="js/manual-search.js?v=__BUILD__"></script>
 <script src="js/bells-n-barz-sounds.js?v=__BUILD__"></script>
 <script src="js/bells-n-barz-lift-tools.js?v=__BUILD__"></script>
 <script src="js/exercise-library.js?v=__BUILD__"></script>
@@ -3301,6 +3238,8 @@
 </script>
 
 <script src="js/performance-stats.js?v=__BUILD__"></script><script src="js/provider-directory.js?v=__BUILD__"></script><script src="js/week-builder.js?v=__BUILD__"></script><script src="js/recovery.js?v=__BUILD__"></script><script src="js/community.js?v=__BUILD__"></script><script src="js/performance.js?v=__BUILD__"></script><script src="js/workout-views.js?v=__BUILD__"></script>
+<script src="js/manual.js?v=__BUILD__"></script>
+<script src="js/manual-blocks.js?v=__BUILD__"></script>
 <script src="js/compact-tables.js?v=__BUILD__"></script>
 </body>
 </html>

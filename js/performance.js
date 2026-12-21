@@ -215,6 +215,23 @@
     }
     window.BNB_RECOVERY.open({modal,body,show,begin,today,homeTitle,esc});
   });
+  window.bnbManualWorkout={
+    label(d){
+      if(!names[d]||!lifts(d).length)return '';
+      return (tc.resumeDay()===d&&!tc.isFreeformDay(d)?'Resume ':'Start ')+names[d]+' workout';
+    },
+    open(d){
+      if(!names[d]||!lifts(d).length)return;
+      if(tc.resumeDay()===d&&!tc.isFreeformDay(d)){
+        tc.resumeHomeDay(d);
+        go('session');
+        requestAnimationFrame(()=>window.bnbViews?.resume());
+        return;
+      }
+      if(tc.isFreeformDay(d)&&!confirm('Open the '+names[d]+' programme? Your freeform entries will stay in the Freeform view.'))return;
+      begin(d);
+    }
+  };
   $('wf-start').onclick=()=>{
     const day=tc.resumeDay();
     if(!day)return begin(today());

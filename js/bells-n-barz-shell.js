@@ -169,7 +169,7 @@ const tabLabels = {overview:'Overview', mon:'Monday', tue:'Tuesday', wed:'Wednes
 // you're on Overview itself. Keep it lit for the whole Manual section (Overview,
 // any weekday, Appendix, Glance) so the top pill still shows where you are.
 const navManualBtn = document.getElementById('nav-manual-btn');
-const manualTabs = ['overview','mon','tue','wed','thu','fri','sat','sun','appendix','glance'];
+const manualTabs = ['overview','mon','tue','wed','thu','fri','sat','sun','appendix','glance','log','credits'];
 
 /* ---------------- MEMBER / ADMIN NESTED PAGES ---------------- */
 // LIVE SESH/TIME/WEIGHT/TRACK live inside one MEMBER page (and BILLING inside
@@ -333,6 +333,7 @@ function switchTab(rawTab, scrollTop){
   if (navAdminBtn) navAdminBtn.classList.toggle('active', adminSectionTabs.includes(tab));
   document.querySelectorAll('.tab-panel').forEach(sec => sec.classList.remove('active'));
   panel.classList.add('active');
+  window.bnbManual?.sync(tab);
   // Nested tab (lives inside the MEMBER or ADMIN page): also show the right
   // inner .member-section/.admin-section — the outer panel alone has no
   // visible content otherwise, since each nested section defaults to hidden.
@@ -452,8 +453,6 @@ function switchTab(rawTab, scrollTop){
   // in a separate module that doesn't call back here when a payment is
   // logged — refresh on tab-open so that line doesn't go stale.
   if (tab === 'coach' && typeof window.coachOnTabShown === 'function') window.coachOnTabShown();
-  const glanceInlineSearch = document.getElementById('glance-inline-search');
-  if (glanceInlineSearch) glanceInlineSearch.classList.toggle('show', tab === 'glance');
   if (scrollTop !== false) window.scrollTo({top: 0, behavior:window.BnbFeedback.motion()?'smooth':'instant'});
   // Landing via the generic 'member'/'admin' pill (mobile tile screen, no
   // section pre-selected) writes '#member'/'#admin' instead of the resolved
@@ -1609,10 +1608,11 @@ if (fdWrap) funcDetails.forEach(f => {
 const SEARCH_SELECTORS = 'td, p, li, h2, h3, h4, .callout, .name, .drill-index a, .fname, caption, .timer-name, .timer-spec';
 let searchIndex = [];
 
-function buildSearchIndex(){
-  searchIndex = [];
+function buildSearchIndex(daysOnly=false){
+  searchIndex = daysOnly ? searchIndex.filter(row=>!weekdayTabs.includes(row.tab)) : [];
   document.querySelectorAll('.tab-panel').forEach(panel => {
     const tabId = panel.id.replace('tab-', '');
+    if(daysOnly && !weekdayTabs.includes(tabId))return;
     const seen = new Set();
     panel.querySelectorAll(SEARCH_SELECTORS).forEach(el => {
       // Skip containers whose text is already captured by a more specific descendant match
@@ -1697,9 +1697,11 @@ function runSearch(q){
 function jumpToResult(match, q){
   previousLocation = {
     tab: getCurrentTab(),
+    manual: window.bnbManual?.state(),
     scrollY: window.scrollY
   };
   switchTab(match.tab, false);
+  window.bnbManual?.reveal(match.el);
   searchResultsEl.classList.remove('show');
   requestAnimationFrame(() => {
     match.el.scrollIntoView({behavior:window.BnbFeedback.motion()?'smooth':'instant', block:'center'});
@@ -1715,6 +1717,7 @@ backPill.addEventListener('click', () => {
   if (!previousLocation) return;
   const target = previousLocation;
   switchTab(target.tab, false);
+  window.bnbManual?.restore(target.manual);
   requestAnimationFrame(() => window.scrollTo({top: target.scrollY, behavior:window.BnbFeedback.motion()?'smooth':'instant'}));
   hideBackPill();
 });
