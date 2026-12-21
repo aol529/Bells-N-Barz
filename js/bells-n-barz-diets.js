@@ -94,7 +94,7 @@
 
   function weekTableHtml(week){
     return '<table class="admin-table diet-week"><tr>' + week.head.map(h=> '<th>' + esc(h) + '</th>').join('') + '</tr>' +
-      week.rows.map(r=> '<tr>' + r.map((c, i)=> i === 0 ? '<th scope="row">' + esc(c) + '</th>' : '<td>' + esc(c) + '</td>').join('') + '</tr>').join('') + '</table>';
+      week.rows.map(r=> '<tr>' + r.map((c, i)=> i === 0 ? '<th scope="row">' + esc(c) + '</th>' : '<td data-meal="' + esc(week.head[i]||'') + '">' + esc(c) + '</td>').join('') + '</tr>').join('') + '</table>';
   }
 
   function howHtml(diet, variant, answers){

@@ -452,3 +452,116 @@ body.bnb-is-offline.rest-showing #t-toast{bottom:160px}
 @media(prefers-reduced-motion:reduce){
   #t-toast,#site-home button,#site-gym button,.rest-bar,.rest-bar .rest-fill{transition:none!important}
 }
+
+/* Responsive reading layouts. No global clipping or horizontal scroll lock. */
+@media screen{
+  #site-gym :is(.weight-history,.section-block,.page-main,.member-section,.weight-chart-card,.side-layout,.sched-scope,.gym-layout,#mls-pr-board){
+    min-width:0;max-width:100%;box-sizing:border-box
+  }
+  #site-gym :is(.weight-history-table,.ref-table,table.block,.bp-scale,.diet-week) :is(th,td){
+    overflow-wrap:anywhere;white-space:normal;min-width:0
+  }
+  #site-gym table.compact-rows{display:block;width:100%;min-width:0;border:0;background:none}
+  /* Older trackers set display:table on load. Leave display:none intact. */
+  #site-gym table.compact-rows[style*="display: table"]{display:block!important}
+  #site-gym .compact-rows>tbody{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+  #site-gym .compact-rows .compact-heading{
+    position:absolute;width:1px;height:1px;clip-path:inset(50%);white-space:nowrap;overflow:hidden
+  }
+  #site-gym .compact-rows tr:not(.compact-heading){
+    display:block;min-width:0;border:1px solid var(--line);border-radius:14px;
+    background:var(--surface);padding:4px 12px
+  }
+  #site-gym .compact-rows tr td{
+    display:block;text-align:left;padding:9px 0;border:0;border-bottom:1px solid var(--line);
+    font:400 .94rem/1.45 var(--pe-body);width:auto;max-width:none;color:var(--text)
+  }
+  #site-gym .compact-rows td:last-child{border-bottom:0}
+  #site-gym .compact-rows td:first-child{font-weight:600;color:var(--ui-ink)}
+  #site-gym .compact-rows td::before{
+    content:var(--field);display:inline-block;width:34%;padding-right:8px;box-sizing:border-box;
+    vertical-align:top;font:500 .82rem/1.6 var(--pe-body);color:var(--muted)
+  }
+  .compact-rows td:nth-child(1){--field:var(--field-1)}
+  .compact-rows td:nth-child(2){--field:var(--field-2)}
+  .compact-rows td:nth-child(3){--field:var(--field-3)}
+  .compact-rows td:nth-child(4){--field:var(--field-4)}
+  .compact-rows td:nth-child(5){--field:var(--field-5)}
+  .compact-rows td:nth-child(6){--field:var(--field-6)}
+  .compact-rows td:nth-child(7){--field:var(--field-7)}
+  .compact-rows td:nth-child(8){--field:var(--field-8)}
+  #site-gym .compact-rows.ref-table td::before,
+  #site-gym #mls-history-table.compact-rows td:is(:nth-child(4),:nth-child(5))::before{
+    display:block;width:auto;margin-bottom:3px
+  }
+  #site-gym .compact-rows td button{min-width:44px;min-height:44px;max-width:100%;white-space:normal}
+  #site-gym :is(.mls-history-head,.mls-history-acts,.weight-chart-legend,.weight-clear-row,.day-stats-line),
+  .profile-card :is(.pf-tabs,.pf-seg),#tab-member.me-section-mode .me-group-pills:not(:empty){
+    flex-wrap:wrap;max-width:100%;min-width:0;gap:8px
+  }
+  #site-gym :is(.mls-history-head,.mls-history-acts){display:flex;align-items:center;justify-content:space-between}
+  #site-gym .mls-history-acts button,.profile-card :is(.pf-tabs,.pf-seg) button,#tab-member .me-pill{
+    flex:1 1 auto;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;min-height:44px
+  }
+  #site-gym :is(.me-pill,.mls-history-acts button){padding-inline:12px}
+  .sched-scope .coach-pick,.blog-scope .fr-row{
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));scroll-snap-type:none;gap:12px
+  }
+  .sched-scope .coach-pick .coach-pick-card,.blog-scope .fr-row .fr-card{min-width:0;overflow-wrap:anywhere}
+  .sched-scope .coach-pick-card small{white-space:normal}
+  #site-gym :is(.plate-title,.plate-desc,.ls-ex-head,.cs-freeform-name,.wp-extra,.ls-field,.t-field),
+  #ex-browser :is(h2,b,small,select,input),#wf-modal :is(fieldset,label,input,select,article){
+    min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere
+  }
+  #site-gym :is(.cs-freeform-name,.t-field select,.ls-field input),#ex-browser .ex-filters>*{min-width:0;max-width:100%}
+  #site-gym :is(.t-row2,.t-row3,.t-row4)>*,.pr-split>*,#wb .wb-dose>*{min-width:0}
+  #wb .wb-dose{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,1fr)}
+  #site-gym :is(.wm-cal,.sk-days){min-width:0;max-width:100%}
+  #site-gym .wm-cal{grid-template-columns:repeat(7,minmax(0,1fr))}
+  #site-gym .wm-cal>*{min-width:0}
+}
+@media screen and (max-width:960px){
+  #site-gym #rack-top-inner, #site-gym nav.rack.rack-side .rack-inner{
+    flex-wrap:wrap;min-width:0;max-width:100%;box-sizing:border-box
+  }
+  #main-pill-switch{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:4px;min-width:0;max-width:100%}
+  #main-pill-switch .plate{flex:1 1 76px;min-width:0;white-space:normal;overflow-wrap:anywhere;text-align:center;padding-inline:5px}
+  .outer-header-inner .outer-brand{min-width:0;overflow-wrap:anywhere}
+  #site-gym .diet-week:has([data-meal]){display:block;min-width:0;width:100%}
+  #site-gym .diet-week:has([data-meal]) tbody{display:block}
+  #site-gym .diet-week:has([data-meal]) tr:first-child{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+  #site-gym .diet-week tr:has([data-meal]){display:grid;grid-template-columns:minmax(0,1fr);margin-block:12px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+  #site-gym .diet-week [data-meal]::before{content:attr(data-meal);display:block;color:var(--ui-ink);font-weight:600}
+}
+@media screen and (max-width:640px){
+  #site-gym .mls-history-acts{width:100%}
+  #site-gym .mls-history-acts button{flex:1 1 115px;font-size:.875rem}
+  #site-gym .ls-ex-head>*{min-width:0;max-width:100%}
+  #site-gym .ls-ex-head .ls-ex-name{flex-basis:100%}
+  #site-gym .ls-ex-head .ls-ex-presc{white-space:normal}
+  #site-gym table.block,#site-gym table.block tbody,#site-gym table.block tr,#site-gym table.block td,#site-gym table.block caption{display:block;width:100%;box-sizing:border-box}
+  #site-gym table.block caption{overflow-wrap:anywhere}
+  #site-gym table.block td:last-child{padding-top:0;border-top:0;text-align:left;max-width:none}
+  #ex-browser .ex-filters button,#wb .wb-row button,#wf-modal .pe-actions button{white-space:normal;overflow-wrap:anywhere;min-width:0}
+  #site-gym .day-head,#site-gym .cs-mode-row,.sched-scope .moon-strip{flex-wrap:wrap}
+  #site-gym :is(.weight-chart-legend,.weight-clear-row,.mls-history-acts)>*{min-width:0;overflow-wrap:anywhere;white-space:normal}
+  #site-gym .pp-stages{grid-template-columns:minmax(0,1fr)}
+}
+@media screen and (max-width:400px){
+  #main-pill-switch .plate{flex-basis:28%}
+  #ex-browser .ex-filters select{grid-column:1/-1;width:100%}
+  #ex-browser #ex-grid{grid-template-columns:minmax(0,1fr)}
+  #wb .wb-dose{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #wb .wb-dose label:nth-child(2){grid-row:2;grid-column:1/-1}
+  #site-gym :is(.t-row2,.t-row3,.t-row4){grid-template-columns:minmax(0,1fr)}
+  #site-gym .ls-exercise .ls-set input[type=text]{flex-basis:48px}
+  #site-gym .compact-rows td::before{display:block;width:auto}
+  #site-gym .compact-rows td:last-child:has(button)::before{display:none}
+  #site-gym .compact-rows td button{margin:2px 4px 2px 0}
+  .outer-header-inner .outer-brand{font-size:0}
+}
+/* At a glance: the muscle-group jump links wrap on narrow screens instead of running off the side. */
+@media (max-width:899px){
+  .glance-scope #jumpnav{flex-wrap:wrap;overflow-x:visible}
+  .glance-scope #jumpnav a{flex:1 1 auto;min-width:0;white-space:normal;text-align:center}
+}
