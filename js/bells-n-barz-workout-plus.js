@@ -112,20 +112,115 @@
     return {wt:top.wt,reps:target,why:low<hi?'Keep the load and build from your lowest set of '+low+' reps.':
       'Repeat the target until all planned working sets are confirmed.'};
   }
+  // Conservative review: compare full, ordinary sets at one load on distinct dates.
+  // Never infer readiness from a best set, incomplete row, or missing effort information.
+  function progressionReview(history,key,name,prescription,count,today=new Date()){
+    const text=String(prescription||'').trim();
+    const hold=/\b(?:hold|hang|wall sit|horse stance|plank)\b/i.test(name);
+    const range=text.match(hold?/^(\d+)(?:\s*[-–]\s*(\d+))?\s*(?:s|sec|secs|seconds)$/i:/^(\d+)(?:\s*[-–]\s*(\d+))?(?:\s*(?:\/|per\s+|each\s+)?\s*(?:side|leg|arm|each))?$/i);
+    const no=(kind,why)=>({kind,why});
+    if(!range||!Number.isInteger(count)||count<1||count>30||
+       (!hold&&/jump|plyometric|explosive|\bfast\b|speed work|push press|swing/i.test(name)))
+      return no('manual','Use the original prescription; this scheme needs a manual review.');
+    const lo=Number(range[1]),hi=Number(range[2]||lo);
+    if(lo<1||hi<lo||hi>(hold?300:50))return no('manual','Use the original prescription; this scheme needs a manual review.');
+    const id=key(name||''); if(!id)return no('manual','Use the original prescription; this scheme needs a manual review.');
+    const dateKey=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+    const cutoff=new Date(today);cutoff.setDate(cutoff.getDate()-42);
+    const from=dateKey(cutoff),to=dateKey(today),dates=new Map();
+    for(const h of history){
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(h.dateIso||'')||h.dateIso<from||h.dateIso>=to)continue;
+      for(const ex of h.exercises||[]){
+        if(key(ex.name||'')!==id)continue;
+        const raw=(ex.sets||[]).filter(s=>s&&s.type!=='w');
+        if(!raw.length)continue;
+        const list=dates.get(h.dateIso)||[];
+        list.push({raw,presc:String(ex.presc||'')}); dates.set(h.dateIso,list);
+      }
+    }
+    const sessions=[...dates].sort((a,b)=>b[0].localeCompare(a[0])).slice(0,3);
+    if(!sessions.length)return no('insufficient','Log completed working sets before reviewing progression.');
+    const parse=([date,entries])=>{
+      if(entries.length!==1)return null; // multiple sessions on one date are ambiguous
+      const {raw,presc}=entries[0];
+      if(raw.length!==count||raw.some(s=>s.done!==true||s.type))return null;
+      // A hold must have a logged duration prescription; never reinterpret historical reps as seconds.
+      if(hold&&!/\b(?:s|sec|secs|seconds)\b/i.test(presc))return null;
+      if(!hold&&/\b(?:s|sec|secs|seconds|min|minutes)\b/i.test(presc))return null;
+      const sets=raw.map(s=>{
+        const weight=String(s.wt??'').trim(), reps=String(s.reps??'').trim();
+        const bw=/^(?:bw|bodyweight)$/i.test(weight)||(hold&&weight==='');
+        if((!bw&&!/^\d+(?:[.,]\d+)?(?:\s*kg)?$/i.test(weight))||!/^\d+$/.test(reps))return null;
+        const wt=bw?0:Number(weight.replace(/\s*kg$/i,'').replace(',','.'));
+        const n=Number(reps), rir=String(s.rir??'').trim();
+        return Number.isFinite(wt)&&wt>=0&&n>0&&n<=(hold?600:100)?{wt,n,rir:/^[0-4]$/.test(rir)?Number(rir):null}:null;
+      });
+      if(sets.some(s=>!s)||sets.some(s=>s.wt!==sets[0].wt))return null;
+      return {date,wt:sets[0].wt,low:Math.min(...sets.map(s=>s.n)),fresh:!sets.some(s=>s.rir!==null&&s.rir<2)};
+    };
+    const [last,prior,third]=sessions.map(parse);
+    if(!last)return no('manual','Latest sets are incomplete, mixed-load, or not comparable. Review manually.');
+    const same=s=>s&&s.wt===last.wt;
+    const comparable= same(prior);
+    // Last time's numbers again: also what an increase falls back to when it is paused.
+    const repeat=why=>({kind:'maintain',why,...(last.wt>0?{wt:last.wt,reps:Math.min(hi,Math.max(lo,last.low))}:{})});
+    if(last.low<lo){
+      if(comparable&&prior.low<lo){
+        return no(same(third)&&third.low<lo?'deload':'reduce',same(third)&&third.low<lo?
+          'Short of the range three times running. Consider a lighter week.':
+          'Short of the range twice running. Consider less weight or fewer sets.');
+      }
+      return repeat('Short of the range last time. Same weight, aim for the bottom of it.');
+    }
+    if(hold){
+      if(hi>lo&&last.low<hi&&comparable&&prior.low>=last.low){
+        const n=Math.min(hi,last.low+5);
+        return no('duration','Try '+n+' seconds if the last holds felt steady.');
+      }
+      return no('maintain','Repeat the same hold, steady to the end.');
+    }
+    if(last.low>=hi){
+      if(comparable&&prior.low>=hi&&last.fresh&&prior.fresh&&last.wt>0){
+        return {kind:'load',why:'Top of the range twice running. Add a little weight.',wt:last.wt+step(last.wt),reps:lo,keep:{wt:last.wt,reps:hi}};
+      }
+      return repeat(last.fresh?'Top of the range. Do it once more, then add weight.':'Last time was hard. Repeat it before adding more.');
+    }
+    if(last.fresh){
+      const n=Math.min(hi,last.low+1);
+      if(last.wt>0)return {kind:'reps',why:'Same weight, one more rep than your lowest set.',wt:last.wt,reps:n,keep:{wt:last.wt,reps:last.low}};
+      return no('reps','Try '+n+' reps this time.');
+    }
+    return repeat('Last time was hard. Repeat it before adding more.');
+  }
   function compare(exDiv,name,reps,history,key,onFill,count){
     const base=baseline(history,key,name);
-    if(!base)return null;
-    const plan=progression(base,reps,count);
+    const rawReview=progressionReview(history,key,name,reps,count);
+    const intel=window.BNB_RECOVERY_INTEL;
+    const cycle=window.BNB_PERIODIZATION;
+    const gated=()=>{const re=intel?intel.gate(rawReview,intel.current(history)):rawReview;return cycle?cycle.gate(re,cycle.current()):re};
+    const review=gated(),quiet=review.kind==='manual'||review.kind==='insufficient';
+    if(!base&&quiet)return null;
+    // No target of its own (mixed loads, 'each side' schemes, a missed range): last time's top set, never an increase.
+    const plan=review.wt!=null?review:base?{wt:base.top.wt,reps:base.top.reps,why:review.why}:null;
     const fmt=s=>L.fmtW(s.wt)+' × '+s.reps;
     const box=document.createElement('div');
     box.className='wp-extras lift-compare';
-    const notes=plan?[plan.why,platesLine(name,plan.wt)].filter(Boolean).join(' · '):'No automatic target for mixed loads or non-standard rep schemes.';
-    box.innerHTML='<details><summary>Last top set · '+esc(fmt(base.top))+'</summary>'+
-      '<div>'+esc(prettyDate(base.date))+' · '+esc(base.sets.map(fmt).join(' / '))+'</div>'+
-      '<div>Previous best · '+esc(fmt(base.record))+'</div><p>'+esc(notes)+'</p></details>'+
+    const notes=[quiet?'Same as your top set last time.':review.why,plan&&platesLine(name,plan.wt)].filter(Boolean).join(' · ');
+    const status={load:'Consider more load',reps:'Consider more reps',duration:'Consider longer holds',maintain:'Maintain',reduce:'Review load',deload:'Review deload',manual:'Repeat last time',insufficient:'Repeat last time'}[review.kind];
+    box.innerHTML='<details><summary>Progression · '+esc(status)+(base?' · '+esc(fmt(base.top)):'')+'</summary>'+
+      (base?'<div>'+esc(prettyDate(base.date))+' · '+esc(base.sets.map(fmt).join(' / '))+'</div>'+
+      '<div>Previous best · '+esc(fmt(base.record))+'</div>':'')+'<p>'+esc(notes)+'</p></details>'+
       (plan?'<div class="wp-try"><b>Try '+esc(fmt(plan))+'</b><button type="button" class="btn2 wp-fill">Fill sets</button></div>':'')+
       '<output aria-live="polite"></output>';
-    if(plan)box.querySelector('.wp-fill').onclick=()=>onFill(plan);
+    if(plan)box.querySelector('.wp-fill').onclick=()=>{
+      // Re-check on click in case the diary changed in another tab or the date rolled over.
+      if(gated().kind!==review.kind){
+        box.querySelector('.wp-fill').disabled=true;
+        box.querySelector('.wp-try b').textContent='Recovery or cycle changed · review before progressing';
+        return;
+      }
+      onFill(plan);
+    };
     exDiv.appendChild(box);
     const output=box.querySelector('output');
     function refresh(){
@@ -139,8 +234,8 @@
         if(set)sets.push(set);
       }
       const today=topSet(sets);
-      const delta=today?comparison(base,today):'';
-      const text=today?'Today · '+fmt(today)+' · '+delta:'';
+      const delta=today&&base?comparison(base,today):'';
+      const text=today&&base?'Today · '+fmt(today)+' · '+delta:'';
       if(output.textContent!==text)output.textContent=text;
       output.classList.toggle('lift-record',delta.includes('PR'));
     }
@@ -532,5 +627,5 @@
     UI.toast('Picture saved. Share it from your downloads.');
   }
 
-  window.BNB_PLUS = { suggest, onBar, extras, guideKey, liveGuide:name=>guides?.get(guideKey(name)), loadGuides, howToButton, markStart, startedAt, restDone, summarize, finish, stats, share, shareMonth };
+  window.BNB_PLUS = { progressionReview, suggest, onBar, extras, guideKey, liveGuide:name=>guides?.get(guideKey(name)), loadGuides, howToButton, markStart, startedAt, restDone, summarize, finish, stats, share, shareMonth };
 })();

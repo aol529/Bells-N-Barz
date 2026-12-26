@@ -414,6 +414,20 @@
     if (!t || /\b(any|coach|choose|picks?)\b/i.test(t)) return [];
     return t.split(/\s*,\s*/).filter(s => s && s.length <= 60);
   }
+  // Launch the existing full-screen timer with an explicit workout prescription.
+  function prescriptionTimer(parent, group, reps, sets, rest){
+    const tabata = /\btabata\b/i.test(group || '');
+    const timed = String(reps || '').trim().match(/^(\d+)(?:[–-](\d+))?\s*(sec(?:onds?)?s?|min(?:utes?)?s?)$/i);
+    if (!tabata && !timed) return;
+    const seconds = timed ? Number(timed[1]) * (/^min/i.test(timed[3]) ? 60 : 1) : 20;
+    if (seconds < 1 || seconds > 3600) return;
+    const link = document.createElement('a');
+    link.className = 'wm-link-btn'; link.target = '_blank'; link.rel = 'noopener';
+    link.textContent = tabata ? 'Open Tabata timer' : 'Open timed effort';
+    link.href = 'timer.html?' + new URLSearchParams({work:tabata?20:seconds, rest:tabata?10:0, cycles:tabata?8:1});
+    parent.appendChild(link);
+  }
+
   function exerciseAlternatives(base, programAlts){
     const { name, alts } = splitAltFromName(base);
     const plain = name.toLowerCase().replace(/\([^)]*\)/g, ' ');
@@ -1038,7 +1052,7 @@
   function markFinished(memberId,day,dateIso){
     autoCommitMlsDayToHistory();
     if(memberId!==liveOwner())return;
-    saveMlsHistoryArr(loadMlsHistory().map(h=>h.memberId===memberId&&h.day===day&&h.dateIso===dateIso&&h.mode!=='coach'?{...h,finishedAt:new Date().toISOString()}:h));
+    saveMlsHistoryArr(loadMlsHistory().map(h=>h.memberId===memberId&&h.day===day&&h.dateIso===dateIso&&h.mode!=='coach'&&!h.independent?{...h,finishedAt:new Date().toISOString()}:h));
   }
   function saveMlsHistoryArr(arr){
     if(!mlsSignedInMember())return saveGuestHistory(arr);
@@ -1123,6 +1137,7 @@
           saveMlsStore(); renderMlsDay();
         });
         exDiv.appendChild(exHead);
+        prescriptionTimer(exDiv, block.name, ex.reps, ex.sets, ex.rest);
         const MORE = window.BNB_MORE;
         const ml = metaLine(ex);
         if (ml){
@@ -1135,7 +1150,7 @@
         const PLUS = window.BNB_PLUS, exName = programExName(ex, mlsStore[swapKey]);
         if (PLUS) PLUS.howToButton(exHead, exName, renderMlsDay, mlsStore[swapKey]?null:ex.equipment);
         const sug = PLUS ? PLUS.extras(exDiv, exName, ex.reps, mlsPriorHistory(), liftKey, sg => {
-          for (let s = 0; s < nSets; s++) if(mlsStore[mlsKey(day,bIdx,eIdx,s,'type')]!=='w') fillFromSuggestion(sg, mlsKey(day,bIdx,eIdx,s,'wt'), mlsKey(day,bIdx,eIdx,s,'reps'));
+          for (let s = 0; s < nSets; s++) if(!mlsStore[mlsKey(day,bIdx,eIdx,s,'done')] && mlsStore[mlsKey(day,bIdx,eIdx,s,'type')]!=='w') fillFromSuggestion(sg, mlsKey(day,bIdx,eIdx,s,'wt'), mlsKey(day,bIdx,eIdx,s,'reps'));
           saveMlsStore(); renderMlsDay();
         }, nSets) : null;
         if (MORE){
@@ -1255,8 +1270,9 @@
         prescDiv.textContent = (ex.from === 'workout' ? 'Plan: ' : 'Program: ') + ex.presc + (ex.builder?' · Rest '+ex.rest+(ex.target?' · '+ex.target:''):'');
         exDiv.appendChild(prescDiv);
       }
+      prescriptionTimer(exDiv, ex.group, String(ex.presc || "").split("×").pop(), ex.sets.length, ex.rest);
       function fillSet(set, sg){
-        if (set.type === 'w') return; // the suggestion is for working sets
+        if (set.done || set.type === 'w') return; // the suggestion is for working sets not yet done
         if (!String(set.wt || '').trim()) set.wt = window.BNB_LIFT.fmtKg(sg.wt);
         if (!String(set.reps || '').trim() && sg.reps) set.reps = String(sg.reps);
       }
@@ -1472,6 +1488,22 @@
 
     const wrap = document.getElementById('mls-blocks');
     wrap.innerHTML = '';
+    if(window.BNB_RECOVERY_INTEL){
+      const r=window.BNB_RECOVERY_INTEL.current(window.BNB_TRAINING?.history()||[]);
+      const banner=document.createElement('div');banner.className='wp-extras';
+      const flagged=['rest','lighter','review'].includes(r.kind);
+      banner.innerHTML=(flagged?'<div><b>'+esc(r.title)+'</b></div><p>'+esc(r.why)+'</p>':'')+(r.reviewOn?'<p>'+esc((r.reviewDue?'Review due: ':'Review planned for: ')+r.reviewOn)+'</p>':'')+'<button type="button" class="btn2" data-advanced="review">Review recovery</button>';
+      if(flagged||r.reviewOn)wrap.appendChild(banner); // only when there is something to act on
+    }
+    if(window.BNB_PERIODIZATION){
+      const c=window.BNB_PERIODIZATION.current();
+      const banner=document.createElement('div');banner.className='wp-extras';
+      banner.innerHTML='<div><b>'+esc(c.title)+'</b></div>'+
+        (c.week?'<p>'+esc(c.week.from)+' – '+esc(c.week.to)+(c.week.target!==null?' · Set reference guide: '+c.week.target:'')+'</p>':'')+
+        (c.blocked?'<p>'+esc(c.kind==='deload'?'Planned deload: increases paused.':'Cycle review required before increasing targets.')+'</p>':'')+
+        '<button type="button" class="btn2" data-advanced="plan">Cycle planning</button>';
+      if(c.kind!=='none')wrap.appendChild(banner);
+    }
     if (mode === 'freeform') renderMlsFreeformBlocks(wrap, mlsDay);
     else renderMlsProgramBlocks(wrap, mlsDay);
     if (window.BNB_PREP){
@@ -1491,6 +1523,12 @@
 
   /* Same shape as the Coach Live Session's snapshotSessionDay(), minus the
      trainee/slot concept, so it can reuse the same md/txt export builders. */
+  // Keep an explicit programme-seeded prescription when its exercise name has not changed.
+  // Blank/ad-hoc rows do not gain a guessed rep/time unit.
+  function freeformHistoryPrescription(ex){
+    const seed=String(ex.seed||'').trim().toLowerCase(),name=String(ex.name||'').trim().toLowerCase();
+    return ex.builder||seed&&seed===name?String(ex.presc||''):'';
+  }
   function snapshotMlsDay(day){
     const meta = DAY_META[day];
     const mode = getMlsMode(day);
@@ -1501,7 +1539,7 @@
         name: 'Freeform',
         exercises: list.map(ex => ({
           name: ex.name,
-          presc: ex.builder?ex.presc:'',
+          presc: freeformHistoryPrescription(ex),
           meta: ex.builder?'Rest '+ex.rest:'',
           group: ex.group || undefined,
           sets: (ex.sets||[]).map(s => withExtras({ done: !!s.done, wt: s.wt||'', reps: s.reps||'' }, s.type, s.rir))
@@ -1553,7 +1591,7 @@
     if (!exercises.length && !snap.prep) return; // nothing logged yet — don't create an empty history row
     const dateIso = localIsoDate();
     const history = loadMlsHistory();
-    const existing = history.find(h => h.memberId === member.id && h.day === day && h.dateIso === dateIso && h.mode !== 'coach');
+    const existing = history.find(h => h.memberId === member.id && h.day === day && h.dateIso === dateIso && h.mode !== 'coach' && !h.independent);
     const entry = {
       finishedAt:existing?.finishedAt,
       id: existing ? existing.id : mlsUuid(),
@@ -1779,6 +1817,92 @@
     }catch{status.dataset.feedback='error';status.textContent='Offline files unavailable. Try again online.'}
     finally{clearTimeout(timer);window.BnbFeedback.busy(prepareButton,false)}
   };
+  // Explicit portable training profile. Keep the existing workout export/legacy guest restore.
+  const portableStatus=message=>{const el=document.getElementById('profile-backup-status');if(el)el.textContent=message;};
+  function portableSnapshot(){
+    const V=window.BNB_TRAINING_PORTABILITY,P=window.BNB_PERIODIZATION,M=window.BNB_MULTI_CYCLE,R=window.BNB_RECOVERY_INTEL;
+    if(liveId!==liveOwner()||currentProgramOwner!==programOwner()||P.key()!=='bnb.periodization.v1.'+liveId)throw Error('Account or programme changing. Reopen and try again.');
+    flushHistoryTimer();
+    const owner=liveId,guest=owner==='guest';
+    const keys={program:GUEST_PROGRAM_KEY,history:MLS_GUEST_HISTORY_KEY,draft:liveKey(),recovery:R.key(),cycle:P.key(),archive:M.key()};
+    const raw={};for(const [k,v] of Object.entries(keys))raw[k]=localStorage.getItem(v);
+    const read=(k,fallback)=>raw[k]===null?fallback:JSON.parse(raw[k]);
+    const stored=guest?read('program',null):null;
+    const history=guest?read('history',[]):memberHistory(mlsOwner());
+    if(!Array.isArray(history)||guest&&stored!==null&&!validWeek(stored.data))throw Error('Unreadable programme or history. Keep your old backup.');
+    const all={schema:V.SCHEMA,version:1,source:'web',owner,createdOn:localIsoDate(),
+      program:{name:guest?(stored?.name||'Gym programme'):'Member programme',custom:guest?!!stored:true,data:programData,
+        titles:stored?.titles||Object.fromEntries(DAY_ORDER.map(d=>[d,DAY_META[d].title]))},
+      history,recovery:read('recovery',{}),cycle:read('cycle',null),archive:read('archive',M.empty()),draft:mlsStore};
+    const checked=V.normalize(all,localIsoDate(),true);
+    if(!checked.data)throw Error(checked.error);
+    return {data:checked.data,keys,raw,history,store:clone(mlsStore),revision:liveRevision,owner,guest};
+  }
+  document.getElementById('profile-backup')?.addEventListener('click',()=>{
+    try{
+      const snap=portableSnapshot();
+      if(!snap.guest&&!confirm('Export available local/account training data? Member history may be incomplete while offline or loading. Keep this private JSON file securely.'))return;
+      downloadTextFile('BnB-training-profile-'+localIsoDate()+'.json',JSON.stringify(snap.data),'application/json');
+      portableStatus('Training profile exported. '+snap.data.history.length+' available workout records. Keep the private file in a safe location.');
+    }catch(e){portableStatus(e.message||'Could not prepare training backup.')}
+  });
+  document.getElementById('profile-restore')?.addEventListener('click',()=>document.getElementById('profile-file')?.click());
+  document.getElementById('profile-file')?.addEventListener('change',async e=>{
+    const file=e.target.files?.[0];e.target.value='';if(!file)return;
+    const owner=liveOwner();
+    if(file.size>16000000){portableStatus('Training backup exceeds size limit.');return}
+    try{
+      const V=window.BNB_TRAINING_PORTABILITY,parsed=V.parse(await file.text(),localIsoDate());
+      if(!parsed.data)throw Error(parsed.error);
+      if(owner!==liveOwner())throw Error('Account changed. Nothing restored.');
+      const snap=portableSnapshot(),m=V.merge(snap.data,parsed.data,localIsoDate());
+      if(!m.data)throw Error(m.error);
+      const next=m.data,s=m.summary,changes=[];
+      function stage(name,value){const after=JSON.stringify(value);if(after!==snap.raw[name])changes.push({key:snap.keys[name],before:snap.raw[name],after})}
+      if(snap.guest){
+        if(s.historyAdded){
+          const ids=new Set(snap.history.map(h=>h.id));
+          const added=next.history.filter(h=>!ids.has(h.id)).map(h=>({...h,memberId:'guest',finishedAt:h.finishedAt||undefined}));
+          stage('history',snap.history.concat(added));
+        }
+        // Existing raw draft keys can include unsupported metadata. Never import into such a day.
+        let newStore=clone(snap.store),days=0;
+        for(const d of DAY_ORDER){
+          const ks=Object.keys(next.draft).filter(k=>k.startsWith(d+':')&&!(k in snap.data.draft));if(!ks.length)continue;
+          if(Object.keys(snap.store).some(k=>k.startsWith(d+':'))){s.draftSkipped=true;continue}
+          for(const k of ks)newStore[k]=next.draft[k];days++;
+        }
+        s.draftDays=days;
+        if(s.program==='restored'&&Object.keys(snap.store).length&&!V.equal(snap.data.program?.data,next.program?.data)){
+          // Changing position-based programme data could remap old set ticks.
+          s.program='conflict';s.draftSkipped=s.draftSkipped||days>0;s.draftDays=0;newStore=clone(snap.store);
+        }
+        if(s.program==='restored')stage('program',{id:'imported-profile',name:next.program.name,data:next.program.data,titles:next.program.titles});
+        if(s.draftDays)stage('draft',{data:newStore,pending:false});
+      }
+      if(s.recoveryAdded){
+        const r=snap.raw.recovery===null?{}:JSON.parse(snap.raw.recovery);
+        for(const [d,row] of Object.entries(next.recovery))if(!(d in r))r[d]=d==='reviewOn'?row:{...(row.check||{}),done:row.done};
+        stage('recovery',r);
+      }
+      if(s.cycle==='restored')stage('cycle',next.cycle);
+      if(s.archiveAdded)stage('archive',next.archive);
+      const preview=V.summaryText(s);
+      portableStatus(preview);
+      if(!changes.length){portableStatus(preview+'\nNo changes needed or allowed.');return}
+      if(!confirm('Restore into this '+(snap.guest?'guest':'member')+' profile?\n\n'+preview+'\n\nExisting records are kept. Keep your backup; review restored draft dates before editing.'))return;
+      if(liveRevision!==snap.revision||JSON.stringify(mlsStore)!==JSON.stringify(snap.store)||currentProgramOwner!==programOwner())throw Error('Workout or programme changed. Preview again.');
+      const result=V.writeBatch(localStorage,changes,()=>liveId===snap.owner&&liveOwner()===snap.owner);
+      if(!result.ok)throw Error(result.error);
+      if(snap.guest){
+        if(s.draftDays){mlsStore=JSON.parse(localStorage.getItem(snap.keys.draft)).data;liveRevision++;liveUnsafe=false;}
+        if(s.program==='restored')programData=guestProgramData();
+        rerenderProgramViews();renderGuestTools();renderMlsHistoryTable();renderMlsGraphOptions();renderMlsGraph();
+      }
+      window.BNB_TC?.renderMlsDay?.();window.bnbRefreshPerformance?.();
+      portableStatus(preview+'\nRestore complete. Existing records were preserved.');
+    }catch(e){portableStatus('Restore stopped: '+(e.message||'Invalid file or storage failure'))}
+  });
   function backupGuestLog(){
     if(liveOwner()!=='guest'||liveId!=='guest')return;
     flushHistoryTimer();
@@ -1788,6 +1912,7 @@
     downloadTextFile('BnB-workout-backup-' + day + '.json', JSON.stringify(data), 'application/json');
   }
   function restoreGuestLog(file){
+    if(file.size>16000000){window.BNB_UI?.toast('Backup is too large.',4000);return}
     const reader = new FileReader();
     reader.onload = () => {
       if(liveOwner()!=='guest'||liveId!=='guest')return;
@@ -1799,7 +1924,12 @@
       }
       const have = loadGuestHistory();
       const ids = new Set(have.map(h => h.id));
-      const add = d.history.filter(h => h && h.id && h.dateIso && !ids.has(h.id) && ids.add(h.id)).map(h => Object.assign({}, h, { memberId: MLS_GUEST.id }));
+      const slots=new Set(have.filter(h=>!h.independent).map(h=>h.dateIso+'|'+h.day+'|'+(h.mode==='coach')));
+      const add=d.history.filter(h=>{
+        if(!h||!h.id||!h.dateIso||ids.has(h.id))return false;
+        const slot=h.dateIso+'|'+h.day+'|'+(h.mode==='coach');if(!h.independent&&slots.has(slot))return false;
+        ids.add(h.id);if(!h.independent)slots.add(slot);return true;
+      }).map(h=>Object.assign({},h,{memberId:MLS_GUEST.id}));
       const valid=add.every(h=>typeof h.dateIso==='string'&&Array.isArray(h.exercises)&&h.exercises.every(e=>e&&typeof e.name==='string'&&Array.isArray(e.sets)&&e.sets.every(x=>x&&typeof x==='object')));
       if(!valid)return window.BNB_UI?.toast('Invalid workout entries. Nothing restored.',4000);
       if(!saveGuestHistory(have.concat(add)))return;
@@ -2497,6 +2627,13 @@
     },
     // Home "Today's workout" / Recovery (js/performance.js): open a day in the
     // log, optionally with a custom list of blocks added as a freeform workout.
+    canStartRecovery(day){
+      if(!DAY_ORDER.includes(day))return false;
+      if(mlsStore[mlsFreeformKey(day)])return false;
+      return !(programData[day]||[]).some((b,bi)=>(b.exercises||[]).some((ex,ei)=>
+        !!mlsStore[mlsKey(day,bi,ei,'swap')]||Array.from({length:Math.min(100,parseInt(ex.sets,10)||3)},(_,si)=>si).some(si=>
+          ['done','wt','reps','rir','type'].some(field=>!!mlsStore[mlsKey(day,bi,ei,si,field)]))));
+    },
     openHomeDay(day, custom){
       if(!DAY_ORDER.includes(day))return false;
       flushHistoryTimer();

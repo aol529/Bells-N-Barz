@@ -147,9 +147,8 @@
 <p id="workout-legacy" class="pe-wrap" role="status" hidden>An older unsynced draft has no account ID. It remains in this browser and has not been uploaded. Keep this site’s data until you recover it from the previous version.</p>
 <details class="pe-wrap workout-sync">
  <summary><span>Workout sync</span> <span role="status" data-workout-state></span></summary>
- <p>Pending items include the live log and individual workout history changes. Keep this browser’s data until uploads finish. Guest backups can be restored here. Member exports are read-only copies.</p>
- <div class="pe-actions"><button data-workout-retry hidden>Retry save</button><button data-workout-export>Download workout data</button><button data-workout-restore hidden>Restore guest backup</button><button id="workout-prepare">Prepare offline files</button></div>
- <p id="workout-ready" role="status"></p>
+ <p>Keep this browser’s data until pending uploads finish.</p>
+ <div class="pe-actions"><button data-workout-retry hidden>Retry save</button><button data-advanced="data">Advanced data tools</button></div>
 </details>
 <div class="training-home">
 <div class="pe-hero">
@@ -168,17 +167,17 @@
  <div id="pe-plan" aria-live="polite"></div>
 </div>
 <nav class="pe-wrap wf-shortcuts" aria-label="Training shortcuts">
- <button data-recovery><svg class="shortcut-mark" aria-hidden="true" focusable="false" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4 M4 8a5 5 0 0 1 8-3 5 5 0 0 1 8 3 M5 16l7 6 7-6"/></svg><span>Recovery</span><small>Check in &amp; reset</small></button>
+ <button data-advanced><svg class="shortcut-mark" aria-hidden="true" focusable="false" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="var(--surface)"/><circle cx="16" cy="12" r="2" fill="var(--surface)"/><circle cx="10" cy="18" r="2" fill="var(--surface)"/></svg><span>Advanced</span><small>Plan, review &amp; data</small></button>
  <button data-training-tools id="quick-tools"><svg class="shortcut-mark" aria-hidden="true" focusable="false" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6a8 8 0 1 0 .01 0 M10 2h4 M12 2v4 M18 8l2-2 M12 14l3-4"/></svg><span>Training tools</span><small>Timers &amp; calculators</small></button>
  <button data-open-exercises><svg class="shortcut-mark" aria-hidden="true" focusable="false" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8v8 M6 5v14 M9 8v8 M9 12h6 M15 8v8 M18 5v14 M21 8v8"/></svg><span>Exercises</span><small>Browse the library</small></button>
- <button id="open-more"><svg class="shortcut-mark" aria-hidden="true" focusable="false" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z"/></svg><span>More</span><small>Planning, gym &amp; account</small></button>
+ <button id="open-more"><svg class="shortcut-mark" aria-hidden="true" focusable="false" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z"/></svg><span>More</span><small>Gym &amp; account</small></button>
 </nav>
 </div>
 <section id="home-personal" class="pe-wrap" aria-labelledby="hp-title" hidden>
  <div>
   <div class="pe-kicker" id="hp-label"></div>
   <h2 id="hp-title"></h2><p id="hp-info"></p>
-  <div id="hp-guest" class="pe-actions"><button id="hp-backup">Back up my log</button><button id="hp-signin">Member sign in</button></div>
+  <div id="hp-guest" class="pe-actions"><button id="hp-backup">Advanced data tools</button><button id="hp-signin">Member sign in</button></div>
   <div id="hp-member" class="pe-actions" hidden><button data-pe="member">My membership</button><button data-pe="schedule">Bookings</button></div>
  </div>
  <div id="hp-personal">
@@ -192,11 +191,34 @@
  <form method="dialog"><button aria-label="Close menu" class="wf-close">×</button></form>
  <h2 id="quick-title">More</h2>
  <h3>Plan your training</h3>
- <div class="quick-grid"><button id="wf-personal">Personalise today</button><button id="wf-build">Programme builder</button><button data-pe="nutrition">Nutrition</button><button data-recovery>Recovery</button></div>
+ <div class="quick-grid"><button data-advanced>Advanced</button><button data-pe="nutrition">Nutrition</button></div>
  <h3>Explore the gym</h3>
  <div class="quick-grid"><button id="wf-trainer">Find a trainer</button><button id="wf-gym">Find a gym</button><button data-site-jump="shop">Shop</button><button data-pe="feed">Community</button></div>
  <h3>Account</h3>
  <div class="quick-grid"><button id="quick-account">Member sign in</button><button data-settings>Settings</button></div>
+</dialog>
+<dialog id="advanced-dialog" aria-labelledby="advanced-heading">
+ <form method="dialog"><button class="wf-close" aria-label="Close Advanced">×</button></form>
+ <h2 id="advanced-heading">Advanced</h2>
+ <div class="advanced-tabs" role="group" aria-label="Advanced tools">
+  <button type="button" data-advanced-tab="plan" aria-pressed="true" aria-controls="advanced-plan">Plan</button>
+  <button type="button" data-advanced-tab="review" aria-pressed="false" aria-controls="advanced-review">Review</button>
+  <button type="button" data-advanced-tab="data" aria-pressed="false" aria-controls="advanced-data">Data</button>
+ </div>
+ <section id="advanced-plan" data-advanced-panel="plan">
+  <button id="wf-personal" data-advanced-launch>Personalise today</button><button id="wf-build" data-advanced-launch>Programme builder</button><button data-cycle data-advanced-launch>Training cycles</button>
+ </section>
+ <section id="advanced-review" data-advanced-panel="review" hidden>
+  <button data-recovery data-advanced-launch>Recovery &amp; wellness</button><button data-cycle="review" data-advanced-launch>Cycle results</button><button data-cycle="archive" data-advanced-launch>Cycle history</button><button data-pe="review" data-advanced-launch>Workout progress &amp; records</button>
+ </section>
+ <section id="advanced-data" data-advanced-panel="data" hidden>
+ <p>Guest backups can be restored here. Member exports are read-only copies.</p>
+ <div class="pe-actions"><button data-workout-export>Download workout data</button><button data-workout-restore hidden>Restore guest backup</button><button id="workout-prepare">Prepare offline files</button></div>
+ <p id="workout-ready" role="status"></p>
+ <div class="pe-actions"><button id="profile-backup">Export training profile</button><button id="profile-restore">Preview profile restore</button><input id="profile-file" type="file" accept=".json,application/json" hidden></div>
+ <p>Portable training backup: programme, available workouts, recovery, cycle and archives. Guest restores merge missing data. For members, programme, workout history and live drafts are export-only here.</p><p id="profile-backup-status" role="status" style="white-space:pre-line"></p>
+  <div hidden><button type="button" id="mls-backup-btn">Back up my log</button><button type="button" id="mls-restore-btn">Restore from a file</button><input type="file" id="mls-restore-file" accept=".json,application/json" hidden></div>
+ </section>
 </dialog>
 <dialog id="wf-modal" aria-labelledby="wf-heading">
  <form method="dialog"><button aria-label="Close" class="wf-close">×</button></form>
@@ -209,7 +231,7 @@
  </section>
  <section><details class="pe-method" name="gym-guide"><summary>Choose how you train</summary>
  <div class="pe-grid">
- <article><b>Free workout log</b><p>Start without an account. Guest records stay in this browser. Export a backup from Workout.</p><button data-pe="session">Start a session →</button></article>
+ <article><b>Free workout log</b><p>Start without an account. Guest records stay in this browser. Export a backup from Advanced → Data.</p><button data-pe="session">Start a session →</button></article>
  <article class="pe-accent"><b>Gym membership</b><p id="pe-rates">Creating an account is the first step. The gym activates your membership.</p><p id="home-start-text"></p><button id="home-start-btn">Join the gym →</button></article>
  <article><b>Personal coaching</b><p>Buy one-on-one session credits separately from your gym membership.</p><div id="pe-prices"></div><button data-site-jump="shop" data-shop-filter="package">Session packages →</button></article>
  </div></details></section>
@@ -777,14 +799,15 @@
 <section class="tab-panel active" id="tab-overview">
 <div class="section-block">
 <h2>Training sequence</h2>
-<p class="lede">Every training day follows the same five-phase preparation sequence before the main session begins. Each phase builds on the last — raising heart rate, restoring joint range, switching on the right muscles, and priming the nervous system for the specific movement pattern trained that day.</p>
+<p class="lede">The six-phase system prepares, primes and then performs. The first five phases should leave you fresh for the main work.</p>
 <ol class="phase-list">
 <li><b>Pulse (Raise)</b> — A short cardio burst to raise heart rate and core temperature.</li>
 <li><b>Mobilize</b> — Joint-by-joint controlled mobility work for the regions used that day.</li>
 <li><b>Activate</b> — Low-load drills that switch on the muscles the day's lifts depend on.</li>
+<li><b>Core</b> — Low-fatigue trunk control and force transfer.</li>
 <li><b>Potentiate</b> — Explosive or high-intent movement to prime the nervous system.</li>
 <li><b>Perform</b> — The main working sets for the day.</li>
-</ol>
+</ol><details class="manual-preview"><summary>Six-phase master recipes</summary><p>Preparation: 14–24 minutes, adjusted to the session. Choose drills, not the entire list.</p><table class="ref-table"><tr><th>Phase</th><th>Prescription and readiness</th></tr><tr><td>01 Pulse</td><td>3–5 min, effort 3–5/10; warm, not breathless.</td></tr><tr><td>02 Mobilize</td><td>3–5 min; 2–3 controlled circles each way, 5–10 s per circle; no sharp pain.</td></tr><tr><td>03 Activate</td><td>2–4 min; 2–3 drills, 1–2 sets, holds 10–30 s at 5–6/10; stay fresh.</td></tr><tr><td>04 Core</td><td>3–5 min; choose two drills, 1–2 sets of 6–10 slow reps or 15–30 s holds; stop before fatigue.</td></tr><tr><td>05 Potentiate</td><td>3–5 min; 1–2 drills, 2–3 sets of 2–5 fast reps; rest 45–60 s or longer as needed; 1–2 min before main work. Stop if speed declines.</td></tr><tr><td>06 Perform</td><td>Choose the objective; record loads, reps and holds. Increase load after reaching the target range with good technique; review every four weeks.</td></tr></table></details><details class="manual-preview"><summary>Movement patterns and Perform methods</summary><table class="ref-table"><tr><th>Pattern</th><th>Explosive</th><th>Loading</th><th>Holding</th></tr><tr><td>Squat</td><td>Squat jump</td><td>Goblet squat</td><td>Wall sit</td></tr><tr><td>Hinge</td><td>KB swing</td><td>RDL</td><td>Bridge hold</td></tr><tr><td>Vertical pull</td><td>Fast pull-up</td><td>Pull-up / pulldown</td><td>Flexed-arm hold</td></tr><tr><td>Horizontal push</td><td>Explosive push-up</td><td>Bench press</td><td>Push-up hold</td></tr><tr><td>Vertical push</td><td>Push press</td><td>Military press</td><td>Overhead hold</td></tr><tr><td>Horizontal pull</td><td>Fast light row</td><td>Seated row</td><td>Row hold</td></tr></table><p>Choose methods according to the goal; not all three are required. Accessories need not fit a compound pattern.</p></details><details class="manual-preview"><summary>Training objectives</summary><table class="ref-table"><tr><th>Goal</th><th>Work</th><th>Rest</th></tr><tr><td>Power</td><td>2–5 fast reps</td><td>1–3 min</td></tr><tr><td>Strength</td><td>3–6 reps, 1–2 RIR</td><td>2–4 min</td></tr><tr><td>Muscle</td><td>6–12 reps, 1–2 RIR</td><td>1–2 min</td></tr><tr><td>Conditioning</td><td>Example: 20 s / 10 s, effort 7–8/10</td><td>1 min between Tabatas</td></tr></table><p>Starting guidelines, not automatic overrides of your programme. Conditioning belongs in Perform, not Pulse.</p></details>
 <p style="font-size:14px;color:var(--muted);max-width:70ch;">Perform is organized into lettered blocks of exercises. Exercises paired within a block may be supersetted (performed back-to-back with minimal rest) or run as straight sets — use judgment based on the client's conditioning and equipment access.</p>
 <div class="section-block" id="overview-today-program">
   <h2 id="overview-today-title"></h2>
@@ -793,7 +816,7 @@
 </div>
 <div class="grid2" style="margin-top:18px;">
 <div class="mini-card"><h4>★ Signature Hold</h4>Each day carries one defining isometric hold that reinforces the movement pattern trained: a quick, repeatable checkpoint for how well the body is moving that day.</div>
-<div class="mini-card"><h4>◆ Core Slot</h4>A short Core slot (Leg Drops, Dead Bug, Torso Rotations, Pallof Press or Suitcase Carry — 2 × 10 each side where unilateral) sits between Mobilize and Activate on Monday, Thursday, and Saturday — the non-leg days, since Tuesday and Friday already carry heavy core-bracing demand from squats, hip hinges, and Copenhagen Plank. Wednesday is a full rest day. (Updated v2.9 — Core-slot days shifted to Monday/Thursday/Saturday when Wednesday and Friday's former sessions merged into Thursday and Wednesday became a rest day.)</div>
+<div class="mini-card"><h4>04 Core</h4>Choose two low-fatigue drills on training days. On heavy leg days use brief bracing rehearsal or skip if unnecessary. Wednesday remains rest; Sunday retains recovery work.</div>
 </div>
 <p style="font-size:13px;color:var(--muted-2);margin-top:16px;font-style:italic;">Every drill named across Pulse, Mobilize, Core, Activate, and Potentiate is collected in one place — each linked to a how-to video — in the Movement Prep Drill Index below, rather than being relinked inline every time it recurs.</p>
 </div>
@@ -833,7 +856,7 @@
 <tr><td>Block A — Primary Compound Lift</td><td class="mono">90–120 sec between sets</td><td>Heaviest load, lowest reps (4–8 range) in the session; full recovery protects bar speed and technique on the lift that drives the week's progress.</td></tr>
 <tr><td>Block B / C — Secondary Compound &amp; Isolation</td><td class="mono">60–90 sec between sets or supersets</td><td>The default this manual's session-duration estimates are built on — enough recovery for quality reps without inflating session length.</td></tr>
 <tr><td>Block D / E — Accessory</td><td class="mono">45–60 sec between sets</td><td>Higher reps (12–20), lighter load, lower per-set fatigue — shorter rest keeps these in their intended "light-touch" role.</td></tr>
-<tr><td>Core Slot (Leg Drops, Dead Bug, Torso Rotations, Pallof Press / Suitcase Carry)</td><td class="mono">30–45 sec between sets or sides</td><td>Low systemic fatigue by design; brief rest keeps this slot efficient between Mobilize and Activate.</td></tr>
+<tr><td>Core Slot (Leg Drops, Dead Bug, Torso Rotations, Pallof Press / Suitcase Carry)</td><td class="mono">30–45 sec between sets or sides</td><td>Low systemic fatigue by design; brief rest keeps this slot efficient between Activate and Potentiate.</td></tr>
 <tr><td>Force Transfer / Potentiate (Medicine Ball Throws, plyometrics)</td><td class="mono">Full recovery — 2–3 min between sets</td><td>A power quality, not a density quality: explosive intent depends on near-full recovery. Treat this as the stated exception to the 60–90 second default.</td></tr>
 <tr><td>Signature Hold</td><td class="mono">No rest needed</td><td>A single all-out isometric attempt performed once, as a movement-quality checkpoint — not a multi-set exercise.</td></tr>
 </table>
@@ -868,10 +891,10 @@
 <div class="day-focus">Rows &amp; bench presses — horizontal push/pull; four full compound-to-moderate blocks</div>
 <div class="phase"><span class="ph-label">① Pulse (Raise)</span><p><a href="https://www.youtube.com/results?search_query=Row%20exercise%20tutorial">Row</a>, <a href="https://www.youtube.com/results?search_query=Bike%20exercise%20tutorial">Bike</a>, <a href="https://www.youtube.com/results?search_query=Jump%20Rope%20exercise%20tutorial">Jump Rope</a></p></div>
 <div class="phase"><span class="ph-label">② Mobilize</span><p>Cervical: <a href="https://www.youtube.com/results?search_query=Neck%20CARs%20exercise%20tutorial">Neck CARs</a> • Thoracic: <a href="https://www.youtube.com/results?search_query=Cat-Cow%20exercise%20tutorial">Cat-Cow</a>, <a href="https://www.youtube.com/results?search_query=Thread%20the%20Needle%20exercise%20tutorial">Thread the Needle</a>, <a href="https://www.youtube.com/results?search_query=Open%20Books%20exercise%20tutorial">Open Books</a> • Shoulders: <a href="https://www.youtube.com/results?search_query=Shoulder%20CARs%20exercise%20tutorial">Shoulder CARs</a>, <a href="https://www.youtube.com/results?search_query=Scapular%20CARs%20exercise%20tutorial">Scapular CARs</a>, <a href="https://www.youtube.com/results?search_query=Wall%20Slides%20exercise%20tutorial">Wall Slides</a>, <a href="https://www.youtube.com/results?search_query=Dead%20Hang%20exercise%20tutorial">Dead Hang</a> • Elbows: <a href="https://www.youtube.com/results?search_query=Pronation%2FSupination%20Drills%20exercise%20tutorial">Pronation/Supination</a> • Wrists: <a href="https://www.youtube.com/results?search_query=Wrist%20CARs%20exercise%20tutorial">Wrist CARs</a></p></div>
-<div class="phase core"><span class="ph-label">◆ Core</span><p><a href="https://www.youtube.com/results?search_query=Leg%20Drops%20exercise%20tutorial">Leg Drops</a>, <a href="https://www.youtube.com/results?search_query=Dead%20Bug%20exercise%20tutorial">Dead Bug</a>, <a href="https://www.youtube.com/results?search_query=Torso%20Rotations%20exercise%20tutorial">Torso Rotations</a>, <a href="https://www.youtube.com/results?search_query=Pallof%20Press%20exercise%20tutorial">Pallof Press</a> (alt: <a href="https://www.youtube.com/results?search_query=Suitcase%20Carry%20exercise%20tutorial">Suitcase Carry</a>) — 2 × 10 each side where applicable</p><p class="note">For unilateral exercises (Leg Drops, Torso Rotations, Pallof Press), perform 10 reps per side. For bilateral exercises (Dead Bug), perform 10 total reps.</p></div>
 <div class="phase"><span class="ph-label">③ Activate</span><p><a href="https://www.youtube.com/results?search_query=Band%20Pull-Aparts%20exercise%20tutorial">Band Pull-Aparts</a>, <a href="https://www.youtube.com/results?search_query=Scapular%20Push-ups%20exercise%20tutorial">Scapular Push-ups</a>, <a href="https://www.youtube.com/results?search_query=Scapular%20Pull-ups%20exercise%20tutorial">Scapular Pull-ups</a>, <a href="https://www.youtube.com/results?search_query=Face%20Pulls%20exercise%20tutorial">Face Pulls</a>, <a href="https://www.youtube.com/results?search_query=Serratus%20Punches%20exercise%20tutorial">Serratus Punches</a>, <a href="https://www.youtube.com/results?search_query=Crab%20Walk%20exercise%20tutorial">Crab Walk</a></p></div>
-<div class="phase"><span class="ph-label">④ Potentiate</span><p><a href="https://www.youtube.com/results?search_query=Plyometric%20Push-ups%20exercise%20tutorial">Plyometric Push-ups</a>, <a href="https://www.youtube.com/results?search_query=Medicine%20Ball%20Rotational%20Throw%20exercise%20tutorial">Medicine Ball Rotational Throw</a>, <a href="https://www.youtube.com/results?search_query=Explosive%20Ring%20Rows%20exercise%20tutorial">Explosive Ring Rows</a></p></div>
-<h3 class="perform-h">⑤ Perform</h3>
+<div class="phase core"><span class="ph-label">④ Core</span><p><a href="https://www.youtube.com/results?search_query=Leg%20Drops%20exercise%20tutorial">Leg Drops</a>, <a href="https://www.youtube.com/results?search_query=Dead%20Bug%20exercise%20tutorial">Dead Bug</a>, <a href="https://www.youtube.com/results?search_query=Torso%20Rotations%20exercise%20tutorial">Torso Rotations</a>, <a href="https://www.youtube.com/results?search_query=Pallof%20Press%20exercise%20tutorial">Pallof Press</a> (alt: <a href="https://www.youtube.com/results?search_query=Suitcase%20Carry%20exercise%20tutorial">Suitcase Carry</a>) — choose two drills, 1–2 sets of 6–10 slow reps or 15–30 s holds</p><p class="note">For one-sided exercises (Leg Drops, Torso Rotations, Pallof Press), count reps per side. For Dead Bug, count total reps.</p></div>
+<div class="phase"><span class="ph-label">⑤ Potentiate</span><p><a href="https://www.youtube.com/results?search_query=Plyometric%20Push-ups%20exercise%20tutorial">Plyometric Push-ups</a>, <a href="https://www.youtube.com/results?search_query=Medicine%20Ball%20Rotational%20Throw%20exercise%20tutorial">Medicine Ball Rotational Throw</a>, <a href="https://www.youtube.com/results?search_query=Explosive%20Ring%20Rows%20exercise%20tutorial">Explosive Ring Rows</a></p></div>
+<h3 class="perform-h">⑥ Perform</h3>
 <div class="perform-render" data-day="mon"></div>
 
 
@@ -885,18 +908,19 @@
 <section class="tab-panel" id="tab-tue">
 <div class="day-head"><h2>Tuesday — Quads, Adductors &amp; Hip Flexors</h2><span class="day-sub">~80 min</span></div>
 <div class="day-focus">Quads/adductors/hip flexors; six blocks incl. new hip-flexor pairing and standalone calf block</div>
-<div class="phase"><span class="ph-label">① Pulse (Raise)</span><p><a href="https://www.youtube.com/results?search_query=HIIT%20Rower%20exercise%20tutorial">HIIT Rower</a> — 4 × 180 sec, 60 sec rest</p></div>
+<div class="phase"><span class="ph-label">① Pulse (Raise)</span><p>Easy rowing — 3–5 min, effort 3–5/10</p></div>
 <div class="phase"><span class="ph-label">② Mobilize</span><p>Hips: <a href="https://www.youtube.com/results?search_query=Hip%20CARs%20exercise%20tutorial">Hip CARs</a>, <a href="https://www.youtube.com/results?search_query=90%2F90%20Switches%20exercise%20tutorial">90/90 Switches</a>, <a href="https://www.youtube.com/results?search_query=World's%20Greatest%20Stretch%20exercise%20tutorial">World's Greatest Stretch</a> • Knees: <a href="https://www.youtube.com/results?search_query=Knee%20CARs%20exercise%20tutorial">Knee CARs</a>, <a href="https://www.youtube.com/results?search_query=Reverse%20Nordic%20Curl%20exercise%20tutorial">Reverse Nordic Curl</a>, <a href="https://www.youtube.com/results?search_query=Patrick%20Step%20exercise%20tutorial">Patrick Step</a> • Ankles: <a href="https://www.youtube.com/results?search_query=Ankle%20CARs%20exercise%20tutorial">Ankle CARs</a>, <a href="https://www.youtube.com/results?search_query=Knee-over-Toe%20Rocks%20exercise%20tutorial">Knee-over-Toe Rocks</a>, <a href="https://www.youtube.com/results?search_query=Deep%20Squat%20Hold%20exercise%20tutorial">Deep Squat Hold</a></p></div>
 <div class="phase"><span class="ph-label">③ Activate</span><p><a href="https://www.youtube.com/results?search_query=Glute%20Bridges%20exercise%20tutorial">Glute Bridges</a>, <a href="https://www.youtube.com/results?search_query=Monster%20Walks%20exercise%20tutorial">Monster Walks</a>, <a href="https://www.youtube.com/results?search_query=Duck%20Walk%20exercise%20tutorial">Duck Walk</a>, <a href="https://www.youtube.com/results?search_query=Bear%20Crawl%20exercise%20tutorial">Bear Crawl</a>, <a href="https://www.youtube.com/results?search_query=Tibialis%20Raises%20exercise%20tutorial">Tibialis Raises</a>, <a href="https://www.youtube.com/results?search_query=Bodyweight%20Squats%20exercise%20tutorial">Bodyweight Squats</a></p></div>
-<div class="phase"><span class="ph-label">④ Potentiate</span><p><a href="https://www.youtube.com/results?search_query=Box%20Jumps%20exercise%20tutorial">Box Jumps</a>, <a href="https://www.youtube.com/results?search_query=Jump%20Squats%20exercise%20tutorial">Jump Squats</a></p></div>
-<h3 class="perform-h">⑤ Perform</h3>
+<div class="phase core"><span class="ph-label">④ Core</span><p>Dead Bug, Bird Dog — optional light rehearsal, 1 set of 6 slow reps per side or 15 s hold; skip if fatigued</p></div>
+<div class="phase"><span class="ph-label">⑤ Potentiate</span><p><a href="https://www.youtube.com/results?search_query=Box%20Jumps%20exercise%20tutorial">Box Jumps</a>, <a href="https://www.youtube.com/results?search_query=Jump%20Squats%20exercise%20tutorial">Jump Squats</a></p></div>
+<h3 class="perform-h">⑥ Perform</h3>
 <div class="perform-render" data-day="tue"></div>
 
 
 
 
 
-<div class="callout why"><span class="lbl">Core Programming Note</span><i>No change. Heavy squat/hinge work already carries the bracing demand; Copenhagen Plank (Block E) already covers Anti-Lateral-Flexion here.</i><br/><br/><b>Why —</b> Tuesday (Quads/Adductors/Hip Flexors): no separate Core slot today because heavy squats already demand near-maximal bracing; stacking a dedicated core exercise on top of a max-effort squat day would add fatigue without adding training benefit.</div>
+<div class="callout why"><span class="lbl">Core Programming Note</span>Keep Phase 04 brief and optional on heavy leg days. Main lifts retain their existing bracing demands.</div>
 <div class="callout bracing"><span class="lbl">★ Bracing / IAP Cue — v1.6.1</span>Layer a brace-and-breathe cue into every squat and hinge set today. Before each working rep: inhale into the belt line, brace the transverse abdominis and pelvic floor, hold the breath through the eccentric and sticking point, exhale at lockout. This is the primary vehicle for Bracing/IAP training — no extra exercise needed.</div>
 <div class="hold-strip"><span class="star">★</span><div><span class="lbl">Signature Hold</span><span class="name">Horse Stance</span></div><span style="color:var(--muted);font-size:13px;">— isometric quad / adductor activation &amp; posture drill</span></div>
 <details class="updated"><summary>What changed — Tuesday</summary><div class="body">v2.8 — Split Restructure. Relocated from the split's former Monday slot to Tuesday; quad/adductor emphasis and exercise selection through Block C are unchanged. Standing Cable Hip Flexion added to Block D, pairing with Seated Dumbbell Hip Adduction — closes the hip-flexor training gap flagged in the Program Design Audit; no direct hip-flexor loading existed anywhere in the manual before this version (only CARs/mobility touched the pattern). Copenhagen Plank moved from the former Block D to Block E, now pairing with Lying Leg Curls; Standing Calf Raises stands alone as Block F. Adds roughly 5–8 min for the new hip-flexor work.</div></details>
@@ -915,10 +939,10 @@
 <div class="day-focus">Overhead pressing, curls &amp; delt accessory work (formerly Wednesday) combined with vertical pulling &amp; its shoulder-accessory pairings (formerly Friday); six blocks</div>
 <div class="phase"><span class="ph-label">① Pulse (Raise)</span><p><a href="https://www.youtube.com/results?search_query=Row%20exercise%20tutorial">Row</a>, <a href="https://www.youtube.com/results?search_query=Jump%20Rope%20exercise%20tutorial">Jump Rope</a></p></div>
 <div class="phase"><span class="ph-label">② Mobilize</span><p>Cervical: <a href="https://www.youtube.com/results?search_query=Neck%20CARs%20exercise%20tutorial">Neck CARs</a> • Thoracic: <a href="https://www.youtube.com/results?search_query=Cat-Cow%20exercise%20tutorial">Cat-Cow</a>, <a href="https://www.youtube.com/results?search_query=Thoracic%20Rotations%20exercise%20tutorial">Thoracic Rotations</a> • Shoulders: <a href="https://www.youtube.com/results?search_query=Shoulder%20CARs%20exercise%20tutorial">Shoulder CARs</a>, <a href="https://www.youtube.com/results?search_query=Wall%20Slides%20exercise%20tutorial">Wall Slides</a>, <a href="https://www.youtube.com/results?search_query=Dead%20Hang%20exercise%20tutorial">Dead Hang</a> • Wrists: <a href="https://www.youtube.com/results?search_query=Wrist%20CARs%20exercise%20tutorial">Wrist CARs</a></p></div>
-<div class="phase core"><span class="ph-label">◆ Core</span><p><a href="https://www.youtube.com/results?search_query=Leg%20Drops%20exercise%20tutorial">Leg Drops</a>, <a href="https://www.youtube.com/results?search_query=Dead%20Bug%20exercise%20tutorial">Dead Bug</a>, <a href="https://www.youtube.com/results?search_query=Torso%20Rotations%20exercise%20tutorial">Torso Rotations</a>, <a href="https://www.youtube.com/results?search_query=Suitcase%20Carry%20exercise%20tutorial">Suitcase Carry</a> (alt: <a href="https://www.youtube.com/results?search_query=Pallof%20Press%20exercise%20tutorial">Pallof Press</a>) — 2 × 10 each side where applicable</p><p class="note">For unilateral exercises (Leg Drops, Torso Rotations, Suitcase Carry), perform 10 reps per side. For bilateral exercises (Dead Bug), perform 10 total reps.</p></div>
 <div class="phase"><span class="ph-label">③ Activate</span><p><a href="https://www.youtube.com/results?search_query=Band%20External%20Rotations%20exercise%20tutorial">Band External Rotations</a>, <a href="https://www.youtube.com/results?search_query=Face%20Pulls%20exercise%20tutorial">Face Pulls</a>, <a href="https://www.youtube.com/results?search_query=Y-T-W%20Raises%20exercise%20tutorial">Y-T-W Raises</a>, <a href="https://www.youtube.com/results?search_query=Dead%20Hangs%20exercise%20tutorial">Dead Hang</a>, <a href="https://www.youtube.com/results?search_query=Band%20Pull-Aparts%20exercise%20tutorial">Band Pull-Aparts</a>, <a href="https://www.youtube.com/results?search_query=Scapular%20Pull-ups%20exercise%20tutorial">Scapular Pull-ups</a>, <a href="https://www.youtube.com/results?search_query=Bear%20Crawl%20Hold%20exercise%20tutorial">Bear Crawl Hold</a> (2 × 20–30 sec)</p></div>
-<div class="phase"><span class="ph-label">④ Potentiate</span><p><a href="https://www.youtube.com/results?search_query=Push%20Press%20exercise%20tutorial">Push Press</a>, <a href="https://www.youtube.com/results?search_query=Explosive%20Pull-ups%20exercise%20tutorial">Explosive Pull-ups</a>, <a href="https://www.youtube.com/results?search_query=Medicine%20Ball%20Rotational%20Throw%20exercise%20tutorial">Medicine Ball Rotational Throw</a></p></div>
-<h3 class="perform-h">⑤ Perform</h3>
+<div class="phase core"><span class="ph-label">④ Core</span><p><a href="https://www.youtube.com/results?search_query=Leg%20Drops%20exercise%20tutorial">Leg Drops</a>, <a href="https://www.youtube.com/results?search_query=Dead%20Bug%20exercise%20tutorial">Dead Bug</a>, <a href="https://www.youtube.com/results?search_query=Torso%20Rotations%20exercise%20tutorial">Torso Rotations</a>, <a href="https://www.youtube.com/results?search_query=Suitcase%20Carry%20exercise%20tutorial">Suitcase Carry</a> (alt: <a href="https://www.youtube.com/results?search_query=Pallof%20Press%20exercise%20tutorial">Pallof Press</a>) — choose two drills, 1–2 sets of 6–10 slow reps or 15–30 s holds</p><p class="note">For one-sided exercises (Leg Drops, Torso Rotations, Suitcase Carry), count reps per side. For Dead Bug, count total reps.</p></div>
+<div class="phase"><span class="ph-label">⑤ Potentiate</span><p><a href="https://www.youtube.com/results?search_query=Push%20Press%20exercise%20tutorial">Push Press</a>, <a href="https://www.youtube.com/results?search_query=Explosive%20Pull-ups%20exercise%20tutorial">Explosive Pull-ups</a>, <a href="https://www.youtube.com/results?search_query=Medicine%20Ball%20Rotational%20Throw%20exercise%20tutorial">Medicine Ball Rotational Throw</a></p></div>
+<h3 class="perform-h">⑥ Perform</h3>
 <div class="perform-render" data-day="thu"></div>
 
 
@@ -931,15 +955,16 @@
 <section class="tab-panel" id="tab-fri">
 <div class="day-head"><h2>Friday — Glutes, Hamstrings &amp; Low Back</h2><span class="day-sub">~60 min</span></div>
 <div class="day-focus">Glutes/hamstrings/low back; five blocks incl. standalone Back Extensions block</div>
-<div class="phase"><span class="ph-label">① Pulse (Raise)</span><p><a href="https://www.youtube.com/results?search_query=HIIT%20Rower%20exercise%20tutorial">HIIT Rower</a></p></div>
+<div class="phase"><span class="ph-label">① Pulse (Raise)</span><p>Easy rowing — 3–5 min, effort 3–5/10</p></div>
 <div class="phase"><span class="ph-label">② Mobilize</span><p>Lumbar: <a href="https://www.youtube.com/results?search_query=Pelvic%20Tilts%20exercise%20tutorial">Pelvic Tilts</a>, <a href="https://www.youtube.com/results?search_query=Cat-Cow%20exercise%20tutorial">Cat-Cow</a> • Hips: <a href="https://www.youtube.com/results?search_query=Hip%20CARs%20exercise%20tutorial">Hip CARs</a>, <a href="https://www.youtube.com/results?search_query=Frog%20Stretch%20exercise%20tutorial">Frog Stretch</a>, <a href="https://www.youtube.com/results?search_query=Pigeon%20Stretch%20exercise%20tutorial">Pigeon Stretch</a> • Knees: <a href="https://www.youtube.com/results?search_query=Knee%20CARs%20exercise%20tutorial">Knee CARs</a> • Ankles: <a href="https://www.youtube.com/results?search_query=Ankle%20CARs%20exercise%20tutorial">Ankle CARs</a></p></div>
 <div class="phase"><span class="ph-label">③ Activate</span><p><a href="https://www.youtube.com/results?search_query=Single-leg%20Glute%20Bridges%20exercise%20tutorial">Single-leg Glute Bridges</a>, <a href="https://www.youtube.com/results?search_query=Monster%20Walks%20exercise%20tutorial">Monster Walks</a>, <a href="https://www.youtube.com/results?search_query=Hamstring%20Walkouts%20exercise%20tutorial">Hamstring Walkouts</a>, <a href="https://www.youtube.com/results?search_query=Tibialis%20Raises%20exercise%20tutorial">Tibialis Raises</a>, <a href="https://www.youtube.com/results?search_query=Bear%20Crawl%20exercise%20tutorial">Bear Crawl</a></p></div>
-<div class="phase"><span class="ph-label">④ Potentiate</span><p><a href="https://www.youtube.com/results?search_query=Broad%20Jumps%20exercise%20tutorial">Broad Jumps</a>, <a href="https://www.youtube.com/results?search_query=Kettlebell%20Swings%20exercise%20tutorial">Kettlebell Swings</a>, <a href="https://www.youtube.com/results?search_query=Ape%20Walk%20exercise%20tutorial">Ape Walk</a> (alt to Broad Jumps)</p></div>
-<h3 class="perform-h">⑤ Perform</h3>
+<div class="phase core"><span class="ph-label">④ Core</span><p>Dead Bug, Side Plank — optional light rehearsal, 1 set of 6 slow reps per side or 15 s hold; skip if fatigued</p></div>
+<div class="phase"><span class="ph-label">⑤ Potentiate</span><p><a href="https://www.youtube.com/results?search_query=Broad%20Jumps%20exercise%20tutorial">Broad Jumps</a>, <a href="https://www.youtube.com/results?search_query=Kettlebell%20Swings%20exercise%20tutorial">Kettlebell Swings</a>, <a href="https://www.youtube.com/results?search_query=Ape%20Walk%20exercise%20tutorial">Ape Walk</a> (alt to Broad Jumps)</p></div>
+<h3 class="perform-h">⑥ Perform</h3>
 <div class="perform-render" data-day="fri"></div>
 
 
-<div class="callout why"><span class="lbl">Core Programming Note</span><i>No change. RDL/Hip Thrust/Stiff Leg Deadlift already trains Anti-Flexion hard; this is deliberately a non-Core day, for the same bracing-demand reason as Tuesday.</i><br/><br/><b>Why —</b> Friday (Glutes/Hamstrings/Low Back): heavy hip-hinge patterns already require maximal anti-flexion bracing through the lumbar spine, so a separate Core slot would compete with — rather than support — the day's primary training stimulus.</div>
+<div class="callout why"><span class="lbl">Core Programming Note</span>Keep Phase 04 brief and optional on heavy leg days. Main lifts retain their existing bracing demands.</div>
 <div class="callout bracing"><span class="lbl">★ Bracing / IAP Cue — v1.6.1</span>Layer a brace-and-breathe cue into every hinge and hip thrust set today. Before each working rep: inhale into the belt line, brace the transverse abdominis and pelvic floor, hold the breath through the eccentric and sticking point, exhale at lockout. This is the primary vehicle for Bracing/IAP training — no extra exercise needed.</div>
 <div class="callout force"><span class="lbl">★ Rest Note — v2.6</span>Nordic Curls is dosed as skill practice, not accessory volume — use full recovery between sets (60–90 sec) rather than the 45–60 sec Block D/E default, so each rep is a clean, controlled eccentric rather than a fatigued one. Seated Calf Raises, its Block D partner, follows the standard Accessory-tier rest.</div>
 <div class="hold-strip"><span class="star">★</span><div><span class="lbl">Signature Hold</span><span class="name">Single-Leg Glute Bridge Hold</span></div><span style="color:var(--muted);font-size:13px;">— or Hip Airplane Hold</span></div>
@@ -951,10 +976,10 @@
 <div class="day-focus">Chest &amp; arms — bodyweight press + direct arm isolation; three blocks</div>
 <div class="phase"><span class="ph-label">① Pulse (Raise)</span><p><a href="https://www.youtube.com/results?search_query=Bike%20exercise%20tutorial">Bike</a>, <a href="https://www.youtube.com/results?search_query=Jump%20Rope%20exercise%20tutorial">Jump Rope</a></p></div>
 <div class="phase"><span class="ph-label">② Mobilize</span><p>Upper-body mobility sequence</p></div>
-<div class="phase core"><span class="ph-label">◆ Core</span><p><a href="https://www.youtube.com/results?search_query=Leg%20Drops%20exercise%20tutorial">Leg Drops</a>, <a href="https://www.youtube.com/results?search_query=Dead%20Bug%20exercise%20tutorial">Dead Bug</a>, <a href="https://www.youtube.com/results?search_query=Torso%20Rotations%20exercise%20tutorial">Torso Rotations</a>, <a href="https://www.youtube.com/results?search_query=Pallof%20Press%20exercise%20tutorial">Pallof Press</a> (alt: <a href="https://www.youtube.com/results?search_query=Suitcase%20Carry%20exercise%20tutorial">Suitcase Carry</a>) — 2 × 10 each side where applicable</p><p class="note">For unilateral exercises (Leg Drops, Torso Rotations, Pallof Press), perform 10 reps per side. For bilateral exercises (Dead Bug), perform 10 total reps.</p></div>
 <div class="phase"><span class="ph-label">③ Activate</span><p><a href="https://www.youtube.com/results?search_query=Band%20Pull-Aparts%20exercise%20tutorial">Band Pull-Aparts</a>, <a href="https://www.youtube.com/results?search_query=Scapular%20Push-ups%20exercise%20tutorial">Scapular Push-ups</a>, <a href="https://www.youtube.com/results?search_query=Band%20External%20Rotations%20exercise%20tutorial">Band External Rotations</a></p></div>
-<div class="phase"><span class="ph-label">④ Potentiate</span><p><a href="https://www.youtube.com/results?search_query=Clap%20Push-ups%20exercise%20tutorial">Clap Push-ups</a></p></div>
-<h3 class="perform-h">⑤ Perform</h3>
+<div class="phase core"><span class="ph-label">④ Core</span><p><a href="https://www.youtube.com/results?search_query=Leg%20Drops%20exercise%20tutorial">Leg Drops</a>, <a href="https://www.youtube.com/results?search_query=Dead%20Bug%20exercise%20tutorial">Dead Bug</a>, <a href="https://www.youtube.com/results?search_query=Torso%20Rotations%20exercise%20tutorial">Torso Rotations</a>, <a href="https://www.youtube.com/results?search_query=Pallof%20Press%20exercise%20tutorial">Pallof Press</a> (alt: <a href="https://www.youtube.com/results?search_query=Suitcase%20Carry%20exercise%20tutorial">Suitcase Carry</a>) — choose two drills, 1–2 sets of 6–10 slow reps or 15–30 s holds</p><p class="note">For one-sided exercises (Leg Drops, Torso Rotations, Pallof Press), count reps per side. For Dead Bug, count total reps.</p></div>
+<div class="phase"><span class="ph-label">⑤ Potentiate</span><p><a href="https://www.youtube.com/results?search_query=Clap%20Push-ups%20exercise%20tutorial">Clap Push-ups</a></p></div>
+<h3 class="perform-h">⑥ Perform</h3>
 <div class="perform-render" data-day="sat"></div>
 
 
@@ -1115,7 +1140,7 @@
 <h2>Revision Notes — Detail</h2>
 <p class="lede">Consolidated week-wide and day-by-day change log for this edition.</p>
 <h3 class="sub-h">Week-wide</h3>
-<p style="font-size:14px;color:var(--muted);max-width:75ch;">Every training day's Perform section runs as lettered blocks so pairs can be supersetted when time or conditioning calls for it. A short Core slot (Leg Drops, Dead Bug, Torso Rotations, Pallof Press or Suitcase Carry — 2 × 10 each) sits between Mobilize and Activate on Monday, Thursday, and Saturday — the non-leg training days, since Tuesday and Friday already carry heavy core-bracing demand from squats, hip hinges, and Copenhagen Plank, and Wednesday is a full rest day with no session at all. Weighted Side Bends was replaced with Pallof Press (alt: Suitcase Carry) in this slot to keep the work anti-rotational rather than adding spinal loading on top of an already loading-heavy week. <i>(v2.9 — Core-slot days updated to Monday/Thursday/Saturday and Wednesday dropped to rest, as part of the Five-Day Split Restructure; this paragraph previously still read the pre-v2.2 day list.)</i></p>
+<p style="font-size:14px;color:var(--muted);max-width:75ch;">Every training day's Perform section runs as lettered blocks so pairs can be supersetted when time or conditioning calls for it. A short Core slot (Leg Drops, Dead Bug, Torso Rotations, Pallof Press or Suitcase Carry — 2 × 10 each) sits between Activate and Potentiate on Monday, Thursday, and Saturday — the non-leg training days, since Tuesday and Friday already carry heavy core-bracing demand from squats, hip hinges, and Copenhagen Plank, and Wednesday is a full rest day with no session at all. Weighted Side Bends was replaced with Pallof Press (alt: Suitcase Carry) in this slot to keep the work anti-rotational rather than adding spinal loading on top of an already loading-heavy week. <i>(v2.9 — Core-slot days updated to Monday/Thursday/Saturday and Wednesday dropped to rest, as part of the Five-Day Split Restructure; this paragraph previously still read the pre-v2.2 day list.)</i></p>
 <h3 class="sub-h">v1.3 — Animal-Pattern Movement Additions</h3>
 <p style="font-size:14px;color:var(--muted);max-width:75ch;">Animal-pattern locomotion moves (Bear Crawl, Bear Crawl Hold, Crab Walk, Duck Walk, Ape Walk) added across Monday, Tuesday, Wednesday, Thursday, Saturday, and Sunday Activate/Potentiate slots. Bear Crawl and Bear Crawl Hold draw directly from the Appendix's own Bracing/IAP and Anti-Extension exercise references, closing part of the Bracing/IAP gap flagged in the Core Training System audit without adding a new function to the system. All additions sit in Activate or Potentiate — the Core slot is untouched on every day, preserving the anti-rotational-only design. No Perform blocks, set/rep schemes, or session-length estimates change. Friday is intentionally unchanged — its Potentiate slot (Clap Push-ups) has no med-ball or crawl-pattern equivalent in the current system.</p>
 <h3 class="sub-h">v1.4 — Nordic Curls Added to Thursday</h3>
@@ -2532,7 +2557,7 @@
 
 <!-- ================= LIVE SESSION LOG (member) ================= -->
 <section class="member-section active" id="tab-session">
-<div class="day-head"><h2>Workout</h2></div>
+<div class="day-head"><h2>Workout</h2><button type="button" class="btn2" data-advanced>Advanced</button></div>
 <nav id="session-nav" aria-label="Workout sections" hidden>
 <button type="button" data-session="log">Log</button>
 <button type="button" data-session="progress">Progress</button>
@@ -2557,7 +2582,7 @@
   <details class="session-options" id="session-options">
     <summary>Options</summary>
     <div class="workout-utilities">
-    <button type="button" class="btn2 small" data-training-tools>Timers &amp; lifting</button><button type="button" class="btn2 small" data-open-exercises>Exercise library</button><button class="btn2" data-workout-export>Export</button>
+    <button type="button" class="btn2 small" data-training-tools>Timers &amp; lifting</button><button type="button" class="btn2 small" data-open-exercises>Exercise library</button><button type="button" class="btn2" data-advanced="data">Data tools</button>
     </div>
       <label id="wv-auto-label" hidden><input type="checkbox" id="wv-auto" checked> Auto-advance in Focus</label>
     <h3>Session details</h3>
@@ -2569,13 +2594,9 @@
 <div class="ls-tools" data-ls-tools></div>
 <!-- Guests only: their program and a backup file (js/bells-n-barz-training-core.js, GUEST PROGRAM & BACKUP) -->
 <div class="mls-guest-tools" id="mls-guest-tools" style="display:none;">
-  <details class="session-options"><summary>Programme &amp; backups</summary>
+  <details class="session-options"><summary>Programme</summary>
   <div class="mls-gt-row"><span>Your program: <b id="mls-guest-program-name">The Belle's n' Barz week</b></span>
     <button type="button" class="btn2" id="mls-guest-program-btn">Change program</button></div>
-  <div class="mls-gt-row"><span>Your log lives in this browser. Keep a copy in case it's cleared.</span>
-    <span><button type="button" class="btn2" id="mls-backup-btn">Back up my log</button>
-    <button type="button" class="btn2" id="mls-restore-btn">Restore from a file</button></span>
-    <input type="file" id="mls-restore-file" accept=".json,application/json" hidden></div>
   <div id="mls-program-picker" hidden></div></details>
 </div>
   </details>
@@ -3200,6 +3221,8 @@
 <script src="js/bells-n-barz-lift-tools.js?v=__BUILD__"></script>
 <script src="js/exercise-library.js?v=__BUILD__"></script>
 <script src="js/exercise-media.js?v=__BUILD__"></script>
+<script src="js/recovery-intelligence.js?v=__BUILD__"></script>
+<script src="js/periodization.js?v=__BUILD__"></script>
 <script src="js/bells-n-barz-workout-plus.js?v=__BUILD__"></script>
 <script src="js/bells-n-barz-workout-more.js?v=__BUILD__"></script>
 <script src="js/bells-n-barz-my-stats.js?v=__BUILD__"></script>
@@ -3268,7 +3291,7 @@
 <!-- LAZY-LOADED MODULE: bells-n-barz-migrate.js (loaded on demand — see bnbLoadModule) -->
 </script>
 
-<script src="js/performance-stats.js?v=__BUILD__"></script><script src="js/provider-directory.js?v=__BUILD__"></script><script src="js/week-builder.js?v=__BUILD__"></script><script src="js/recovery.js?v=__BUILD__"></script><script src="js/community.js?v=__BUILD__"></script><script src="js/performance.js?v=__BUILD__"></script><script src="js/workout-views.js?v=__BUILD__"></script>
+<script src="js/performance-stats.js?v=__BUILD__"></script><script src="js/provider-directory.js?v=__BUILD__"></script><script src="js/week-builder.js?v=__BUILD__"></script><script src="js/recovery.js?v=__BUILD__"></script><script src="js/cycle-performance.js?v=__BUILD__"></script><script src="js/multi-cycle.js?v=__BUILD__"></script><script src="js/multi-cycle-ui.js?v=__BUILD__"></script><script src="js/training-portability.js?v=__BUILD__"></script><script src="js/periodization-ui.js?v=__BUILD__"></script><script src="js/community.js?v=__BUILD__"></script><script src="js/performance.js?v=__BUILD__"></script><script src="js/workout-views.js?v=__BUILD__"></script>
 <script src="js/manual.js?v=__BUILD__"></script>
 <script src="js/manual-blocks.js?v=__BUILD__"></script>
 <script src="js/compact-tables.js?v=__BUILD__"></script>

@@ -3,7 +3,7 @@
    Makes a program in the Training Manual's own format from what a client
    has to train with: pick the equipment, days a week, goal and session
    length, and it lays out each day as
-     Warm-up (Pulse, Mobilize, Core, Activate, Potentiate)
+     Warm-up (Pulse, Mobilize, Activate, Core, Potentiate)
      → Block A … E (A1/A2 pairs, rest by block tier)
      → ★ Signature Hold,
    plus an optional Sunday recovery. Each day's Block A1 is the lift that
@@ -198,6 +198,40 @@
     fitness:  { name:'Fitness & fat loss', A:['3', '10–12'], B:['3', '12–15'], C:['3', '12–15'], D:['2', '15–20'], E:['2', '15–20'],
                 rest:{ A:'60–90 sec', B:'45–60 sec', C:'45–60 sec', D:'30–45 sec', E:'30–45 sec' }, top:12 }
   };
+  GOALS.power = { name:'Power (BnB)', A:['3','3'], B:['3','3'], C:['2','3'], D:['2','3'], E:['2','3'], rest:{A:'2 min',B:'2 min',C:'2 min',D:'2 min',E:'2 min'},top:3 };
+  GOALS.conditioning = { name:'Conditioning (BnB)', A:['8','20 sec'], B:['8','20 sec'], C:['8','20 sec'], D:['8','20 sec'], E:['8','20 sec'], rest:{A:'10 sec',B:'10 sec',C:'10 sec',D:'10 sec',E:'10 sec'},top:0 };
+  GOALS.holding = { ...GOALS.power, name:'Holding / stability (BnB)' };
+  const BNB_MATRIX = {
+    squat: { explosive:['Squat Jump',[]], holding:['Wall Sit',[]] },
+    hinge: { explosive:['Broad Jump',[]], holding:['Glute Bridge Hold',[]] },
+    hpush: { explosive:['Explosive Push-up',[]], holding:['Push-up Hold',[]] },
+    hpull: { explosive:['Fast Light Cable Row',['cable']], holding:['Cable Row Hold',['cable']] },
+    vpush: { explosive:['Dumbbell Push Press',['db']], holding:['Dumbbell Overhead Hold',['db']] },
+    vpull: { explosive:['Fast Pull-up',['bar']], holding:['Flexed-arm Hold',['bar']] }
+  };
+  function buildBnbObjective(opts, split, eq){
+    const holding = opts.goal === 'holding', power = opts.goal === 'power', method = holding ? 'holding' : 'explosive', data = {}, days = [], coverage = {};
+    DAY_ORDER.forEach(k => data[k] = []);
+    Object.entries(split.days).forEach(([key,tpl],i) => {
+      const day = DAYS[tpl], blocks = [];
+      if(opts.warmup) blocks.push(warmup(day,eq,opts.goal,i));
+      if(power || holding){
+        const patterns = [...new Set(day.blocks.flat().map(p=>({hpush_incline:'hpush',hpull_uni:'hpull',lunge:'squat',stepup:'squat',glute:'hinge'}[p]||p)))];
+        const available = patterns.filter(p=>BNB_MATRIX[p] && has(eq,BNB_MATRIX[p][method][1]));
+        const exs = available.slice(0,3).map(p=>{const e=BNB_MATRIX[p][method]; coverage[p]=(coverage[p]||0)+1; return row(e[0],holding?'2':'3',holding?'15–30 sec':'2–5',holding?'60 sec':'2 min','',equipLabel(e[1]));});
+        if(exs.length) blocks.push({name:'Block A',exercises:exs});
+      } else {
+        const choices = ['Bodyweight Squat','Marching High Knees','Shadow Boxing','Step Jacks'];
+        const count = opts.minutes >= 60 ? 3 : 2;
+        for(let j=0;j<count;j++) blocks.push({name:'Tabata '+(j+1)+' · 1 min recovery after block',exercises:[row(choices[(i+j+(opts.shuffle||0))%choices.length],'8','20 sec','10 sec','','Bodyweight')]});
+      }
+      if(opts.hold && !holding) blocks.push(signatureHold(day,eq));
+      data[key]=blocks; days.push({key,title:day.title,blocks});
+    });
+    if(opts.recovery){data.sun=recoveryDay(eq);days.push({key:'sun',title:'Recovery',blocks:data.sun});}
+    const missing=Object.keys(BNB_MATRIX).filter(p=>!coverage[p]);
+    return {data,days,name:split.name+' · '+GOALS[opts.goal].name,summary:holding?'Controlled holds, breathe continuously, stop before failure. Weekly patterns not covered: '+(missing.join(', ')||'none')+'.':power?'Explosive work only: use light resistance, stop when speed or landing quality declines, rest fully. Equipment-limited patterns omitted. Weekly power patterns not covered: '+(missing.join(', ')||'none')+'. Session length is a ceiling, not a target.':'Eight 20-second intervals with 10 seconds rest; recover one minute between blocks. Effort 7–8/10, scale impact as needed. Session length is a ceiling, not a target.'};
+  }
   // PHUL / PHAT days set their own sets × reps (the Goal applies to the other splits).
   const STYLES = {
     power: { name:'power', A:['4', '3–5'], B:['3', '6–10'], C:['3', '6–10'], D:['3', '6–10'], E:['3', '6–10'],
@@ -267,30 +301,30 @@
   }
 
   // Warm-up in the manual's order, fitted to the day's focus and equipment.
-  function warmup(day, eq, goal){
+  function warmup(day, eq, goal, dayIdx = 0){
     const lower = day.focus === 'squat' || day.focus === 'hinge';
     const rows = [];
-    rows.push(eq.has('cable') ? row('Rower', '', '5 min easy, last minute hard', '', 'Bike, Jump Rope', 'Machine')
+    rows.push(eq.has('cable') ? row('Rower', '', '3–5 min easy', '', 'Bike, Jump Rope', 'Machine')
                               : row('Jump Rope', '', '5 min', '', 'Jumping Jacks, High Knees', 'Bodyweight'));
     rows.push(lower ? row("World's Greatest Stretch", '1', '5 /side', '', 'Hip CARs, 90/90 Switches, Knee & Ankle CARs', 'Bodyweight')
                     : row('Thoracic Rotations', '1', '8 /side', '', 'Neck CARs, Shoulder CARs, Wall Slides, Wrist CARs', 'Bodyweight'));
-    // Core slot on days without a heavy squat or hinge (the manual's rule); full-body days keep it light.
-    if (day.core){
-      rows.push(row('Dead Bug', '2', '10', '30–45 sec', 'Leg Drops', 'Bodyweight'));
-      rows.push(eq.has('cable') ? row('Pallof Press', '2', '10 /side', '30–45 sec', 'Suitcase Carry', 'Cable')
-              : eq.has('db') ? row('Suitcase Carry', '2', '20 m /side', '30–45 sec', 'Torso Rotations', 'Dumbbell')
-              : row('Torso Rotations', '2', '10 /side', '30–45 sec', '', 'Bodyweight'));
-    }
-    rows.push(lower ? row('Glute Bridges', '1', '15', '', 'Monster Walks, Tibialis Raises, Bodyweight Squats', 'Bodyweight')
-                    : row('Scapular Push-ups', '1', '10', '', 'Prone Y-T-W Raises, Scapular Pull-ups, Bear Crawl Hold', 'Bodyweight'));
+    rows.push(lower ? row('Glute Bridge Hold', '1', '20 sec', '', '', 'Bodyweight')
+                    : row('Scapular Push-ups', '1', '8', '', '', 'Bodyweight'));
+    const pairs = [
+      [row('Reverse Crunch','1','6–10','','','Bodyweight'),row('Dead Bug','1','6–10 /side','','','Bodyweight')],
+      [row('Prone Superman','1','6–10','','','Bodyweight'),row('Bodyweight Good Morning Hold','1','15–20 sec','','','Bodyweight')],
+      [row('Standing Side Bend','1','6–10 /side','','','Bodyweight'),row('Side Plank','1','15–20 sec /side','','','Bodyweight')],
+      [row('Torso Rotations','1','6–10 /side','','','Bodyweight'),row('Bird Dog','1','6–10 /side','','','Bodyweight')]
+    ];
+    rows.push(...pairs[dayIdx % pairs.length]);
     const pot = {
-      squat: row('Jump Squats', '3', '5', '2 min', 'Box Jumps', 'Bodyweight'),
-      hinge: row('Broad Jumps', '3', '3', '2 min', eq.has('db') ? 'Dumbbell Hang High Pull' : 'Kettlebell Swings', 'Bodyweight'),
-      push: row('Plyometric Push-ups', '3', '5', '2 min', eq.has('db') ? 'Dumbbell Push Press' : 'Clap Push-ups', 'Bodyweight'),
-      pull: eq.has('bar') ? row('Explosive Pull-ups', '3', '3', '2 min', 'Dumbbell Push Press', 'Bar')
-                          : row('Dumbbell Push Press', '3', '3', '2 min', 'Plyometric Push-ups', 'Dumbbell')
+      squat: row('Jump Squats', '2', '3', '60 sec', 'Box Jumps', 'Bodyweight'),
+      hinge: row('Broad Jumps', '2', '3', '60 sec', eq.has('db') ? 'Dumbbell Hang High Pull' : 'Kettlebell Swings', 'Bodyweight'),
+      push: row('Plyometric Push-ups', '2', '3', '60 sec', eq.has('db') ? 'Dumbbell Push Press' : 'Clap Push-ups', 'Bodyweight'),
+      pull: eq.has('bar') ? row('Explosive Pull-ups', '2', '3', '60 sec', 'Dumbbell Push Press', 'Bar')
+                          : row('Dumbbell Push Press', '2', '3', '60 sec', 'Plyometric Push-ups', 'Dumbbell')
     }[day.focus];
-    if (pot && !(pot.equipment === 'Dumbbell' && !eq.has('db'))) rows.push(goal === 'fitness' ? Object.assign(pot, { rest:'60–90 sec' }) : pot);
+    rows.push(pot && !(pot.equipment === 'Dumbbell' && !eq.has('db')) ? pot : row('Prone Y-T-W Raises','1','5 controlled reps','','','Bodyweight'));
     return { name:'Warm-up', exercises: rows };
   }
 
@@ -357,10 +391,11 @@
     const data = {}, days = [], seen = {};
     DAY_ORDER.forEach(k => { data[k] = []; });
     if (split.nrol) return buildNrol(split, eq, opts);
+    if (['power','conditioning','holding'].includes(opts.goal) && !Object.values(split.days).some(t=>DAYS[t].style)) return buildBnbObjective(opts,split,eq);
     Object.entries(split.days).forEach(([key, tpl], dayIdx) => {
       const day = DAYS[tpl];
       const blocks = [];
-      if (opts.warmup) blocks.push(warmup(day, eq, opts.goal));
+      if (opts.warmup) blocks.push(warmup(day, eq, opts.goal, dayIdx));
       const used = new Set();
       day.blocks.slice(0, nBlocks).forEach((pair, bi) => {
         const tier = 'ABCDE'[bi];
@@ -433,7 +468,7 @@
       data, days,
       name: `${split.name}${method !== 'manual' ? ' · ' + METHODS[method].name.split(' (')[0] : ''}${opts.pairing === 'onepct' ? ' · 1% pairing' : ''}${styled ? '' : ' · ' + goal.name.toLowerCase()} · ${kit}`,
       summary: `${split.name}, about ${opts.minutes} min a session, with ${kit.toLowerCase()}. Each day runs the manual's way: `
-        + `${opts.warmup ? 'a Warm-up block (Pulse, Mobilize, Core on full-body and upper days, Activate, Potentiate), ' : ''}`
+        + `${opts.warmup ? 'a Warm-up block (Pulse, Mobilize, Activate, Core, Potentiate), ' : ''}`
         + `lettered A1/A2 blocks${styled ? ' (power days heavy at 3–5 reps with 3–5 min rest on Block A, hypertrophy days 8–20 reps' + (Object.values(split.days).some(t => DAYS[t].speed) ? ', each opening with speed work' : '') + ')' : ` (rest ${goal.rest.A} on A, ${goal.rest.B} on B/C, ${goal.rest.D} on D/E)`}`
         + `${opts.hold ? ' and a Signature Hold' : ''}. ` + methodText
         + (opts.pairing === 'onepct' ? '1% Fitness pairing: each superset puts a leg move with an upper-body one — pulls with squats and lunges, pushes with hinges — legs first, so grip never works twice in a row. A move with no partner the rule allows is done as straight sets. It fits full-body days best; on upper/lower days most pairs end up push with pull. ' : '')
@@ -524,8 +559,7 @@
         const coreRows = w.core.map(([kind, sets, reps]) => kind === 'stab'
           ? row('Plank (any variation)', sets, reps, '45 sec', 'Side Plank', 'Bodyweight')
           : (eq.has('cable') ? row('Cable Half-Kneeling Chop', sets, reps + ' /side', '45 sec', 'Mountain Climber', 'Cable') : row('Mountain Climber', sets, reps + ' /side', '45 sec', 'Dead Bug', 'Bodyweight')));
-        const rows = wu.exercises.filter(r => !/^(Dead Bug|Pallof Press|Suitcase Carry|Torso Rotations)$/.test(r.name));
-        rows.splice(2, 0, ...coreRows);
+        const rows = wu.exercises.slice(0, 3).concat(coreRows, wu.exercises.slice(-1));
         if (w.pot){
           const last = rows.length - 1;
           const [kind, sets, reps] = w.pot;
@@ -603,11 +637,11 @@
             <span class="field-hint">Bodyweight moves are always allowed.</span></div></div>
         <div class="pg-row">
           <div class="field"><label>Days a week / program</label><select id="pg-days">${daysOptions()}</select></div>
-          <div class="field"><label>Goal</label><select id="pg-goal">${Object.entries(GOALS).map(([k, g]) => `<option value="${k}"${k === state.goal ? ' selected' : ''}>${esc(g.name)}</option>`).join('')}</select></div>
+          <div class="field"><label>Goal (named splits retain their own prescriptions)</label><select id="pg-goal">${Object.entries(GOALS).map(([k, g]) => `<option value="${k}"${k === state.goal ? ' selected' : ''}>${esc(g.name)}</option>`).join('')}</select></div>
           <div class="field"><label>Session length</label><select id="pg-minutes">${Object.keys(LENGTHS).map(m => `<option value="${m}"${+m === +state.minutes ? ' selected' : ''}>about ${m} min</option>`).join('')}</select></div>
         </div>
         <div class="pg-row pg-row-2">
-          <div class="field"><label>Method</label><select id="pg-method">${Object.entries(METHODS).map(([k, m]) => `<option value="${k}"${k === state.method ? ' selected' : ''}>${esc(m.name)}</option>`).join('')}</select></div>
+          <div class="field"><label>Method (Power / Conditioning use BnB prescriptions)</label><select id="pg-method">${Object.entries(METHODS).map(([k, m]) => `<option value="${k}"${k === state.method ? ' selected' : ''}>${esc(m.name)}</option>`).join('')}</select></div>
           <div class="field"><label>Progression</label><select id="pg-progress">${Object.entries(PROGRESS).map(([k, n]) => `<option value="${k}"${k === state.progress ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></div>
           <div class="field"><label>Pairing</label><select id="pg-pairing">${[['template', 'The day\u2019s own pairs'], ['onepct', '1% Fitness: pull + bend, push + extend, legs first']].map(([k, n]) => `<option value="${k}"${k === state.pairing ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></div>
         </div>

@@ -1,6 +1,6 @@
 /* Keep stable storage keys when a coach changes the order of a day. */
 (()=>{
-  const defaults=['pulse','activate','mobilize','core','potentiate'];
+  const defaults=['pulse','mobilize','activate','core','potentiate'];
   const legacy=['pulse','mobilize','core','activate','potentiate'];
   const names={pulse:'Raise',activate:'Activate',mobilize:'Mobilise',core:'Core',potentiate:'Potentiate'};
   function normalize(order,available=defaults){
@@ -34,7 +34,7 @@
     status.setAttribute('role','status');
     box.append(list);
     const reset=document.createElement('button');
-    reset.type='button';reset.className='btn2';reset.textContent='Reset this day to Extended RAMP';
+    reset.type='button';reset.className='btn2';reset.textContent='Reset to six-phase order';
     box.append(reset,status);
     function update(next){
       if(!commit(next)){status.textContent='Wait for the programme to load.';return false}

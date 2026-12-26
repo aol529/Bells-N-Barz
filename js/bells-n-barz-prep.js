@@ -1,8 +1,8 @@
 /* =========================================================================
    BELLE'S N' BARZ — MOVEMENT PREP CHECKLIST + SESSION SHEET
    The manual's prep before Perform, logged as it's done:
-     ① Pulse · ② Mobilize · ◆ Core (Mon/Thu/Sat) · ③ Activate · ④ Potentiate
-   then ⑤ Perform (the Live Session as before) and the ★ Signature Hold.
+     ① Pulse · ② Mobilize · ③ Activate · ④ Core · ⑤ Potentiate
+   then ⑥ Perform (the Live Session as before) and the ★ Signature Hold.
    - Phones: each stage is a tab on a tap strip (no swiping: Workout already
      swipes), with "Next →" at the bottom. Opens on the first stage not yet
      marked, or Perform once prep is done or sets are ticked.
@@ -321,7 +321,7 @@
     h += '<table class="pp-sheet-t">';
     ramp.history(prep).forEach(k => { if (prep[k]) h += '<tr><th>' + label(k,ramp.history(prep)) + '</th><td>' + prepLine(k, prep[k]) + '</td></tr>'; });
     const ex = (data.exercises || []).filter(e => (e.sets || []).some(s => s.done || String(s.wt || '').trim() || String(s.reps || '').trim()));
-    if (ex.length) h += '<tr><th>⑤ Perform</th><td>' + ex.map(e => '<div class="pp-sheet-ex"><b>' + esc(e.name) + (data.records && data.records.has(e.name) ? ' <span class="pp-pr">★ PR</span>' : '') + '</b> ' + setsLine(e) + '</div>').join('') +
+    if (ex.length) h += '<tr><th>⑥ Perform</th><td>' + ex.map(e => '<div class="pp-sheet-ex"><b>' + esc(e.name) + (data.records && data.records.has(e.name) ? ' <span class="pp-pr">★ PR</span>' : '') + '</b> ' + setsLine(e) + '</div>').join('') +
       '<div class="pp-faint">Weights in ' + (window.BNB_MORE ? window.BNB_MORE.unit() : 'kg') + '. W = warm-up.</div></td></tr>';
     if (prep.hold && prep.hold.secs) h += '<tr><th>★ Hold</th><td>' + esc(prep.hold.name || '') + ' — ' + mmss(prep.hold.secs) + '</td></tr>';
     if (data.bw) h += '<tr><th>Bodyweight</th><td>' + esc(data.bw) + '</td></tr>';
@@ -340,7 +340,7 @@
     ramp.history(prep).forEach(k => { if (prep[k]) out.push('*' + label(k,ramp.history(prep)) + '*  ' + strip(prepLine(k, prep[k]))); });
     const ex = (data.exercises || []).filter(e => (e.sets || []).some(s => s.done || String(s.wt || '').trim() || String(s.reps || '').trim()));
     if (ex.length){
-      out.push('*⑤ Perform*');
+      out.push('*⑥ Perform*');
       ex.forEach(e => out.push('• ' + e.name + (data.records && data.records.has(e.name) ? ' ★ PR' : '') + ': ' + strip(setsLine(e))));
     }
     if (prep.hold && prep.hold.secs) out.push('*★ Hold*  ' + (prep.hold.name || '') + ' — ' + mmss(prep.hold.secs));

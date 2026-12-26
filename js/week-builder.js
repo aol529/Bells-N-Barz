@@ -85,7 +85,7 @@
    function draw(){
      tabs();
      const stages=window.BNB_RAMP.builderStages(tc.programData,day);
-     stage.innerHTML='<div class="wb-prep"><b>Extended RAMP</b><small>'+stages.map(k=>window.BNB_RAMP.names[k]).join(' → ')+'</small></div>';
+     stage.innerHTML='<div class="wb-prep"><b>Six-phase preparation</b><small>'+stages.map(k=>window.BNB_RAMP.names[k]).join(' → ')+'</small></div>';
      if(!week[day].length)stage.insertAdjacentHTML('beforeend','<p>Rest day. Add a block to schedule training.</p>');
      week[day].forEach((b,i)=>{
        const box=document.createElement('article');

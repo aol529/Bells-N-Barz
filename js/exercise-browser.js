@@ -14,19 +14,21 @@
  Bodyweight:[14,17,19,32,35,36,37,39,40,41,46,47,50],'No equipment':[14,32,36,40,46,50],
  'Box or step':[19,35],'Anchor or partner':[37],'Weight belt':[25],Landmine:[4,11]
  };
+ const patterns={'Squat':[9,10,11,13,14,32,35,46,51],'Hinge':[31,33,39],'Vertical pull':[25,27,47],'Vertical push':[20],'Horizontal push':[1,3,5,40],'Horizontal pull':[2,4,6,8]};
+ const methods={Loading:Array.from({length:45},(_,i)=>i+1).filter(i=>i!==17).concat([48,49,51]),Holding:[17,46,47],Explosive:[]};
  const related=[[1,3,5,40],[3,41],[7,5],[2,4,6,8],[9,10,13,51],[11,32,35],[12,13],[14,15,17],[14,46],[18,34,37],[19,38],[20,24],[21,43,45],[23,26],[25,27,29],[28,30],[31,39,33],[33,35],[40,41],[42,44],[17,49]];
  const tags=(table,id)=>Object.keys(table).filter(k=>table[k].includes(id));
  function catalog(guides){
    return guides.map(g=>{
      const id=parseInt(g.clip.split('/').pop(),10);
      const alternatives=[...new Set(related.filter(a=>a.includes(id)).flat())].filter(n=>n!==id);
-     return {...g,id,groups:tags(groups,id),gear:tags(gear,id),alternatives};
+     return {...g,id,groups:tags(groups,id),gear:tags(gear,id),patterns:tags(patterns,id),methods:tags(methods,id),alternatives};
    });
  }
  const words=s=>String(s||'').toLowerCase().replace(/[-_]/g,' ').trim();
- function filter(list,{q='',group='',equipment='',saved=false},stars){
-   return list.filter(g=>(!saved||stars.has(g.id))&&(!group||g.groups.includes(group))&&(!equipment||g.gear.includes(equipment))&&
-    words(q).split(/\s+/).every(w=>words([g.name,g.muscles,...g.groups,...g.gear].join(' ')).includes(w)));
+ function filter(list,{q='',group='',equipment='',pattern='',method='',saved=false},stars){
+   return list.filter(g=>(!saved||stars.has(g.id))&&(!group||g.groups.includes(group))&&(!equipment||g.gear.includes(equipment))&&(!pattern||g.patterns.includes(pattern))&&(!method||g.methods.includes(method))&&
+    words(q).split(/\s+/).every(w=>words([g.name,g.muscles,...g.groups,...g.gear,...g.patterns,...g.methods].join(' ')).includes(w)));
  }
  function records(history,owner,today,key){
    const out=new Map();
@@ -61,10 +63,10 @@
  dlg.innerHTML=`<header><button id="ex-back" hidden>← Back</button><h2 id="ex-title">Exercise library</h2><button id="ex-close" aria-label="Close library">×</button></header>
  <div id="ex-index"><div class="ex-filters"><input type="search" id="ex-search" placeholder="Search exercises or muscles" aria-label="Search exercises or muscles">
  <select id="ex-group" aria-label="Muscle group"><option value="">All muscle groups</option></select><select id="ex-gear" aria-label="Equipment"><option value="">All equipment</option></select>
- <button id="ex-starred" aria-pressed="false">★ Favourites</button><button id="ex-reset">Clear</button></div>
+ <select id="ex-pattern" aria-label="Movement pattern"><option value="">All movement patterns</option></select><select id="ex-method" aria-label="Training method"><option value="">All training methods</option></select><button id="ex-starred" aria-pressed="false">★ Favourites</button><button id="ex-reset">Clear</button></div>
  <details class="offline-pack"><summary>Offline lessons</summary><p>Save the site and 51 illustrated lessons on this device (about 13 MB of media). Coach links still need internet.</p><button id="ex-save">Save for offline use</button> <button id="ex-remove">Remove saved lessons</button><p role="status" id="ex-offline"></p></details><p id="ex-count" aria-live="polite"></p><div id="ex-grid"></div></div><div id="ex-detail" hidden></div><p id="ex-msg" role="status"></p>`;
  const $=id=>dlg.querySelector('#ex-'+id);
- for(const [id,map] of [['group',groups],['gear',gear]])for(const k of Object.keys(map).sort())$(id).add(new Option(k,k));
+ for(const [id,map] of [['group',groups],['gear',gear],['pattern',patterns],['method',methods]])for(const k of Object.keys(map).sort())$(id).add(new Option(k,k));
  let stars=new Set(),member='',dispose,trail=[],scroll=0,bests=new Map();
  const plus=window.BNB_PLUS;
  const pack='bnb-lessons-v1';
@@ -113,15 +115,15 @@
    };return b;
  }
  function draw(){
-   const results=filter(all,{q:$('search').value,group:$('group').value,equipment:$('gear').value,saved:$('starred').getAttribute('aria-pressed')==='true'},stars);
-   $('count').textContent=results.length?results.length+' of '+all.length+' exercises · Favourites stay in this browser.':'No matches. Try clearing a filter or adding a favourite.';
+   const results=filter(all,{q:$('search').value,group:$('group').value,equipment:$('gear').value,pattern:$('pattern').value,method:$('method').value,saved:$('starred').getAttribute('aria-pressed')==='true'},stars);
+   $('count').textContent=results.length?results.length+' of '+all.length+' exercises · Favourites stay in this browser.':$('method').value==='Explosive'?'No illustrated lessons for explosive moves yet. The Power goal in the programme builder uses them.':'No matches. Try clearing a filter or adding a favourite.';
    const grid=$('grid');grid.replaceChildren();
    for(const g of results){
      const item=el('article'),b=el('button',null,'ex-open');
      if(g.images.length){
        const img=el('img');img.loading='lazy';img.alt='';img.src=g.images[0];b.append(img);
      }else b.append(el('span',g.groups[0]+' · Illustrated guide','ex-placeholder'));
-     b.append(el('b',g.name),el('small',g.groups.join(' · ')),el('small',g.gear.join(' / ')));
+     b.append(el('b',g.name),el('small',g.groups.join(' · ')),el('small',g.gear.join(' / ')),el('small',g.patterns.join(' / ')||'Accessory / other'),el('small',g.methods.join(' / ')||'Other'));
      if(bests.has(plus.guideKey(g.name)))b.append(el('small','Personal record saved','ex-gold'));
      b.onclick=()=>{scroll=dlg.scrollTop;trail=[g.id];detail(g)};
      item.append(b,favourite(g));grid.append(item);
@@ -160,9 +162,9 @@
    const b=Array.from($('grid').querySelectorAll('b')).find(n=>n.textContent===byId.get(prior)?.name);
    (b?.parentElement||$('search')).focus({preventScroll:true});
  };
- $('search').oninput=$('gear').onchange=$('group').onchange=draw;
+ $('search').oninput=$('gear').onchange=$('group').onchange=$('pattern').onchange=$('method').onchange=draw;
  $('starred').onclick=()=>{$('starred').setAttribute('aria-pressed',String($('starred').getAttribute('aria-pressed')!=='true'));draw()};
- $('reset').onclick=()=>{$('search').value=$('group').value=$('gear').value='';$('starred').setAttribute('aria-pressed','false');draw()};
+ $('reset').onclick=()=>{$('search').value=$('group').value=$('gear').value=$('pattern').value=$('method').value='';$('starred').setAttribute('aria-pressed','false');draw()};
  $('close').onclick=()=>dlg.close();
  dlg.onclose=()=>{dispose?.();dispose=null;trail=[];bests.clear();$('grid').replaceChildren();$('detail').replaceChildren();$('index').hidden=false;$('back').hidden=$('detail').hidden=true;$('title').textContent='Exercise library'};
  document.querySelectorAll('[data-open-exercises]').forEach(b=>b.onclick=()=>{

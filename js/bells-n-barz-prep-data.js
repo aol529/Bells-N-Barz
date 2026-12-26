@@ -98,29 +98,6 @@ window.BNB_PREP_DATA = {
      }
     ]
    },
-   "core": {
-    "presc": "2 × 10 each side where applicable",
-    "groups": [
-     {
-      "region": "",
-      "drills": [
-       {
-        "name": "Leg Drops"
-       },
-       {
-        "name": "Dead Bug"
-       },
-       {
-        "name": "Torso Rotations"
-       },
-       {
-        "alt": "Suitcase Carry",
-        "name": "Pallof Press"
-       }
-      ]
-     }
-    ]
-   },
    "activate": {
     "presc": "",
     "groups": [
@@ -149,6 +126,29 @@ window.BNB_PREP_DATA = {
      }
     ]
    },
+   "core": {
+    "presc": "choose two drills, 1–2 sets of 6–10 slow reps or 15–30 s holds",
+    "groups": [
+     {
+      "region": "",
+      "drills": [
+       {
+        "name": "Leg Drops"
+       },
+       {
+        "name": "Dead Bug"
+       },
+       {
+        "name": "Torso Rotations"
+       },
+       {
+        "alt": "Suitcase Carry",
+        "name": "Pallof Press"
+       }
+      ]
+     }
+    ]
+   },
    "potentiate": {
     "presc": "",
     "groups": [
@@ -172,13 +172,13 @@ window.BNB_PREP_DATA = {
   },
   "tue": {
    "pulse": {
-    "presc": "4 × 180 sec, 60 sec rest",
+    "presc": "3–5 min, effort 3–5/10",
     "groups": [
      {
       "region": "",
       "drills": [
        {
-        "name": "HIIT Rower"
+        "name": "Easy rowing"
        }
       ]
      },
@@ -191,6 +191,10 @@ window.BNB_PREP_DATA = {
        },
        {
         "name": "Bike",
+        "cardio": true
+       },
+       {
+        "name": "Rower",
         "cardio": true
        },
        {
@@ -279,6 +283,22 @@ window.BNB_PREP_DATA = {
        },
        {
         "name": "Bodyweight Squats"
+       }
+      ]
+     }
+    ]
+   },
+   "core": {
+    "presc": "optional light rehearsal, 1 set of 6 slow reps per side or 15 s hold; skip if fatigued",
+    "groups": [
+     {
+      "region": "",
+      "drills": [
+       {
+        "name": "Dead Bug"
+       },
+       {
+        "name": "Bird Dog"
        }
       ]
      }
@@ -386,29 +406,6 @@ window.BNB_PREP_DATA = {
      }
     ]
    },
-   "core": {
-    "presc": "2 × 10 each side where applicable",
-    "groups": [
-     {
-      "region": "",
-      "drills": [
-       {
-        "name": "Leg Drops"
-       },
-       {
-        "name": "Dead Bug"
-       },
-       {
-        "name": "Torso Rotations"
-       },
-       {
-        "alt": "Pallof Press",
-        "name": "Suitcase Carry"
-       }
-      ]
-     }
-    ]
-   },
    "activate": {
     "presc": "",
     "groups": [
@@ -441,6 +438,29 @@ window.BNB_PREP_DATA = {
      }
     ]
    },
+   "core": {
+    "presc": "choose two drills, 1–2 sets of 6–10 slow reps or 15–30 s holds",
+    "groups": [
+     {
+      "region": "",
+      "drills": [
+       {
+        "name": "Leg Drops"
+       },
+       {
+        "name": "Dead Bug"
+       },
+       {
+        "name": "Torso Rotations"
+       },
+       {
+        "alt": "Pallof Press",
+        "name": "Suitcase Carry"
+       }
+      ]
+     }
+    ]
+   },
    "potentiate": {
     "presc": "",
     "groups": [
@@ -464,13 +484,13 @@ window.BNB_PREP_DATA = {
   },
   "fri": {
    "pulse": {
-    "presc": "",
+    "presc": "3–5 min, effort 3–5/10",
     "groups": [
      {
       "region": "",
       "drills": [
        {
-        "name": "HIIT Rower"
+        "name": "Easy rowing"
        }
       ]
      },
@@ -483,6 +503,10 @@ window.BNB_PREP_DATA = {
        },
        {
         "name": "Bike",
+        "cardio": true
+       },
+       {
+        "name": "Rower",
         "cardio": true
        },
        {
@@ -572,6 +596,22 @@ window.BNB_PREP_DATA = {
      }
     ]
    },
+   "core": {
+    "presc": "optional light rehearsal, 1 set of 6 slow reps per side or 15 s hold; skip if fatigued",
+    "groups": [
+     {
+      "region": "",
+      "drills": [
+       {
+        "name": "Dead Bug"
+       },
+       {
+        "name": "Side Plank"
+       }
+      ]
+     }
+    ]
+   },
    "potentiate": {
     "presc": "",
     "groups": [
@@ -645,8 +685,27 @@ window.BNB_PREP_DATA = {
      }
     ]
    },
+   "activate": {
+    "presc": "",
+    "groups": [
+     {
+      "region": "",
+      "drills": [
+       {
+        "name": "Band Pull-Aparts"
+       },
+       {
+        "name": "Scapular Push-ups"
+       },
+       {
+        "name": "Band External Rotations"
+       }
+      ]
+     }
+    ]
+   },
    "core": {
-    "presc": "2 × 10 each side where applicable",
+    "presc": "choose two drills, 1–2 sets of 6–10 slow reps or 15–30 s holds",
     "groups": [
      {
       "region": "",
@@ -663,25 +722,6 @@ window.BNB_PREP_DATA = {
        {
         "alt": "Suitcase Carry",
         "name": "Pallof Press"
-       }
-      ]
-     }
-    ]
-   },
-   "activate": {
-    "presc": "",
-    "groups": [
-     {
-      "region": "",
-      "drills": [
-       {
-        "name": "Band Pull-Aparts"
-       },
-       {
-        "name": "Scapular Push-ups"
-       },
-       {
-        "name": "Band External Rotations"
        }
       ]
      }
@@ -809,6 +849,7 @@ window.BNB_PREP_DATA = {
   "Dead Hang",
   "Deep Squat Hold",
   "Duck Walk",
+  "Easy rowing",
   "Elliptical",
   "Explosive Pull-ups",
   "Explosive Ring Rows",
@@ -817,7 +858,6 @@ window.BNB_PREP_DATA = {
   "Glute Bridge",
   "Glute Bridges",
   "Hamstring Walkouts",
-  "HIIT Rower",
   "Hip CARs",
   "Jump Rope",
   "Jump Squats",
@@ -844,6 +884,7 @@ window.BNB_PREP_DATA = {
   "Scapular Push-ups",
   "Serratus Punches",
   "Shoulder CARs",
+  "Side Plank",
   "Single-leg Glute Bridges",
   "Skipping",
   "Stairs",

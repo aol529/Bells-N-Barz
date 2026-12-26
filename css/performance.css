@@ -640,3 +640,41 @@ html.ps-contrast :focus-visible,#ps-settings :focus-visible{outline:3px solid va
 /* Workout preview: the sets and reps sit on the right of each exercise, not glued to its name. */
 #wf-modal .pe-grid article p{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
 #wf-modal .pe-grid article p small{flex:none;color:var(--muted,#a3a3a3);font-variant-numeric:tabular-nums}
+
+/* Training-cycle planner: no horizontal scrolling on compact screens. */
+#cycle-planner .cycle-block{display:grid;gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}
+#cycle-planner .cycle-weeks{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:6px}
+#cycle-planner .cycle-weeks button{min-width:0;white-space:normal;text-align:left}
+#cycle-planner .cycle-weeks button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+#cycle-planner label{display:grid;gap:5px;margin:10px 0}
+#cycle-planner :is(input,select){max-width:100%;min-width:0}
+
+#cycle-planner .cycle-review-week{display:grid;gap:5px;padding:10px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+#cycle-planner .cycle-review-week .rc-line{flex-wrap:wrap}
+#cycle-planner .cycle-bar{height:7px;border-radius:4px;background:var(--line);overflow:hidden}
+#cycle-planner .cycle-bar span{display:block;height:100%;background:var(--accent);border-radius:4px}
+#cycle-planner .cycle-bar.guide span{background:#bd905f}
+#cycle-planner .cycle-legend{display:flex;gap:12px;font-size:.8rem}
+#cycle-planner .cycle-legend span:first-child{color:var(--accent)}
+#cycle-planner .cycle-legend span:last-child{color:#bd905f}
+/* Cycle history: narrow-screen friendly comparisons and section tabs. */
+#cycle-planner .cycle-history-tabs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#cycle-planner .cycle-history-tabs button[aria-pressed="true"] {border-color:var(--accent,#d5ad77);font-weight:700}
+#cycle-planner .cycle-compare-grid {display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr);gap:8px;padding:10px 0;align-items:center;font-size:.85rem;overflow-wrap:anywhere}
+#cycle-planner .cycle-compare-grid > * {min-width:0;padding:5px 2px;border-bottom:1px solid rgba(127,127,127,.2)}
+#cycle-planner #ma-file[hidden] {display:none}
+
+/* Advanced is an always-mounted secondary surface: no changes to training state. */
+#advanced-dialog{box-sizing:border-box;width:min(94vw,580px);max-width:94vw;max-height:85dvh;padding:20px;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:14px;overscroll-behavior:contain;overflow-y:auto}
+#advanced-dialog::backdrop{background:#000b}
+#advanced-dialog h2{font:600 28px var(--pe-display);margin:0 0 18px}
+#advanced-dialog button{min-width:0;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:7px;background:var(--surface-2);color:var(--text);font:500 14px/1.35 var(--pe-body);white-space:normal;overflow-wrap:anywhere;cursor:pointer}
+#advanced-dialog .wf-close{float:right;font-size:22px;padding:4px 14px}
+#advanced-dialog .advanced-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:18px}
+#advanced-dialog [aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+#advanced-dialog [data-advanced-panel]{display:grid;gap:10px;min-width:0}
+#advanced-dialog [data-advanced-panel]>button{text-align:left}
+#advanced-dialog [hidden]{display:none!important}
+#advanced-dialog .pe-actions{display:flex;flex-wrap:wrap;gap:8px}
+#advanced-dialog .pe-actions button{flex:1 1 145px}
+#advanced-dialog p{margin:0;line-height:1.45;overflow-wrap:anywhere}

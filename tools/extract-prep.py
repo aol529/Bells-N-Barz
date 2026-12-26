@@ -11,7 +11,7 @@ import re, json, html, sys, os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 s = open(os.path.join(ROOT, 'bells n barz (main file).html'), encoding='utf-8').read()
 def text(h): return re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', '', h))).strip()
-STAGE = {'①': 'pulse', '②': 'mobilize', '◆': 'core', '③': 'activate', '④': 'potentiate'}
+STAGE = {'①': 'pulse', '②': 'mobilize', '◆': 'core', '③': 'activate', '④': 'core', '⑤': 'potentiate'}
 # Gym cardio offered in Pulse besides the manual's own picks.
 CARDIO = ['Treadmill', 'Bike', 'Rower', 'Skipping', 'Stairs', 'Elliptical']
 SAME = {'row': 'rower', 'jump rope': 'skipping', 'hiit rower': 'rower'}

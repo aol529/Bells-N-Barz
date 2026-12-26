@@ -31,6 +31,14 @@
   const saved = (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch(e){ return {}; } })();
   let mode = saved.mode || 'intervals';
   let plan = Object.assign({}, PRESETS[0], saved.plan || {});
+  const query = new URLSearchParams(location.search);
+  if (query.has('work')) {
+    const work = Number(query.get('work')), rest = Number(query.get('rest')), cycles = Number(query.get('cycles'));
+    if (Number.isInteger(work) && work >= 1 && work <= 3600 && Number.isInteger(rest) && rest >= 0 && rest <= 600 && Number.isInteger(cycles) && cycles >= 1 && cycles <= 100) {
+      plan = {name:'Workout prescription', prepare:10, work, rest, cycles, sets:1, setRest:0, cooldown:0};
+      mode = 'intervals';
+    }
+  }
   const opts = Object.assign({ sound: true, voice: false, countdown: true, halfway: false, ten: true }, saved.opts || {});
   // Newer choices: sound style, volume, warnings (the old "10 seconds left" becomes 10) and your own words.
   if (!opts.style) opts.style = 'beeps';

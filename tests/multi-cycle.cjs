@@ -1,0 +1,54 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const storage=new Map();let user='kevin';
+const env={localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},BNB_USERS:{getSelf:()=>({id:user})}};
+for(const f of ['periodization','recovery-intelligence','cycle-performance','multi-cycle'])vm.runInNewContext(fs.readFileSync(__dirname+'/../js/'+f+'.js','utf8'),env);
+const P=env.BNB_PERIODIZATION,M=env.BNB_MULTI_CYCLE;
+const plan=start=>P.create(start,[{goal:'strength',weeks:2}],20);
+const today='2027-02-20';P.localDate=()=>today;
+const p1=plan('2026-12-23'),p2=plan('2027-01-13'),p3=plan('2027-02-03');
+const row=(dateIso,wt,rir=2,extra=false)=>({dateIso,notes:'private note',user_id:'private ID',exercises:[{name:'Bench Press',presc:'2 × 8–10',meta:'private',sets:[{done:true,type:'w',wt:40,reps:8,rir:2},{done:true,wt,reps:8,rir},{done:!extra,wt,reps:8,rir}]}]});
+const history=[row('2026-12-22',999),row('2026-12-24',80),row('2027-01-02',82.5),row('2027-01-09',150), // deload
+row('2027-01-14',85),row('2027-01-20',90,3),row('2027-01-21',100,2,true),row('2027-01-24',87.5),
+row('2027-02-04',999),row('2027-02-10',999)];
+const calm={sleep:8,ready:4,soreness:1,fatigue:1,stress:1,notes:'private recovery note'};
+const diary={'2026-12-24':calm,'2027-01-02':{...calm,ready:2},'2027-01-14':calm};
+assert.equal(M.capture(p1,history,diary,'2027-01-12'),null); // final date not ended
+const a=M.capture(p1,history,diary,today),b=M.capture(p2,history,diary,today);
+assert(a&&b);
+assert.equal(a.rows.length,3);assert.equal(b.rows.length,4);
+assert(!JSON.stringify(a).includes('private'));assert.equal(a.checks[1].flagged,true);
+const pack=cycles=>({schema:M.SCHEMA,version:1,cycles});
+const data=M.merge(M.empty(),pack([b,a]),today).data;
+assert.equal(data.cycles[0].plan.start,'2026-12-23');
+assert.equal(M.report(a).summary.sets,6);assert.equal(M.report(b).summary.sets,7);
+assert.equal(M.report(a).summary.flags,1);
+assert.equal(M.annual(data,2026).sets,2);assert.equal(M.annual(data,2026).days,1);
+assert.equal(M.annual(data,2027).sets,11);assert.equal(M.annual(data,2027).days,6);
+assert.equal(M.annual(data,2027).checks,2);assert.equal(M.annual(data,2027).flags,1);
+assert.equal(M.annual(data,2028).cycles,0);
+assert.deepEqual(Array.from(M.years(data)),[2027,2026]);
+const t=M.trends(data,today).find(t=>t.metric==='strength');
+assert.equal(t.first,80);assert.equal(t.last,87.5);assert.equal(t.days,4);assert.equal(t.cycles,2);assert.equal(t.blocks,2);
+assert.equal(M.trends(pack([a]),today).length,0);
+const restored=M.parse(JSON.stringify(data),today);assert(restored);
+const dup=M.merge(data,restored,today);assert.equal(dup.added,0);assert.equal(dup.duplicates,2);
+const overlap=M.capture(plan('2026-12-25'),history,diary,today);
+assert(M.merge(data,pack([overlap]),today).error);
+const modified=JSON.parse(JSON.stringify(a));modified.rows[0].exercises[0].sets[1].wt='999';
+assert(M.merge(data,pack([modified]),today).error);
+const wrong=JSON.parse(JSON.stringify(a));wrong.rows[0].dateIso='2026-01-01';assert.equal(M.parse(JSON.stringify(pack([wrong])),today),null);
+assert.equal(M.parse(JSON.stringify({...data,version:99}),today),null);
+assert.equal(M.parse('x'.repeat(M.MAX+1),today),null);
+assert.equal(M.capture(p3,history,diary,today),null);
+const key=M.key();
+assert.equal(M.save(data,key,null),true);
+assert.equal(M.load().data.cycles.length,2);
+assert.equal(M.save(M.empty(),key,null),false); // stale compare-and-swap
+user='other';assert.equal(M.load().data.cycles.length,0);
+assert.equal(M.save(M.empty(),key,storage.get(key)),false);
+user='kevin';
+assert.equal(M.save(pack([b]),key,storage.get(key)),true);
+assert.equal(M.load().data.cycles.length,1);
+assert.equal(M.trends(M.load().data,today).length,0);
+storage.set(key,'not json');assert.equal(M.load().data,null);
+console.log('Multi-cycle archive: privacy, completed snapshots, year totals, cross-cycle benchmarks, overlap rejection, backup merge, CAS and account isolation passed');

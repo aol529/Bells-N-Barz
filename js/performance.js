@@ -47,6 +47,29 @@
     menu.scrollTop=0;
   }
   $('open-more').onclick=openMenu;
+  const advanced=$('advanced-dialog');
+  document.body.append(advanced);
+  const selectAdvanced=key=>{
+    if(!['plan','review','data'].includes(key))key='plan';
+    all('[data-advanced-tab]',advanced).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.advancedTab===key)));
+    all('[data-advanced-panel]',advanced).forEach(p=>p.hidden=p.dataset.advancedPanel!==key);
+  };
+  function openAdvanced(key){
+    selectAdvanced(key);
+    if(menu.open)menu.close();
+    if(!advanced.open)advanced.showModal();
+    advanced.scrollTop=0;
+  }
+  document.addEventListener('click',e=>{
+    const b=e.target.closest('[data-advanced]');if(b)openAdvanced(b.dataset.advanced);
+  });
+  advanced.addEventListener('click',e=>{
+    const tab=e.target.closest('[data-advanced-tab]');if(tab){selectAdvanced(tab.dataset.advancedTab);return;}
+    const launch=e.target.closest('[data-advanced-launch]');if(!launch)return;
+    advanced.close();
+    if(launch.id==='wf-personal'||launch.id==='wf-build')window.switchSite('home');
+  },true);
+
   $('quick-account').onclick=()=>who()?go('member'):window.bnbEnterGym('login');
   menu.addEventListener('click',e=>{
     const button=e.target.closest('.quick-grid button');
@@ -178,7 +201,7 @@
   };
   $('hp-create').onclick=()=>$('wf-personal').click();
   $('hp-week').onclick=()=>$('wf-build').click();
-  $('hp-backup').onclick=()=>{if(!who())$('mls-backup-btn').click()};
+  $('hp-backup').onclick=()=>openAdvanced('data');
   $('hp-signin').onclick=()=>window.bnbEnterGym('login');
   document.addEventListener('bnb-training-saved',()=>{
     paintDashboard(window.BNB_TRAINING?.history()||[]);
@@ -225,13 +248,15 @@
     requestAnimationFrame(()=>window.bnbViews?.scroll());
   }
   document.addEventListener('click',e=>{
-    if(!e.target.closest('[data-recovery]'))return;
+    const cycle=e.target.closest('[data-cycle]');
+    if(!cycle&&!e.target.closest('[data-recovery]'))return;
     if(!$('site-home').classList.contains('active')){
       const anchor=modal.nextSibling;
       document.body.append(modal);
       modal.addEventListener('close',()=>{if(!modal.open)$('site-home').insertBefore(modal,anchor)},{once:true});
     }
-    window.BNB_RECOVERY.open({modal,body,show,begin,today,homeTitle,esc});
+    if(cycle)window.BNB_CYCLE_UI.open({modal,body,show,view:cycle.dataset.cycle});
+    else window.BNB_RECOVERY.open({modal,body,show,begin,today,homeTitle,esc});
   });
   window.bnbManualWorkout={
     label(d){
@@ -330,7 +355,7 @@
     const label=d=>new Date(d+'T12:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric'});
     const last=s.weights.at(-1),before=s.weights.at(-2);
     const change=before?Math.round((last[1]-before[1])*100)/100:0;
-    panel.innerHTML=`<div class="pe-actions"><button data-pe="feed">Community</button><button data-recovery>Recovery &amp; wellness</button><span>${esc(window.BNB_RECOVERY.badge())}</span></div>
+    panel.innerHTML=`<div class="pe-actions"><button data-pe="feed">Community</button><button data-advanced="review">Advanced</button><span>${esc(window.BNB_RECOVERY.badge())}</span></div>
       <div class="pr-split"><article><div class="pe-kicker">Consistency · 4 weeks</div>
       <h3>${s.daily.size} active days</h3>
       <div class="pr-grid">${[...'MTWTFSS'].map(x=>'<span>'+x+'</span>').join('')}

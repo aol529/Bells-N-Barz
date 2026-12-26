@@ -272,6 +272,38 @@
     });
     return out;
   }
+
+  // Coverage uses explicit completed sets only; name-based estimates, not intensity measurements.
+  const patterns = [["Squat", "\\bsquat|lunge|leg press|step[ -]?up"], ["Hinge", "deadlift|\\brdl\\b|good morning|hip thrust|glute bridge|kettlebell swing|\\bkb swing"], ["Vertical push", "overhead press|military press|shoulder press|push press|arnold press|pike push"], ["Vertical pull", "pull[ -]?up|chin[ -]?up|lat pull|pulldown"], ["Horizontal push", "bench press|\\bbench\\b|push[ -]?up|chest press"], ["Horizontal pull", "\\brow\\b|\\brows\\b"]] .map(([label,rx])=>[label,new RegExp(rx,"i")]);
+  const coreFunctions = [["Flexion", "crunch|sit[ -]?up"], ["Anti-extension", "dead[ -]?bug|ab wheel|roll[ -]?out|front plank|hollow|^plank$"], ["Extension", "superman|back extension"], ["Anti-flexion", "good morning hold"], ["Lateral flexion", "side bend"], ["Anti-lateral flexion", "side plank|suitcase carry|copenhagen"], ["Rotation", "russian twist|torso rotation|woodchop"], ["Anti-rotation", "bird[ -]?dog|pallof"]] .map(([label,rx])=>[label,new RegExp(rx,"i")]);
+  const methods = [["Explosive", "jump|explosive|\\bplyo|\\bfast\\b|ball slam|kettlebell swing|\\bkb swing|push press"], ["Holding", "\\bhold\\b|\\bhang\\b|wall sit|plank|isometric"], ["Loading", "bench|squat|deadlift|\\brdl\\b|press|\\brow\\b|\\brows\\b|curl|lunge|pull[ -]?up|chin[ -]?up|pulldown|hip thrust|leg extension|push[ -]?up"]] .map(([label,rx])=>[label,new RegExp(rx,"i")]);
+  function coverage(history, from, to){
+    const groups=[patterns,coreFunctions,methods], out=groups.map(g=>Object.fromEntries(g.map(([k])=>[k,0]))); let other=0;
+    const hit=(name,g,i)=>{const m=g.find(([,rx])=>rx.test(name||'')); if(m)out[i][m[0]]++; return !!m;};
+    for(const h of history){if(!h.dateIso||h.dateIso<from||h.dateIso>to)continue;
+      for(const e of h.exercises||[])for(const s of e.sets||[]){if(!s.done||isWarm(s))continue; if(!hit(e.name,patterns,0))other++; hit(e.name,coreFunctions,1);hit(e.name,methods,2);}
+      for(const item of h.prep?.core?.items||[])hit(item.name,coreFunctions,1);
+    } return {groups:out,other};
+  }
+  // Advisory only: use two complete weeks, never treat an empty log as a deficit.
+  function adaptiveReview(history, mon){
+    const start=new Date(mon), end=new Date(mon); start.setDate(start.getDate()-14); end.setDate(end.getDate()-1);
+    const from=isoDay(start), to=isoDay(end);
+    const days=new Set(history.filter(h=>h.dateIso>=from && h.dateIso<=to && (h.exercises||[]).some(e=>(e.sets||[]).some(s=>s.done&&!isWarm(s)))).map(h=>h.dateIso));
+    const c=coverage(history,from,to);
+    if(days.size<3) return {days:days.size, suggestions:[]};
+    const suggestions=c.groups.flatMap((g,i)=>Object.keys(g).filter(k=>g[k]===0).map(k=>({group:i,name:k}))).slice(0,4);
+    return {days:days.size,suggestions};
+  }
+  function adaptiveHtml(history,mon){
+    const r=adaptiveReview(history,mon);
+    return '<details><summary class="wm-sub">Next session · training review</summary><p class="field-hint">Previous two full weeks · '+r.days+' recorded training days. Review only; no programme changes are automatic.</p>'+ (r.days<3?'Log at least three training days before reviewing coverage.':r.suggestions.length?r.suggestions.map(x=>'<p><b>'+esc(x.name)+'</b> — not recorded. '+['Consider a suitable exercise in your next planned session.','Consider a brief core drill if appropriate.','Review whether this method supports your goal.'][x.group]+'</p>').join(''):'All tracked categories were recorded.')+'<p class="field-hint">Check your goal, equipment, soreness and recovery before adding work. Missing records do not prove undertraining.</p></details>';
+  }
+  function coverageHtml(history,mon,today){
+    const prev=new Date(mon);prev.setDate(prev.getDate()-7);const end=new Date(mon);end.setDate(end.getDate()-1);
+    const now=coverage(history,isoDay(mon),today), before=coverage(history,isoDay(prev),isoDay(end));
+    return '<details><summary class="wm-sub">Movement coverage · this week</summary><p class="field-hint">Completed sets and ticked core drills only. Name-based estimates; zero means not recorded, not necessarily a deficiency. Prior full week shown for context.</p>'+now.groups.map((g,i)=>'<h4 class="wm-sub">'+['Movement patterns','Core functions','Perform methods'][i]+'</h4><div class="wm-muscles">'+Object.keys(g).map(k=>'<div class="wm-m"><span>'+k+'</span><div class="wm-bar"><i class="wm-now" style="width:'+ (100*g[k]/Math.max(1,...Object.values(g)))+'%"></i></div><b>'+g[k]+' / '+before.groups[i][k]+'</b></div>').join('')+'</div>').join('')+'<p class="field-hint">Current / prior week · '+now.other+' completed sets outside recognized movement patterns. Methods are inferred from names, not measured effort.</p></details>';
+  }
   function renderProgress(el, history){
     if (!el) return;
     if (!history){ el.innerHTML = ''; el.style.display = 'none'; return; }
@@ -303,6 +335,7 @@
       '<h4 class="wm-sub">Hard sets per muscle group <span class="field-hint">this week, last week faded · warm-ups not counted</span></h4>' +
       '<div class="wm-muscles">' + names.map(m => '<div class="wm-m"><span>' + m + '</span><div class="wm-bar"><i class="wm-last" style="width:' + ((before[m] || 0) / max * 100) + '%"></i><i class="wm-now" style="width:' + ((now[m] || 0) / max * 100) + '%"></i></div><b>' + (now[m] || 0) + '</b></div>').join('') + '</div>' +
       '<div class="field-hint">About 10–20 hard sets a week per muscle suits most people building muscle. Groups come from the exercise name, so a lift can count for two. Each drill ticked in the Core stage counts as a Core set.</div>' +
+      adaptiveHtml(history,mon) + coverageHtml(history,mon,todayIso) +
       '<div class="wm-unit">Weights in <button type="button" class="cs-mode-btn' + (unit() === 'kg' ? ' active' : '') + '" data-u="kg">kg</button><button type="button" class="cs-mode-btn' + (unit() === 'lb' ? ' active' : '') + '" data-u="lb">lb</button></div>';
     el.querySelector('.wm-goal-set select').onchange = e => { st()['pref:goal'] = e.target.value; api.save(); renderProgress(el, history); };
     el.querySelectorAll('[data-u]').forEach(b => b.onclick = () => setUnit(b.dataset.u));
@@ -344,6 +377,6 @@
     unit, setUnit, toInput, fromInput, placeholder, fmtNum,
     decorateSet, isWarm, noteRow, warmups, warmupRow,
     isSuperset, afterTick, toggleLink, routinesBar, freshList,
-    musclesOf, weekly, renderProgress, stripHtml, renderStrip
+    musclesOf, weekly, coverage, adaptiveReview, renderProgress, stripHtml, renderStrip
   };
 })();

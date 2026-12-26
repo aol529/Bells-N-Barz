@@ -42,7 +42,7 @@ for(const b of week.children){
   b.onclick();assert.equal(tab,b.value);
   const page=nodes['tab-'+tab],row=page.querySelector('.day-focus').row;
   if(tab==='wed'){assert(!row);continue}
-  assert.equal(row.children.length,['mon','thu','sat'].includes(tab)?4:3);
+  assert.equal(row.children.length,['mon','tue','thu','fri','sat'].includes(tab)?4:3);
   const prev=window.bnbManual.state();
   const lifts=page.querySelector('.perform-render');
   window.bnbManual.reveal(lifts);

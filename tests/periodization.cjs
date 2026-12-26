@@ -1,0 +1,56 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const store=new Map();let user={id:'alpha'};
+const env={BNB_USERS:{getSelf:()=>user},localStorage:{getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}};
+vm.runInNewContext(fs.readFileSync(__dirname+'/../js/periodization.js','utf8'),env);
+const P=env.BNB_PERIODIZATION,ready={kind:'ready'},caution={kind:'lighter'};
+const p=P.create('2026-12-28',[{goal:'hypertrophy',weeks:3},{goal:'strength',weeks:2}],40);
+assert.equal(p.blocks.length,2);
+assert.equal(P.create('2026-02-30',p.blocks,40),null);
+assert.equal(P.create('2026-12-28',[{goal:'toString',weeks:3}],40),null);
+assert.equal(P.create('2026-12-28',[{goal:'power',weeks:1}],40),null);
+assert.equal(P.create('2026-12-28',[{goal:'power',weeks:'3'}],40),null);
+assert.equal(P.create('2026-12-28',p.blocks,0),null);
+assert.equal(P.create('2026-12-28',p.blocks,501),null);
+assert.equal(P.create('2026-12-28',Array.from({length:5},()=>p.blocks[0]),40),null);
+assert.equal(P.normalize({...p,approved:[]}),null);
+assert.equal(P.normalize({...p,approved:[0,2]}),null);
+const w=P.schedule(p);
+assert.equal(w.length,7);
+assert.deepEqual(Array.from(w.map(x=>x.phase)),['foundation','accumulation','intensification','deload','foundation','intensification','deload']);
+assert.deepEqual(Array.from(w.map(x=>x.target)),[34,40,34,24,34,34,24]);
+assert.equal(w[0].from,'2026-12-28');assert.equal(w[0].to,'2027-01-03');
+assert.equal(w[6].to,'2027-02-14');
+assert.equal(P.state(p,'2026-12-27').kind,'upcoming');
+assert.equal(P.state(p,'2026-12-28').kind,'active');
+assert.equal(P.state(p,'2027-01-17').week.week,3);
+assert.equal(P.state(p,'2027-01-18').kind,'deload');
+assert.equal(P.state(p,'2027-01-24').kind,'deload');
+assert.equal(P.state(p,'2027-01-25').kind,'transition');
+assert.equal(P.approve(p,'2027-01-25',caution),null);
+assert.equal(P.approve(p,'2027-01-18',ready),null);
+assert.equal(P.approve(p,'2026-12-27',ready),null);
+const approved=P.approve(p,'2027-01-25',ready);
+assert.equal(P.state(approved,'2027-01-25').kind,'active');
+assert.equal(P.state(p,'2027-01-25').kind,'transition');
+assert.equal(P.state(approved,'2027-02-15').kind,'complete');
+assert.equal(P.state(null).blocked,false);
+assert.equal(P.state({invalid:true}).blocked,true);
+for(const kind of ['load','reps','duration']){
+ const d={kind,wt:82.5,reps:9,why:'Increase'};
+ for(const date of ['2027-01-18','2027-01-25','2027-02-15']){
+  const gated=P.gate(d,P.state(p,date));assert.equal(gated.kind,'maintain');assert.equal(gated.wt,undefined);
+ }
+ assert.equal(P.gate(d,P.state(approved,'2027-01-25')),d);
+}
+const no={kind:'reduce',why:'Manual review'};assert.equal(P.gate(no,P.state(p,'2027-01-18')),no);
+const row=(dateIso,amount)=>({dateIso,exercises:[{sets:[...Array.from({length:amount},()=>({done:true})),{done:true,type:'w'},{done:'true'},{done:false}]}]});
+const rows=[row('2026-12-27',99),row('2026-12-28',4),row('2026-12-28',3),row('2026-12-29',6),row('2027-01-01',99),row('2027-01-04',99),row('2026-12-30x',99)];
+assert.equal(P.totals(rows,w[0],'2026-12-29').sets,13);
+assert.equal(P.totals(rows,w[0],'2026-12-29').days,2);
+assert.equal(P.totals(rows,w[1],'2026-12-29').sets,0);
+assert.equal(P.schedule(P.create('2027-02-27',[{goal:'power',weeks:6}],null))[2].from,'2027-03-13');
+assert.equal(P.write(p,P.key()),true);assert.equal(P.read().start,p.start);
+const key=P.key();user={id:'beta'};assert.equal(P.read(),null);assert.equal(P.write(p,key),false);
+store.set(P.key(),'{bad');assert.equal(P.current().kind,'invalid');
+assert.equal(P.write(null,P.key()),true);assert.equal(P.read(),null);
+console.log('Periodization date boundaries, schedule, targets, approvals, progression gates, workload and account isolation passed');
